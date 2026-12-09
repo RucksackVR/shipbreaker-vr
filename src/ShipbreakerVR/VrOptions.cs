@@ -330,6 +330,7 @@ namespace ShipbreakerVR
                 Sub(L("Experimental", "Experimentell")),
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
                 new BoolRow { Label = L("Lever names", "Hebelnamen"), Entry = VrSettings.LeverNames },
+                new BoolRow { Label = L("Loosen by pulling (grapple)", "Lösen durch Ziehen (Grappler)"), Entry = VrSettings.GrappleTug },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),

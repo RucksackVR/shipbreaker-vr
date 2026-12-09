@@ -66,6 +66,7 @@ namespace ShipbreakerVR
 
         private static void Grapple()
         {
+            VrGrappleTug.Update();
             var grapple = GameRefs.Grapple;
             var hand = Holding(EquipmentController.Equipment.GrappleHook);
             var holds = grapple != null && hand != null && !VrTetherMode.On && grapple.GrappledRigidbody != null;
@@ -91,6 +92,8 @@ namespace ShipbreakerVR
             var pull = Mathf.Max(lastOff * lastOff, Mathf.InverseLerp(NearFar, 1f, lastFar));
             // Out of view with the game counting towards the snap; the timer alone may stay set after the part is back.
             if (lastOut > 0f && lastOff >= 1f) pull = 1f;
+            // A part fixed by a joint, loosened by pulling (VrGrappleTug): the hum follows the pull, as off the aim's middle.
+            if (VrGrappleTug.Holding) pull = Mathf.Max(pull, VrGrappleTug.Pull);
             hand.Input.Buzz(Mathf.Lerp(GrappleLeast, GrappleMost, pull), Length);
         }
 

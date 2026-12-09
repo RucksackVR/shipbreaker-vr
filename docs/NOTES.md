@@ -2704,3 +2704,26 @@ rounded up (`VitalityUIPipController`). `VrGrappleLoosen` shows it in the middle
 it to the laser's point with the icon. It goes by `GrapplingHook.GrappledStructurePart` and its joint
 (`ForceAppliedBy.Generic`, as the window), red to green at 0.75 alpha, while the icon shows and the durability is above
 0. Log "Grapple loosening shown for ...". Untested in the headset.
+
+## Loosening by pulling the grapple back (0.35.0, experimental)
+Raik (2026-12-09): taking hold of a fixed part should only show the loosening field; the loosening should need a pull,
+and the part must not fly off once it comes loose. His choice: not sideways, but pulling the grapple back a few
+centimeters, held; reeling in without a pull should draw the player to the part. How the game loosens a grappled
+part: `LaserRope.ApplyPositionForce` of the player's rope (`mIsPlayer`, `mForceSource` = `ForceAppliedBy.Grapple`)
+puts its spring force (`mMaxSpring * SpringPercent * displacement` plus damping, `mMaxSpring` = 1 / fixedDeltaTime²)
+times fixedDeltaTime into `BreakableJointComponent.ApplyForce` each physics step; the joint's `JointStress` adds up
+until it reaches `Data.TotalDurability` and `BreakJoints` parts it (through its entities, the part's new body comes a
+step later). `ForceRange` may clamp the force (`ClampForce`). `VrGrappleTug` (switch `Experimente/GreiferZug`, off):
+- The pull: the grapple hand's aim pose in tracking space, along the aim's forward when it took hold, against the
+  furthest forward it was since; from 2 cm on, full at 12 cm (`Gate`). Tracking space, so being drawn along by the
+  rope is no pull; sideways is none.
+- `GrappleTugJointPatch` (prefix on `ApplyForce`, only inside `GrappleTugRopePatch`, the player's rope, for the joint
+  `GrapplingHook.GrappledBreakableJoint`): without a pull the force is dropped (the call skipped, so `ForceRange` does not
+  lift it); with one it is `pull * max(game's force, TotalDurability * fixedDeltaTime / 2.5 s)`.
+- Once it gives way: for 0.75 s the rope's force (`ref force` of `ApplyPositionForce`) from 10 % back to all of it, and
+  the body that then carries the part (not the one it was fixed to, not kinematic) held to 1.5 m/s (times the world's
+  scale) against the player's body (`GrapplingHook.m_PlayerRigidbody`).
+- `VrToolHaptics.Grapple` hums with the pull as with a heavy part off the aim's middle.
+Log "Grapple tug: holding ...", "... came loose x s after the pull began", "... let go". Untested in the headset; open:
+whether reeling in without a pull really draws the player (the game's rope, `Retracting`), and whether `ForceRange`
+slows the loosening.

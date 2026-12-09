@@ -809,6 +809,7 @@ namespace ShipbreakerVR
             lineCoreMaterial = null;
             beamCollider = secondBeamCollider = null;
             VrGrappleMarks.Release();
+            VrGrappleTug.Release();
             cutPoints.Clear();
             lineDots.Clear();
             lineHits.Clear();
