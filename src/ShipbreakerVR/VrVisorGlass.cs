@@ -282,10 +282,59 @@ namespace ShipbreakerVR
                 toSun = sunBody != null && sunBody.gameObject.activeInHierarchy ? (sunBody.position - head.position).normalized : -sun.transform.forward;
                 // Asked only when it can reach the glass: from ahead, or from the side for the sheen at the pane's rim.
                 if (Vector3.Dot(head.forward, toSun) > SunFromBeside
-                    && !Physics.Raycast(head.position, toSun, SunReach * VrCamera.WorldScale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) seen = 1f;
+                    && !Physics.Raycast(head.position, toSun, SunReach * VrCamera.WorldScale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    && !HandsBlock(head.position, toSun)) seen = 1f;
             }
             else toSun = Vector3.zero;
             sunSeen = Mathf.MoveTowards(sunSeen, seen, SunFade * Time.unscaledDeltaTime);
+        }
+
+        // Raik, 2026-12-09: a hand held before the sun must shade the glass as a floating anchor does; the hands have no
+        // colliders the ray above could hit. So the ray is tested against each hand's shape as drawn (VrHands.
+        // TryGetHandShape: a capsule per finger and thumb bone, the palm's boxes) and the forearm, wrist to elbow.
+        private static readonly List<Vector3> shapeFrom = new List<Vector3>();
+        private static readonly List<Vector3> shapeTo = new List<Vector3>();
+        private static readonly List<float> shapeRadius = new List<float>();
+        private static readonly List<Vector3> boxCenter = new List<Vector3>();
+        private static readonly List<Quaternion> boxTurn = new List<Quaternion>();
+        private static readonly List<Vector3> boxHalf = new List<Vector3>();
+        // The forearm's radius, in tracked meters.
+        private const float ForearmRadius = 0.04f;
+        // How far from the head a hand can be, in tracked meters.
+        private const float HandReach = 2f;
+        private static bool blockLogged;
+
+        private static bool HandsBlock(Vector3 from, Vector3 toSun)
+        {
+            var scale = VrCamera.WorldScale;
+            var to = from + toSun * HandReach * scale;
+            for (var side = 0; side < 2; side++)
+            {
+                var left = side == 0;
+                shapeFrom.Clear();
+                shapeTo.Clear();
+                shapeRadius.Clear();
+                if (VrHands.TryGetArm(left, out _, out var elbow, out var wrist, out _))
+                {
+                    shapeFrom.Add(wrist);
+                    shapeTo.Add(elbow);
+                    shapeRadius.Add(ForearmRadius * scale);
+                }
+                if (!VrHands.TryGetHandShape(left, shapeFrom, shapeTo, shapeRadius, boxCenter, boxTurn, boxHalf) && shapeFrom.Count == 0) continue;
+                var blocked = false;
+                for (var i = 0; i < shapeFrom.Count && !blocked; i++)
+                    blocked = RayShapes.SegmentsCloser(from, to, shapeFrom[i], shapeTo[i], shapeRadius[i]);
+                for (var i = 0; i < boxCenter.Count && !blocked; i++)
+                    blocked = RayShapes.RayHitsBox(from, toSun, HandReach * scale, boxCenter[i], boxTurn[i], boxHalf[i]);
+                if (!blocked) continue;
+                if (!blockLogged)
+                {
+                    blockLogged = true;
+                    Plugin.Log.LogInfo($"Visor glass: the {(left ? "left" : "right")} hand shades the sun");
+                }
+                return true;
+            }
+            return false;
         }
 
         // Raik, 2026-12-04: the reflection stood beside the sun one sees, "two suns in the picture". The bay's main
