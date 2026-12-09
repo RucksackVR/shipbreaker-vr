@@ -2777,6 +2777,7 @@ Raik: light things (bottles, chip bags) throw well, heavier ones badly. The log:
 went at 13.4 m/s (x1.5 and the lever, held to the arm's force); 10 kg parts from a hand at 4.6 to 5.9 m/s spun at
 1200°/s with a lever of 8 to 11 m/s (held 0.38 to 0.54 m from their middle), 2.7 to 3.5 m/s of it kept, and were held
 to 4.45 m/s by the arm's force: slower than the hand, and bent by a lever across the throw. Now a part takes only
-`VrThrow.SpinShare` of the hand's turn (all of it up to 2 kg, 30 % from 15 kg; 10 kg about 57 %), for its spin and
+`VrThrow.SpinShare` of the hand's turn (all of it up to 2 kg; after the second test, Raik: the lightest as they
+are, from 5 kg a good deal less: 60 % at 5 kg, 40 % at 10 kg, 20 % from 15 kg), for its spin and
 its lever, the lever's limit scaled the same; and it goes at least 90 % of the hand's speed (`HandKept`) whatever the
 arm's force allows. The log now gives the part's angle off the hand's way and its speed.

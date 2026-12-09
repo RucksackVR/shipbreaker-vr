@@ -3386,14 +3386,20 @@ namespace ShipbreakerVR
     {
         public const float AimCone = 30f;
         private const float AimFade = 10f;
-        // How much of the hand's turn a part takes: all of it up to SpinFrom kg, down to SpinLeast at SpinTo kg.
+        // How much of the hand's turn a part takes: all of it up to SpinFrom kg, SpinAtHeavy at HeavyFrom kg, down to
+        // SpinLeast at SpinTo kg. Raik (2026-12-09, second test): the lightest throw well as they are; from 5 kg on a good
+        // deal less (it was 84 % at 5 kg, 57 % at 10 kg; now 60 % and 40 %).
         private const float SpinFrom = 2f;
+        private const float HeavyFrom = 5f;
+        private const float SpinAtHeavy = 0.6f;
         private const float SpinTo = 15f;
-        private const float SpinLeast = 0.3f;
+        private const float SpinLeast = 0.2f;
         // A thrown part goes at least this share of the hand's speed, whatever the arm's force would allow.
         public const float HandKept = 0.9f;
 
-        internal static float SpinShare(float mass) => Mathf.Lerp(1f, SpinLeast, Mathf.InverseLerp(SpinFrom, SpinTo, mass));
+        internal static float SpinShare(float mass) => mass <= HeavyFrom
+            ? Mathf.Lerp(1f, SpinAtHeavy, Mathf.InverseLerp(SpinFrom, HeavyFrom, mass))
+            : Mathf.Lerp(SpinAtHeavy, SpinLeast, Mathf.InverseLerp(HeavyFrom, SpinTo, mass));
 
         // The fastest moment of a path (times rising, positions alike) within window of its end: the speed over span
         // around it and how long before the end it was. False with fewer than two points.

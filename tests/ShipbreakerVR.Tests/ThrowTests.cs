@@ -74,12 +74,13 @@ namespace ShipbreakerVR.Tests
         [Theory]
         [InlineData(1f, 1f)]
         [InlineData(2f, 1f)]
-        [InlineData(15f, 0.3f)]
-        [InlineData(40f, 0.3f)]
+        [InlineData(5f, 0.6f)]
+        [InlineData(10f, 0.4f)]
+        [InlineData(15f, 0.2f)]
+        [InlineData(40f, 0.2f)]
         public void HeavyPartsTakeLessOfTheWristsTurn(float mass, float share)
         {
             Assert.Equal(share, VrThrow.SpinShare(mass), 3);
-            Assert.InRange(VrThrow.SpinShare(10f), 0.4f, 0.7f);
         }
 
         [Fact]
