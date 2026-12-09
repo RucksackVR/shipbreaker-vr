@@ -44,9 +44,11 @@ namespace ShipbreakerVR
         // The dust's alpha at full strength: in the shade, and added where the sun is seen through the pane.
         private const float DustShade = 0.05f;
         private const float DustSun = 1f;
-        // The cracks catch the light too.
-        private const float CrackShade = 0.7f;
-        private const float CrackSun = 0.6f;
+        // The cracks catch the light too. Raik (2026-12-09, 0.35.0): less white and bright (were 0.7 and 0.6, white):
+        // a light gray, as broken glass seen against space is.
+        private const float CrackShade = 0.5f;
+        private const float CrackSun = 0.4f;
+        private static readonly Color CrackTint = new Color(0.78f, 0.8f, 0.8f, 1f);
         // How fast the sun's light on the glass comes and goes as something moves in front of the sun (per second).
         private const float SunFade = 6f;
         private const float SunReach = 600f;
@@ -187,7 +189,7 @@ namespace ShipbreakerVR
             if (cracks && crackMesh.vertexCount > 0 && adds) DrawLitCracks(cmd, frame, sunPoint, gain);
             else if (cracks && crackMesh.vertexCount > 0)
             {
-                crackMaterial.color = new Color(1f, 1f, 1f, Mathf.Clamp01(CrackShade + CrackSun * gain));
+                crackMaterial.color = new Color(CrackTint.r, CrackTint.g, CrackTint.b, Mathf.Clamp01(CrackShade + CrackSun * gain));
                 for (var i = 0; i < crackMesh.subMeshCount; i++) cmd.DrawMesh(crackMesh, frame, crackMaterial, i, 0);
             }
             context.renderContext.ExecuteCommandBuffer(cmd);

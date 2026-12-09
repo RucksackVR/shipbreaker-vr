@@ -46,9 +46,10 @@ namespace ShipbreakerVR
         // sun weaker and a little smaller, so that it does not dazzle.
         private const float GlintAtSun = 0.65f;
         // The cracks: laid over the picture as before, and the light added along them in the shade and at the sun.
-        private const float CrackOver = 0.5f;
-        private const float CrackInShade = 0.08f;
-        private const float CrackInSun = 1.6f;
+        // Raik (2026-12-09, 0.35.0): less white and bright (were 0.5, 0.08 and 1.6, laid over in white).
+        private const float CrackOver = 0.35f;
+        private const float CrackInShade = 0.05f;
+        private const float CrackInSun = 1f;
         private static readonly Color SunTint = new Color(1f, 0.97f, 0.92f, 1f);
 
         // A part of the sun's glare: where its picture lies in the atlas, where it lies on the pane (below 0: on the
@@ -253,7 +254,7 @@ namespace ShipbreakerVR
         // eye has its own.
         private static void DrawLitCracks(CommandBuffer cmd, Matrix4x4 frame, Vector3 sunPoint, float gain)
         {
-            crackMaterial.color = new Color(1f, 1f, 1f, CrackOver);
+            crackMaterial.color = new Color(CrackTint.r, CrackTint.g, CrackTint.b, CrackOver);
             for (var i = 0; i < Shown.Count && i < crackMesh.subMeshCount; i++)
             {
                 cmd.DrawMesh(crackMesh, frame, crackMaterial, i, 0);

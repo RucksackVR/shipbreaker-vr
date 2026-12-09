@@ -24,9 +24,10 @@ namespace ShipbreakerVR
         // A shattered pane's large hole has more, so its rim is jagged and not a ring of long straight edges.
         public const int LargeRimSteps = 30;
 
-        // A crack's lines: wide and clear at its middle, thin and faint at their ends.
-        private const float WideAt = 0.0024f;
-        private const float ThinAt = 0.0007f;
+        // A crack's lines: wide and clear at its middle, thin and faint at their ends. Raik (2026-12-09, 0.35.0): the
+        // lines a little thinner (were 0.0024 and 0.0007).
+        private const float WideAt = 0.0017f;
+        private const float ThinAt = 0.0005f;
         private const float ClearAt = 0.6f;
         private const float FaintAt = 0.15f;
         // Around each line a wider, far fainter one, as the glass lights up along a crack.
