@@ -2727,3 +2727,28 @@ step later). `ForceRange` may clamp the force (`ClampForce`). `VrGrappleTug` (sw
 Log "Grapple tug: holding ...", "... came loose x s after the pull began", "... let go". Untested in the headset; open:
 whether reeling in without a pull really draws the player (the game's rope, `Retracting`), and whether `ForceRange`
 slows the loosening.
+
+## The hand display (0.35.0, experimental)
+Raik (2026-12-09): the left palm turned to the face shows a green power symbol as a hologram (semi-transparent, a
+little coarse); touched, it opens a window much larger than the hand with the suit's settings (thrust, stabilization,
+HUD), in the look of the game's options with a yellow frame with round corners, with noise and scan lines; the symbol
+stays at the hand at the window's upper left and closes it; not looked at for 10 s it closes too. Near it the right
+index finger points with the grip alone, even with hand gestures off (`VrHands`: `arm.Pointing` also when
+`VrHandDisplay.WantsPoint`, last frame's). `VrHandDisplay` (switch `Experimente/HandDisplay`, on), run in VrFrame's
+placed steps:
+- Shown while VR runs, `VrAim.Active`, the left hand is empty and holds nothing (`VrClimb.TryGetHold`), its palm
+  (`VrClimb.TryGetPalm`, the game arm's wrist to knuckles, `VrHands.TryGetArm`) facing the eye within `FacingCos` and
+  looked at within `LookCos`. The symbol 4 cm over the palm, 4.5 cm large, facing the eye, with a faint glow on the palm.
+- Touch: the right index fingertip (`VrHands.TryGetFingerTips`, while the hand is empty) or the tip 3 cm ahead of the
+  controller (as `VrButtons`) within 2.5 cm of the symbol; armed again 5 cm away.
+- The window: world-space canvases (1 unit = 1 mm, 460 mm wide, 21 mm a row) on the default layer when the VR
+  camera draws it (else its lowest other), the HUD's TMP font (the first `TextMeshProUGUI` found), textures made at
+  run time (power symbol 48 px with every third line dimmed, glow, noise, scan lines, a rounded rectangle 9-sliced
+  for frame and fill). It follows the hand smoothly (0.08 s, 0.5 s while a fingertip is within 5 cm of its face),
+  turned to the eye. Each frame the noise jumps and the scan lines run; a `CanvasGroup` flickers it a little.
+- Rows: `VrOptions.HandRows` takes the VR options' own rows of these settings (labels, values, usable as there) and
+  steps them as the options do (bool toggles, list steps, slider by its step within its range). Arrows pressed with the
+  tip within 8 mm of the window's face over them, each again once the tip left it or came 20 mm back.
+Log "Hand display: made / opened / closed ... / 'row' on to 'value'". Untested in the headset; open: whether the
+HDRP draws the world-space UI in the ship's light as it does at the contract desk, the placement (Raik: symbol at the
+upper left), the sizes.

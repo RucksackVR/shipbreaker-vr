@@ -110,6 +110,7 @@ namespace ShipbreakerVR
             ("helmet knock", VrHelmetKnock.Update),
             ("touch sound", VrTouchSound.Update),
             ("tool models", VrToolModels.Place),
+            ("hand display", VrHandDisplay.Update),
             ("loose tools", VrLooseTools.Place),
             ("belt grapple", VrBeltGrapple.Update),
             ("detonator lights", VrDetonatorLights.Update),

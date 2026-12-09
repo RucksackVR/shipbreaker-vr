@@ -331,6 +331,7 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
                 new BoolRow { Label = L("Lever names", "Hebelnamen"), Entry = VrSettings.LeverNames },
                 new BoolRow { Label = L("Loosen by pulling (grapple)", "Lösen durch Ziehen (Grappler)"), Entry = VrSettings.GrappleTug },
+                new BoolRow { Label = L("Hand display", "Hand-Display"), Entry = VrSettings.HandDisplay },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),
@@ -390,6 +391,59 @@ namespace ShipbreakerVR
         }
 
         // The groups' names (Comfort, Gameplay, Graphics), in order: the VR options have a tab for each.
+        // A setting as the hand display shows it (VrHandDisplay): its name, value, a step either way and whether it may
+        // be used now, the same as its row in the VR options; a heading has only its name.
+        internal sealed class HandRow
+        {
+            public Func<string> Label;
+            public bool Heading;
+            public Func<string> Value;
+            public Action<int> Step;
+            public Func<bool> Usable;
+        }
+
+        // The rows of these settings under their headings, in that order; a setting with no row of its own is left out.
+        internal static List<HandRow> HandRows(params (string Heading, ConfigEntryBase[] Settings)[] groups)
+        {
+            var all = CreateRows();
+            var rows = new List<HandRow>();
+            foreach (var group in groups)
+            {
+                var heading = group.Heading;
+                rows.Add(new HandRow { Label = () => heading, Heading = true });
+                foreach (var setting in group.Settings)
+                {
+                    var row = all.FirstOrDefault(r => !(r is PresetRow) && r.Setting == setting);
+                    if (row == null) continue;
+                    rows.Add(new HandRow
+                    {
+                        Label = () => row.LabelNow != null ? row.LabelNow() : row.Label,
+                        Value = () => row.ValueText,
+                        Usable = () => row.Usable,
+                        Step = step => StepRow(row, step),
+                    });
+                }
+            }
+            return rows;
+        }
+
+        private static void StepRow(Row row, int step)
+        {
+            if (!row.Usable) return;
+            switch (row)
+            {
+                case BoolRow b:
+                    b.Entry.Value = !b.Entry.Value;
+                    break;
+                case ListRow l:
+                    l.Set(l.Get() + step);
+                    break;
+                case SliderRow s:
+                    s.Entry.Value = Mathf.Clamp(Mathf.Round((s.Entry.Value + step * s.Step) / s.Step) * s.Step, s.Min, s.Max);
+                    break;
+            }
+        }
+
         public static string[] Groups() => CreateRows().OfType<ActionRow>().Where(row => row.Group != null).Select(row => row.Group).ToArray();
 
         // The rows of one group (by its place in Groups), without its heading; all rows with the headings for -1.

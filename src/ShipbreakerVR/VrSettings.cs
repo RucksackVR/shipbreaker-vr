@@ -57,6 +57,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> HudMarkers;
         public static ConfigEntry<bool> LeverNames;
         public static ConfigEntry<bool> GrappleTug;
+        public static ConfigEntry<bool> HandDisplay;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -457,6 +458,10 @@ namespace ShipbreakerVR
             GrappleTug = Bind("Experimente", "GreiferZug", false,
                 ("Experimental. Taking hold of a part fixed to the ship with the grapple does not loosen it yet: pull the grapple back a few centimeters and keep pulling, and it gives way, the faster the harder you pull (from 2 cm, full at 12 cm). The controller hums with the pull. Reeling in without pulling draws you to the part. Once loose, the part is held calm for a moment so it does not fly off. Off: as in the game.",
                     "Experimentell. Greifst du mit dem Grappler ein am Schiff befestigtes Teil, löst es sich noch nicht: Zieh den Grappler ein paar Zentimeter zurück und halte den Zug, dann gibt es nach, umso schneller, je stärker du ziehst (ab 2 cm, voll ab 12 cm). Der Controller vibriert mit dem Zug. Ziehst du nur das Seil ein, ohne zu ziehen, wirst du zum Teil hingezogen. Gelöst wird das Teil kurz abgebremst, damit es nicht davonfliegt. Aus: wie im Spiel."));
+            // Raik (2026-12-09, 0.35.0): the suit's settings on a hologram over the left hand (VrHandDisplay).
+            HandDisplay = Bind("Experimente", "HandDisplay", true,
+                ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
+                    "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

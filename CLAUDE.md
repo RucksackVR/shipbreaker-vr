@@ -116,7 +116,8 @@ whoever asks.
     `VrToolWeight` / `VrToolSteady` / `VrToolSupport` (extended tool physics: bumping into things, weight, steadying,
     the second hand on a tool), `VrToolMirror` (the cutter's right side), `VrCutterModel` and `CutterBuild` (the new cutter, built from the game's at load), `VrCutterIdle` (the cutter does not sway),
     `VrGrappleSize` (the grapple's size in the hand), `VrBeltGrapple` (grapple and detonator hang at the hips),
-    `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrGrappleTug` (experimental:
+    `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrHandDisplay` (experimental: a hologram
+    over the left palm opening a window of the suit's settings), `VrGrappleTug` (experimental:
     a part fixed to the ship loosens only while the grapple is pulled back), `VrGrappleLoosen` (in
     `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
     `VrHudMarkers` (the game's markers on the HUD placed on the visor).
