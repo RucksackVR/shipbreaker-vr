@@ -71,6 +71,17 @@ namespace ShipbreakerVR.Tests
             Assert.InRange(Vector3.Angle(half, Vector3.forward), 4f, 6f);
         }
 
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(2f, 1f)]
+        [InlineData(15f, 0.3f)]
+        [InlineData(40f, 0.3f)]
+        public void HeavyPartsTakeLessOfTheWristsTurn(float mass, float share)
+        {
+            Assert.Equal(share, VrThrow.SpinShare(mass), 3);
+            Assert.InRange(VrThrow.SpinShare(10f), 0.4f, 0.7f);
+        }
+
         [Fact]
         public void AThrowFarOffTheLookIsLeftAlone()
         {

@@ -380,16 +380,22 @@ namespace ShipbreakerVR
             }
             speed = Beyond(speed, ReleaseDrift * VrCamera.WorldScale);
             spin = Beyond(spin, ReleaseTurn * Mathf.Deg2Rad);
+            // A heavy part does not whip round with the wrist (Raik, 2026-12-09: light parts throw well, heavier ones
+            // badly; the log had 10 kg parts spun at 1200°/s, their lever 8 to 11 m/s against a hand at 5 to 6).
+            spin *= VrThrow.SpinShare(body.mass);
             var gain = ClimbContact.ThrowGain(body.mass);
             var before = body.velocity - player.velocity;
             var lever = body.worldCenterOfMass - HandWorld(hand);
             var swung = Vector3.Cross(spin, lever);
-            var leverMost = Mathf.Max(LeverAtMost * speed.magnitude, LeverFloor * VrCamera.WorldScale);
+            var leverMost = Mathf.Max(LeverAtMost * VrThrow.SpinShare(body.mass) * speed.magnitude, LeverFloor * VrCamera.WorldScale);
             var leverKept = Vector3.ClampMagnitude(swung, leverMost);
             var aimed = AimAssist(speed + leverKept);
             var middle = aimed * gain;
             // Test (Raik, 2026-11-14): no faster than the arm's force over a throw can make it (ClimbContact.MostThrowSpeed).
-            var allowed = ClimbContact.MostThrowSpeed(body.mass) * gain * VrCamera.WorldScale;
+            // ... but at least most of the hand's own speed (HandKept): with no weight in the controller the hand swings
+            // as fast for a heavy part, and a part slower than the hand felt like a throw gone wrong (10 kg held to
+            // 4.45 m/s from a hand at 5.6 to 5.9).
+            var allowed = Mathf.Max(ClimbContact.MostThrowSpeed(body.mass) * gain * VrCamera.WorldScale, VrThrow.HandKept * speed.magnitude);
             var wanted = middle.magnitude;
             middle = Vector3.ClampMagnitude(middle, allowed);
             body.velocity = player.velocity + middle;
@@ -397,7 +403,8 @@ namespace ShipbreakerVR
             VrRecoil.Throw(player, body.mass, middle, $"'{body.name}'");
             if (throwLogs++ < 80)
                 Plugin.Log.LogInfo($"Throw: '{body.name}' ({body.mass:0.0} kg), hand's fastest {peak.magnitude:0.00} m/s {(peakAgo >= 0f ? $"{peakAgo * 1000f:0} ms before letting go" : "not found")}, "
-                    + $"the 60 ms average {average.magnitude:0.00} m/s {Vector3.Angle(average, speed):0}° off it; lever {swung.magnitude:0.00} m/s, kept {leverKept.magnitude:0.00}; "
+                    + $"the 60 ms average {average.magnitude:0.00} m/s {Vector3.Angle(average, speed):0}° off it; spin x{VrThrow.SpinShare(body.mass):0.00}, lever {swung.magnitude:0.00} m/s, kept {leverKept.magnitude:0.00}, "
+                    + $"the part goes {Vector3.Angle(speed, middle):0}° off the hand's way at {Mathf.Min(middle.magnitude, allowed):0.00} m/s; "
                     + $"eyes {OffLook(speed + leverKept):0}° off the throw, aid {VrSettings.ThrowAim.Value:0} % turned it {Vector3.Angle(speed + leverKept, aimed):0}°, now {OffLook(aimed):0}° off");
             if (logs++ < 80)
                 Plugin.Log.LogInfo($"Climbing: {hand.Name} hand throws '{body.name}' ({body.mass:0.0} kg) at {middle.magnitude:0.00} m/s, spinning {spin.magnitude * Mathf.Rad2Deg:0}°/s "
@@ -3379,6 +3386,14 @@ namespace ShipbreakerVR
     {
         public const float AimCone = 30f;
         private const float AimFade = 10f;
+        // How much of the hand's turn a part takes: all of it up to SpinFrom kg, down to SpinLeast at SpinTo kg.
+        private const float SpinFrom = 2f;
+        private const float SpinTo = 15f;
+        private const float SpinLeast = 0.3f;
+        // A thrown part goes at least this share of the hand's speed, whatever the arm's force would allow.
+        public const float HandKept = 0.9f;
+
+        internal static float SpinShare(float mass) => Mathf.Lerp(1f, SpinLeast, Mathf.InverseLerp(SpinFrom, SpinTo, mass));
 
         // The fastest moment of a path (times rising, positions alike) within window of its end: the speed over span
         // around it and how long before the end it was. False with fewer than two points.
