@@ -8,13 +8,15 @@ using UnityEngine;
 namespace ShipbreakerVR
 {
     // The game's markers on the HUD, projected onto the visor (Gameplay > Experimental > HUD markers, on by default;
-    // Raik, 2026-12-09, release 0.35.0). Two kinds of them place themselves on the flat screen:
-    // - HUDMarker (HUDMarkerCanvasController): where a part in the hand belongs (furnace, processor, barge; spawned by
-    //   HUDIndicatorController), the reactor going critical (ReactorUIController), the scanner's markers and the
-    //   objectives' markers, with the distance in meters and an arrow at the edge when the target is off the screen.
-    // - ObjectHealthMarker (BBI.Unity.Game.UI.ObjectHealthUIController): the icon, the warning sign and the health pips
-    //   over a part the game shows information on, or that the scanner shows.
-    // Each sets its RectTransform's position to LynxCameraController.MainCamera.WorldToScreenPoint, which is a canvas
+    // Raik, 2026-12-09, release 0.35.0): HUDMarker (HUDMarkerCanvasController): where a part in the hand belongs
+    // (furnace, processor, barge; spawned by HUDIndicatorController), the reactor going critical (ReactorUIController),
+    // the scanner's markers and the objectives' markers, with the distance in meters and an arrow at the edge when the
+    // target is off the screen.
+    // The other kind, ObjectHealthMarker (BBI.Unity.Game.UI.ObjectHealthUIController: a line with the icon, warning
+    // sign and health pips over a part the game shows information on), is not made in VR (ObjectHealthMarkerPatch):
+    // Raik, after seeing it on the visor: the information window in the middle already tells all of it. Its projection
+    // onto the visor is kept on the branch archiv/objekt-marker-visier.
+    // HUDMarker sets its RectTransform's position to LynxCameraController.MainCamera.WorldToScreenPoint, which is a canvas
     // point only on an overlay canvas; on the HUD canvas the mod attached to the UI camera they landed far off it (as
     // the call prompt at the Hab's terminal did, see UITrackTransformPatch). And the flat camera's view is not the
     // visor's. So a transpiler gives these methods a view of the visor instead: the main camera's transform is a
@@ -131,8 +133,6 @@ namespace ShipbreakerVR
         private static readonly string[] Targets =
         {
             "HUDMarker:Update", "HUDMarker:ClampScreenPosition",
-            "BBI.Unity.Game.ObjectHealthMarker:CalculateMarker", "BBI.Unity.Game.ObjectHealthMarker:ClampScreenPosition",
-            "BBI.Unity.Game.ObjectHealthMarker:RotateWarningArrow", "BBI.Unity.Game.ObjectHealthMarker:ScaleMarker",
         };
 
         private static IEnumerable<MethodBase> TargetMethods()
@@ -181,6 +181,26 @@ namespace ShipbreakerVR
         {
             instruction.opcode = System.Reflection.Emit.OpCodes.Call;
             instruction.operand = AccessTools.Method(typeof(VrHudMarkers), name);
+        }
+    }
+
+    // No object markers on the VR HUD (see VrHudMarkers): the game keeps a null in its list of them, which its own
+    // removal passes over, so none is made until the part is shown again. Without VR, or with the HUD on the monitor,
+    // as the game has it.
+    [HarmonyPatch]
+    internal static class ObjectHealthMarkerPatch
+    {
+        private static int logs;
+
+        private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("BBI.Unity.Game.UI.ObjectHealthUIController"), "CreateHealthMarker");
+
+        private static bool Prefix(ref BBI.Unity.Game.ObjectHealthMarker __result)
+        {
+            var ui = VrUi.Instance;
+            if (!VrXr.IsRunning || ui == null || !ui.Active) return true;
+            __result = null;
+            if (logs++ < 3) Plugin.Log.LogInfo("HUD markers: no object marker in VR, the information window tells it");
+            return false;
         }
     }
 }

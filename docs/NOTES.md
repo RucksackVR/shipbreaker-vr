@@ -2674,7 +2674,11 @@ prompt at the Hab's terminal above), and judge being off the screen by `ScreenWi
 world point's screen point is where the line from the head crosses the visor (`OnVisor`, in the texture's pixels, the
 depth along the visor's forward), and the position set is that pixel on the HUD canvas's plane
 (`ScreenPointToWorldPointInRectangle` with the UI camera). The game's clamping, arrows, side flip and scaling then work
-on the visor. The visor is last frame's (`VrUi.Visor`), so a marker trails a quick head turn by a frame. Switch:
+on the visor. The visor is last frame's (`VrUi.Visor`), so a marker trails a quick head turn by a frame.
+The object markers (`ObjectHealthMarker`: a line with the part's icon, warning sign and health pips) were on the visor
+too, but Raik found them superfluous: the information window in the middle tells it all. So in VR with the HUD on the
+visor none is made (`ObjectHealthMarkerPatch`, a prefix on `ObjectHealthUIController.CreateHealthMarker` returning
+null; the game's removal passes over nulls). Their projection is kept on the branch `archiv/objekt-marker-visier`. Switch:
 `Experimente/HudMarker` (Gameplay > Experimental, on); off, all is as before. Log "HUD markers: ...". Untested in the
 headset.
 
@@ -2684,7 +2688,7 @@ by hand (`VrLeverPrompt`), only its button pictures, the hold's circle and the a
 switched off after `InteractionUIController.Update` and on again before the next; the name stays. Things pulled by hand
 (charges, devices) keep no prompt at all. Log "Lever: only the name shown ...".
 
-## The sun's halo can be switched off (0.35.0)
-Marc (2026-12-09) finds the rainbow ring around the sun on the helmet glass too strong, Raik likes it.
-`Experimente/SonnenHalo` (Graphics > Experimental, on by default): off leaves out the ring parts (`Picture.Ring` in
-`VrVisorGlass.Parts`, `RingRegion` in `VrVisorGlassLight.Shines`); glare, glow, streak and the glass stay.
+## No halo around the sun (0.35.0)
+Marc (2026-12-09) found the rainbow ring around the sun on the helmet glass too strong; with a switch to try it, Raik
+agreed: the sun is nicer without it. The ring parts are gone (`Picture.Ring` in `VrVisorGlass.Parts`, the ring in
+`VrVisorGlassLight.Shines` and its place in the atlas); glare, glow, streak and the glass stay.

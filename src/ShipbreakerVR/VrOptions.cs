@@ -365,8 +365,6 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Share work between eyes", "Augen teilen"), Entry = VrSettings.EyeSharing },
                 new BoolRow { Label = L("Alternate eyes", "Augen abwechselnd"), Entry = VrSettings.AlternateEyes },
                 new BoolRow { Label = L("Performance display", "Leistungsanzeige"), Entry = VrSettings.PerformanceOverlay },
-                Sub(L("Experimental", "Experimentell")),
-                new BoolRow { Label = L("Sun halo", "Sonnenhalo"), Entry = VrSettings.SunHalo },
             };
         }
 

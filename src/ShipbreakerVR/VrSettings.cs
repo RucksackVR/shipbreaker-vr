@@ -54,7 +54,6 @@ namespace ShipbreakerVR
         public static ConfigEntry<VrHelmet.Mode> Helmet;
         public static ConfigEntry<bool> HelmetShown;
         public static ConfigEntry<bool> VisorGlassOn;
-        public static ConfigEntry<bool> SunHalo;
         public static ConfigEntry<bool> HudMarkers;
         public static ConfigEntry<bool> LeverNames;
         public static ConfigEntry<float> VisorGlass;
@@ -445,15 +444,11 @@ namespace ShipbreakerVR
             VisorGlassOn = Bind("Anzeige", "HelmglasAn", true,
                 ("Shows the glass of your helmet in front of your face, with the helmet frame shown or hidden: a trace of dust that lights up around the sun, the sun's reflection on the glass, and the VR mod's cracks and holes when your suit is damaged. Off: none of it; damage then shows as the game's own cracks.",
                     "Zeigt das Glas deines Helms vor dem Gesicht, mit eingeblendetem oder ausgeblendetem Helmrahmen: ein Hauch Staub, der rund um die Sonne aufleuchtet, der Lichtreflex der Sonne auf dem Glas und die Risse und Löcher der VR-Mod, wenn dein Anzug beschädigt ist. Aus: nichts davon; Schaden erscheint dann als die Risse des Spiels."));
-            // Marc (2026-12-09): the halo around the sun is too strong for him; Raik likes it. A switch to try it without.
-            SunHalo = Bind("Experimente", "SonnenHalo", true,
-                ("The thin ring of light in rainbow colors around the sun on the helmet glass. Off: the sun's glare and the glass stay, only the ring goes.",
-                    "Der dünne Lichtring in Regenbogenfarben um die Sonne auf dem Helmglas. Aus: Blendung der Sonne und Glas bleiben, nur der Ring fällt weg."));
             // Raik (2026-12-09, 0.35.0): the flat game's markers on the HUD in VR too, and of a lever worked by hand its
             // name only; both to try out.
             HudMarkers = Bind("Experimente", "HudMarker", true,
-                ("The game's markers on the HUD, placed on the visor: where a part in your hand belongs (furnace, processor, barge), the reactor, the scanner's and the objectives' markers, and the icon, warning sign and health over parts. Off: as before.",
-                    "Die Marker des Spiels im HUD, aufs Visier gesetzt: wohin ein Teil in deiner Hand gehört (Ofen, Prozessor, Barge), der Reaktor, die Marker von Scanner und Aufgaben sowie Symbol, Warnzeichen und Zustand über Bauteilen. Aus: wie bisher."));
+                ("The game's markers on the HUD, placed on the visor: where a part in your hand belongs (furnace, processor, barge), the reactor, the scanner's and the objectives' markers. Off: as before.",
+                    "Die Marker des Spiels im HUD, aufs Visier gesetzt: wohin ein Teil in deiner Hand gehört (Ofen, Prozessor, Barge), der Reaktor, die Marker von Scanner und Aufgaben. Aus: wie bisher."));
             LeverNames = Bind("Experimente", "HebelNamen", true,
                 ("For a lever or button you work by hand, the game's prompt shows only its name, without the button to press. Off: no prompt for it at all.",
                     "Bei einem Hebel oder Knopf, den du mit der Hand bedienst, zeigt der Hinweis des Spiels nur seinen Namen, ohne die Taste. Aus: gar kein Hinweis dafür."));
