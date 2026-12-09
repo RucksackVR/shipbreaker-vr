@@ -23,6 +23,16 @@ namespace ShipbreakerVR.Tests
             }
         }
 
+        // The loosening field: red while the joint is whole, green as it gives way, as the game's window colors it.
+        [Fact]
+        public void TheLooseningFieldTurnsGreenAsTheJointGivesWay()
+        {
+            Assert.Equal(0f, VrGrappleLoosen.Fill(1f), 4);
+            Assert.Equal(0.75f, VrGrappleLoosen.Fill(0.25f), 4);
+            Assert.Equal(1f, VrGrappleLoosen.Fill(0f), 4);
+            Assert.Equal(0f, VrGrappleLoosen.Fill(1.5f), 4);
+        }
+
         [Fact]
         public void CutOffAtTheEdgeOfTheVisor()
         {

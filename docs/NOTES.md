@@ -2692,3 +2692,15 @@ switched off after `InteractionUIController.Update` and on again before the next
 Marc (2026-12-09) found the rainbow ring around the sun on the helmet glass too strong; with a switch to try it, Raik
 agreed: the sun is nicer without it. The ring parts are gone (`Picture.Ring` in `VrVisorGlass.Parts`, the ring in
 `VrVisorGlassLight.Shines` and its place in the atlas); glare, glow, streak and the glass stay.
+
+## How far the grapple has loosened a part, in the target display (0.35.0)
+Raik (2026-12-09): the flat game's object window has a bar for how far a part the grapple holds is loosened from its
+mount (`ObjectInfoUIController.UpdateBreakableJointsUIElements`: the fill is the joint's durability,
+`BreakableJointComponent.GetJointDurability` = 1 - stress / total durability, colored from red (whole) to green; shown
+only while the part grappled is the part the window shows). It is not the health bar of the window, which is
+the part's integrity as an exact share (`VitalityUIBarController`), nor the markers' pips, which count it in steps
+rounded up (`VitalityUIPipController`). `VrGrappleLoosen` shows it in the middle of the grapple's target display: an
+`Image` filled from the bottom, a child of the grapple's `CrosshairIcon` (its middle 36 %), so the target display copies
+it to the laser's point with the icon. It goes by `GrapplingHook.GrappledStructurePart` and its joint
+(`ForceAppliedBy.Generic`, as the window), red to green at 0.75 alpha, while the icon shows and the durability is above
+0. Log "Grapple loosening shown for ...". Untested in the headset.
