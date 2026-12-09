@@ -2659,3 +2659,32 @@ direction* only with Shooter). `SomeOf` offers only some values of an enum (Thru
   left controller's aim.
 - Not built yet: handedness of the controls (thrust hand and turning hand swapped); the buttons on the right
   controller need checking for conflicts first.
+
+## The game's HUD markers on the visor (0.35.0, experimental)
+Raik (2026-12-09): the flat game's markers belong on the VR HUD too. Two kinds place themselves on the flat screen:
+`HUDMarker` (spawned by `HUDMarkerCanvasController`: where a part in the hand belongs, from `HUDIndicatorController`
+on `ToggleSalvageLocationUIEvent`; the reactor, `ReactorUIController`; the scanner's and the objectives' markers) and
+`BBI.Unity.Game.ObjectHealthMarker` (from `ObjectHealthUIController` on `ObjectInfoDisplayedEvent` and the scanner:
+the part's scanned icon, its warning sign, health pips). Both set their RectTransform's position to
+`LynxCameraController.MainCamera.WorldToScreenPoint`, which is a canvas point only on an overlay canvas (see the call
+prompt at the Hab's terminal above), and judge being off the screen by `ScreenWidth`/`ScreenHeight` and
+`MainCameraTransform`. `HudMarkerViewPatch` (a transpiler on `HUDMarker.Update`/`ClampScreenPosition` and
+`ObjectHealthMarker.CalculateMarker`/`ClampScreenPosition`/`RotateWarningArrow`/`ScaleMarker`) sends these through
+`VrHudMarkers`: the camera's transform is one at the head facing as the visor does, the screen is the HUD texture, a
+world point's screen point is where the line from the head crosses the visor (`OnVisor`, in the texture's pixels, the
+depth along the visor's forward), and the position set is that pixel on the HUD canvas's plane
+(`ScreenPointToWorldPointInRectangle` with the UI camera). The game's clamping, arrows, side flip and scaling then work
+on the visor. The visor is last frame's (`VrUi.Visor`), so a marker trails a quick head turn by a frame. Switch:
+`Experimente/HudMarker` (Gameplay > Experimental, on); off, all is as before. Log "HUD markers: ...". Untested in the
+headset.
+
+## A lever worked by hand shows its name (0.35.0, experimental)
+`Experimente/HebelNamen` (Gameplay > Experimental, on): instead of hiding the whole prompt of a lever or button worked
+by hand (`VrLeverPrompt`), only its button pictures, the hold's circle and the action, description and value texts are
+switched off after `InteractionUIController.Update` and on again before the next; the name stays. Things pulled by hand
+(charges, devices) keep no prompt at all. Log "Lever: only the name shown ...".
+
+## The sun's halo can be switched off (0.35.0)
+Marc (2026-12-09) finds the rainbow ring around the sun on the helmet glass too strong, Raik likes it.
+`Experimente/SonnenHalo` (Graphics > Experimental, on by default): off leaves out the ring parts (`Picture.Ring` in
+`VrVisorGlass.Parts`, `RingRegion` in `VrVisorGlassLight.Shines`); glare, glow, streak and the glass stay.

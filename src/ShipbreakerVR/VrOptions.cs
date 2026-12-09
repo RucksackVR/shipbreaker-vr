@@ -327,6 +327,9 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Full thrust at (cm)", "Voller Schub ab (cm)"), Entry = VrSettings.ThrustFull, Format = "0", Step = 1f },
                 Sub(L("Station", "Station")),
                 new BoolRow { Label = L("Walk in the station", "Frei gehen in der Station"), Entry = VrSettings.FreeWalking },
+                Sub(L("Experimental", "Experimentell")),
+                new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
+                new BoolRow { Label = L("Lever names", "Hebelnamen"), Entry = VrSettings.LeverNames },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),
@@ -362,6 +365,8 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Share work between eyes", "Augen teilen"), Entry = VrSettings.EyeSharing },
                 new BoolRow { Label = L("Alternate eyes", "Augen abwechselnd"), Entry = VrSettings.AlternateEyes },
                 new BoolRow { Label = L("Performance display", "Leistungsanzeige"), Entry = VrSettings.PerformanceOverlay },
+                Sub(L("Experimental", "Experimentell")),
+                new BoolRow { Label = L("Sun halo", "Sonnenhalo"), Entry = VrSettings.SunHalo },
             };
         }
 

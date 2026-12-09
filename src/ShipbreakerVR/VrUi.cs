@@ -151,6 +151,14 @@ namespace ShipbreakerVR
         // For the F8 dump (VrDiagnostics).
         public RenderTexture Texture => texture;
 
+        // The HUD texture's size in pixels, the UI camera's screen (VrHudMarkers places markers in it).
+        public bool TexturePixels(out int width, out int height)
+        {
+            width = texture != null ? texture.width : 0;
+            height = texture != null ? texture.height : 0;
+            return width > 0 && height > 0;
+        }
+
         public bool IsConverted(Canvas canvas) => canvases.IsConverted(canvas);
 
         public void Adopt(Transform part) => canvases.Adopt(part);

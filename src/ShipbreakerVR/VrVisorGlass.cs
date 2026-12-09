@@ -140,6 +140,9 @@ namespace ShipbreakerVR
         // With the glass switched off there are no cracks of the mod's, so the game's show whatever is chosen.
         public static bool ShowsGameCracks => !On || VrSettings.GlassCracks == null || VrSettings.GlassCracks.Value != Cracks.Eigene;
 
+        // The ring around the sun (Experimente/SonnenHalo, on by default).
+        private static bool HaloShown => VrSettings.SunHalo == null || VrSettings.SunHalo.Value;
+
         private static bool OwnCracks => On && VrSettings.GlassCracks != null && VrSettings.GlassCracks.Value != Cracks.Spiel;
 
         // From our UI pass for each eye (VrUiPass), before the visor display, so that stays readable on top.
@@ -223,6 +226,7 @@ namespace ShipbreakerVR
             for (var i = 0; i < Parts.Length; i++)
             {
                 var part = Parts[i];
+                if (part.Picture == Picture.Ring && !HaloShown) continue;
                 var color = part.Color;
                 color.a = Mathf.Clamp01(color.a * strength * 1.4f);
                 if (color.a <= 0.002f) continue;

@@ -230,6 +230,8 @@ namespace ShipbreakerVR
                 up.Normalize();
                 var right = Vector3.Cross(up, at);
                 var color = new Color(part.Light.r * amount, part.Light.g * amount, part.Light.b * amount, 1f);
+                // The halo switched off (Experimente/SonnenHalo): its patch adds nothing.
+                if (part.Region == RingRegion && !HaloShown) color = Color.black;
                 var none = part.Through ? color : Color.black;
                 var onGlass = part.Through ? Color.black : color;
                 var corner = i * ShineCorners;
