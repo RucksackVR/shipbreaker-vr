@@ -1757,6 +1757,7 @@ Raik (2026-11-28). The game's PlayerFX ElectricalDamage, ExplosionDamage and Imp
 
 ## Hand smoothing is a comfort option (0.33.0)
 Raik (2026-11-28): the light smoothing made for the trailer (`VrInput.Steady`) stays, as a comfort option off by default: `Anzeige/HandGlaettung`, 0 to 3, a slider in the comfort rows after the immersive screens. The key moved from `Experimente/HandGlaettung` (1 by default), so a config that had the experiment starts at 0.
+Since 0.35.0 (Raik, 2026-12-09: the hands are much more pleasant in the game lightly smoothed) it takes the trailer shoot's filter and scale: `Anzeige/HandGlaettungStaerke`, 0 to 100, 10 by default (presets Gentle 20, Standard and Immersive 10). `VrToolSteady.HandSmoothing` turns the strength into the tremor (up to 1.5 cm and 6 degrees at 100) and the lag (0.03 to 0.2 s); at 10 that is 1.5 mm, 0.6 degrees and 0.047 s, close to the old 0.5. The old key (0 to 3) is not carried over.
 
 ## A new career starts at a desk (0.33.0)
 Raik, 2026-11-23: at the start of a new career the contract was a tiny terminal somewhere in the room. What the game

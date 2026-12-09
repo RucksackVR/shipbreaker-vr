@@ -100,7 +100,20 @@ namespace ShipbreakerVR
             return part * part;
         }
 
-        // The light smoothing of every hand (VrInput, Anzeige/HandGlaettung): how much of the way to the controller
+        // The hands' smoothing (VrInput, Anzeige/HandGlaettungStaerke, 0 to 100), the shoot's filter (VrTrailerSmooth)
+        // since 0.35.0: the tremor (position, angle) and the lag grow with the strength. At 10 (the default) 1.5 mm,
+        // 0.6 degrees and 0.047 s; at 100 a hand moved at 1 m/s stays about 5 cm behind.
+        private const float SmoothWithinAtFull = 0.015f, SmoothAngleAtFull = 6f, SmoothLagAtFull = 0.2f, SmoothLagLeast = 0.03f;
+
+        internal static void HandSmoothing(float strength, out float within, out float angle, out float lag)
+        {
+            var k = Mathf.Clamp01(strength / 100f);
+            within = SmoothWithinAtFull * k;
+            angle = SmoothAngleAtFull * k;
+            lag = Mathf.Lerp(SmoothLagLeast, SmoothLagAtFull, k);
+        }
+
+        // The light smoothing of every hand (see HandSmoothing): how much of the way to the controller
         // a pose that is that far behind it (a length or an angle) goes in a frame of dt seconds. Within the tremor it
         // follows slowly, the slower the less it is behind (as Share); beyond it the faster the further behind, so a
         // real movement is followed at once: moved at a steady speed the pose stays the root of speed x lag x tremor

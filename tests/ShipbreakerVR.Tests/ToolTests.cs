@@ -113,6 +113,31 @@ namespace ShipbreakerVR.Tests
             return new UnityEngine.Quaternion(x * sine, y * sine, 0f, UnityEngine.Mathf.Cos(half));
         }
 
+        // The comfort option's strength (0 to 100): none at 0, light at 10 (1.5 mm, 0.6 degrees), and a hand moved at
+        // 1 m/s stays under a centimeter behind at 10 and a few centimeters at 100.
+        [Theory]
+        [InlineData(0f, 0f, 0f)]
+        [InlineData(10f, 0.0015f, 0.01f)]
+        [InlineData(100f, 0.015f, 0.08f)]
+        public void HandSmoothingGrowsWithItsStrength(float strength, float tremor, float mostBehind)
+        {
+            VrToolSteady.HandSmoothing(strength, out var within, out var angle, out var lag);
+            Assert.Equal(tremor, within, 5);
+            Assert.Equal(tremor * 400f, angle, 3);
+            if (strength <= 0f)
+            {
+                Assert.Equal(1f, VrToolSteady.Follow(0.001f, within, lag, Frame));
+                return;
+            }
+            float controller = 0f, hand = 0f;
+            for (var i = 0; i < 180; i++)
+            {
+                controller += 1f * Frame;
+                hand += (controller - hand) * VrToolSteady.Follow(controller - hand, within, lag, Frame);
+            }
+            Assert.InRange(controller - hand, 0.001f, mostBehind);
+        }
+
         [Fact]
         public void SmoothingOffFollowsAtOnce()
         {
