@@ -238,6 +238,7 @@ namespace ShipbreakerVR
         private static Vector3 pushOff;
         private static Vector3 holdVelocity;
         private static int logs;
+        private static int throwLogs;
         private static int contactLogs;
         private static int impactLogs;
         private static int switchLogs;
@@ -273,7 +274,8 @@ namespace ShipbreakerVR
         private static void Track(Hand hand)
         {
             if (!Paths.TryGetValue(hand.Input, out var path)) Paths[hand.Input] = path = new Path();
-            if (!hand.Input.TryGetPosition(out var local) || !hand.Input.TryGetAimRotation(out var turn)) { path.Count = 0; return; }
+            // Unsmoothed: the hand smoothing's lag (Komfort, VrInput.Steady) would bend a throw's way.
+            if (!hand.Input.TryGetRawPose(out var local, out var turn)) { path.Count = 0; return; }
             path.At[path.Next] = local;
             path.Turn[path.Next] = turn;
             path.Time[path.Next] = Time.unscaledTime;
@@ -305,6 +307,61 @@ namespace ShipbreakerVR
             return true;
         }
 
+        // Throwing anew (Raik, 2026-12-09, release 0.35.0: "the direction works now and then"): the average over the last
+        // 60 ms lags behind on a curved throw (its chord points about 30 ms back along the arc) and takes in the hand
+        // slowing down and the wrist tipping as it opens. A part now flies the way and at the speed of the hand's
+        // fastest moment within the last PeakWindow seconds, its speed there taken over PeakSpan around it (Peak).
+        // That holds for a sweep as well as for a frisbee throw, whose fastest moment is right at letting go. The
+        // hand's turn still spins the part and moves its middle as a point of the hand (the lever), but the lever adds
+        // at most LeverAtMost of the hand's speed (or LeverFloor), so a tipping wrist cannot send it off sideways.
+        // A throw aid (VrSettings.ThrowAim, 0 to 100 %) turns the way towards where the eyes look, within VrThrow.AimCone.
+        private const float PeakWindow = 0.12f;
+        private const float PeakSpan = 0.03f;
+        private const float LeverAtMost = 0.6f;
+        private const float LeverFloor = 0.5f;
+
+        private static readonly System.Collections.Generic.List<float> PeakTimes = new System.Collections.Generic.List<float>();
+        private static readonly System.Collections.Generic.List<Vector3> PeakAt = new System.Collections.Generic.List<Vector3>();
+
+        // The hand's fastest moment lately, in the world relative to the body.
+        private static bool HandPeak(Hand hand, out Vector3 speed, out float ago)
+        {
+            speed = Vector3.zero;
+            ago = 0f;
+            if (VrCamera.Instance == null || !Paths.TryGetValue(hand.Input, out var path) || path.Count < 2) return false;
+            PeakTimes.Clear();
+            PeakAt.Clear();
+            for (var i = path.Count; i >= 1; i--)
+            {
+                var each = (path.Next + Tracked - i) % Tracked;
+                PeakTimes.Add(path.Time[each]);
+                PeakAt.Add(path.At[each]);
+            }
+            if (!VrThrow.Peak(PeakTimes, PeakAt, PeakWindow, PeakSpan, out var local, out ago)) return false;
+            speed = VrCamera.Instance.transform.parent.TransformVector(local);
+            return true;
+        }
+
+        // For a thrown demo charge (VrChargeByHand): the hand's fastest moment, as a part would take it, to compare.
+        internal static bool PeakLetGo(VrInput.Hand input, out Vector3 speed, out float ago)
+        {
+            return HandPeak(input.IsLeft ? LeftHand : RightHand, out speed, out ago);
+        }
+
+        // The throw aid as set, towards where the VR camera looks.
+        internal static Vector3 AimAssist(Vector3 thrown)
+        {
+            var camera = VrCamera.Instance != null ? VrCamera.Instance.Camera : null;
+            return camera == null ? thrown : VrThrow.AimAssist(thrown, camera.transform.forward, VrSettings.ThrowAim.Value / 100f);
+        }
+
+        // How far the eyes look off a way, for the log.
+        private static float OffLook(Vector3 way)
+        {
+            var camera = VrCamera.Instance != null ? VrCamera.Instance.Camera : null;
+            return camera == null || way.sqrMagnitude < 1e-6f ? -1f : Vector3.Angle(way, camera.transform.forward);
+        }
+
         // A firmly held part let go by its last hand flies off as the hand moved it, averaged over the window: it spins as
         // the hand turned, and its middle goes as a point of the hand there would, so the part where the hand held it goes
         // at the hand's speed (Raik: a crate held at its edge flew as if thrown from its middle, the held edge slower).
@@ -314,12 +371,23 @@ namespace ShipbreakerVR
             // Letting go turns and moves the hand a little by itself; below these the release puts nothing in, above them
             // only what goes beyond (Raik 2026-11-16: the radio, held 28 cm from its middle, flew off from a hand at rest,
             // a 3° wrist turn while opening times the lever).
+            var average = speed;
+            var peakAgo = -1f;
+            if (HandPeak(hand, out var peak, out var ago))
+            {
+                speed = peak;
+                peakAgo = ago;
+            }
             speed = Beyond(speed, ReleaseDrift * VrCamera.WorldScale);
             spin = Beyond(spin, ReleaseTurn * Mathf.Deg2Rad);
             var gain = ClimbContact.ThrowGain(body.mass);
             var before = body.velocity - player.velocity;
             var lever = body.worldCenterOfMass - HandWorld(hand);
-            var middle = (speed + Vector3.Cross(spin, lever)) * gain;
+            var swung = Vector3.Cross(spin, lever);
+            var leverMost = Mathf.Max(LeverAtMost * speed.magnitude, LeverFloor * VrCamera.WorldScale);
+            var leverKept = Vector3.ClampMagnitude(swung, leverMost);
+            var aimed = AimAssist(speed + leverKept);
+            var middle = aimed * gain;
             // Test (Raik, 2026-11-14): no faster than the arm's force over a throw can make it (ClimbContact.MostThrowSpeed).
             var allowed = ClimbContact.MostThrowSpeed(body.mass) * gain * VrCamera.WorldScale;
             var wanted = middle.magnitude;
@@ -327,6 +395,10 @@ namespace ShipbreakerVR
             body.velocity = player.velocity + middle;
             body.angularVelocity = spin;
             VrRecoil.Throw(player, body.mass, middle, $"'{body.name}'");
+            if (throwLogs++ < 80)
+                Plugin.Log.LogInfo($"Throw: '{body.name}' ({body.mass:0.0} kg), hand's fastest {peak.magnitude:0.00} m/s {(peakAgo >= 0f ? $"{peakAgo * 1000f:0} ms before letting go" : "not found")}, "
+                    + $"the 60 ms average {average.magnitude:0.00} m/s {Vector3.Angle(average, speed):0}° off it; lever {swung.magnitude:0.00} m/s, kept {leverKept.magnitude:0.00}; "
+                    + $"eyes {OffLook(speed + leverKept):0}° off the throw, aid {VrSettings.ThrowAim.Value:0} % turned it {Vector3.Angle(speed + leverKept, aimed):0}°, now {OffLook(aimed):0}° off");
             if (logs++ < 80)
                 Plugin.Log.LogInfo($"Climbing: {hand.Name} hand throws '{body.name}' ({body.mass:0.0} kg) at {middle.magnitude:0.00} m/s, spinning {spin.magnitude * Mathf.Rad2Deg:0}°/s "
                     + $"(hand {speed.magnitude:0.00} m/s over {ThrowWindow * 1000f:0} ms, held {lever.magnitude:0.00} m from its middle, x{gain:0.00}; "
@@ -3299,6 +3371,53 @@ namespace ShipbreakerVR
                 return Mathf.Lerp(MaxForce, BigMass * BigAcceleration, Mathf.InverseLerp(LightMass, BigMass, mass));
             var acceleration = Mathf.Lerp(BigAcceleration, HeavyAcceleration, Mathf.InverseLerp(BigMass, HeavyMass, mass));
             return Mathf.Min(MaxForce, mass * acceleration);
+        }
+    }
+
+    // The arithmetic of a throw, apart from VrClimb (which reaches into the game as it loads), for the tests.
+    internal static class VrThrow
+    {
+        public const float AimCone = 30f;
+        private const float AimFade = 10f;
+
+        // The fastest moment of a path (times rising, positions alike) within window of its end: the speed over span
+        // around it and how long before the end it was. False with fewer than two points.
+        internal static bool Peak(System.Collections.Generic.IList<float> times, System.Collections.Generic.IList<Vector3> at, float window, float span, out Vector3 speed, out float ago)
+        {
+            speed = Vector3.zero;
+            ago = 0f;
+            var n = times.Count;
+            if (n < 2) return false;
+            var end = times[n - 1];
+            var best = -1f;
+            for (var j = 0; j < n; j++)
+            {
+                if (end - times[j] > window) continue;
+                var lo = j;
+                while (lo > 0 && times[j] - times[lo] < span * 0.5f) lo--;
+                var hi = j;
+                while (hi < n - 1 && times[hi] - times[j] < span * 0.5f) hi++;
+                var dt = times[hi] - times[lo];
+                if (dt <= 1e-4f) continue;
+                var v = (at[hi] - at[lo]) / dt;
+                if (v.sqrMagnitude <= best) continue;
+                best = v.sqrMagnitude;
+                speed = v;
+                ago = end - times[j];
+            }
+            return best >= 0f;
+        }
+
+        // The throw aid: a throw within AimCone of where the eyes look turned that way by the aid's share (fading out
+        // over the cone's last AimFade degrees); its speed kept.
+        internal static Vector3 AimAssist(Vector3 thrown, Vector3 look, float share)
+        {
+            if (share <= 0f || thrown.sqrMagnitude < 1e-6f || look.sqrMagnitude < 1e-6f) return thrown;
+            var angle = Vector3.Angle(thrown, look);
+            if (angle >= AimCone) return thrown;
+            var k = Mathf.Clamp01(share) * Mathf.Clamp01((AimCone - angle) / AimFade);
+            // Blended and set to length again: within the cone as good as turning by the share of the angle.
+            return Vector3.Lerp(thrown.normalized, look.normalized, k).normalized * thrown.magnitude;
         }
     }
 }

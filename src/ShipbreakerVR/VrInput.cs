@@ -159,6 +159,16 @@ namespace ShipbreakerVR
                 return true;
             }
 
+            // The grip's position and where the controller points, in tracking space as the runtime gives them, without the
+            // hand smoothing (Steady): for measuring throws, where its lag would bend the way (VrClimb.Track).
+            public bool TryGetRawPose(out Vector3 position, out Quaternion rotation)
+            {
+                position = Vector3.zero;
+                rotation = Quaternion.identity;
+                if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
+                return Device.TryGetFeatureValue(PointerRotation, out rotation) || Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation);
+            }
+
             // Where the controller points: the aim pose's rotation, or the grip pose's without one.
             public bool TryGetAimRotation(out Quaternion rotation)
             {

@@ -318,6 +318,7 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Hold on and climb", "Festhalten und Hangeln"), Entry = VrSettings.Climbing },
                 EnumRow(L("Climbing", "Hangeln"), VrSettings.ClimbTurning),
                 new SliderRow { Label = L("Climbing turn dead zone (cm)", "Dead Zone für Hangelrotation (cm)"), Entry = VrSettings.ClimbTurnDeadzone, Format = "0", Step = 1f },
+                new SliderRow { Label = L("Throw aid (%)", "Wurf-Zielhilfe (%)"), Entry = VrSettings.ThrowAim, Format = "0", Step = 10f },
                 Sub(L("Flying", "Fliegen")),
                 SomeOf(L("Thrust complexity", "Schubkomplexität"), VrSettings.ThrustMode, VrFlightComfort.Thrust.Standard, VrFlightComfort.Thrust.Realistisch),
                 EnumRow(L("Thrust control type", "Art der Schubsteuerung"), VrSettings.ControlScheme),

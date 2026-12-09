@@ -58,6 +58,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> LeverNames;
         public static ConfigEntry<bool> GrappleTug;
         public static ConfigEntry<bool> HandDisplay;
+        public static ConfigEntry<float> ThrowAim;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -462,6 +463,11 @@ namespace ShipbreakerVR
             HandDisplay = Bind("Experimente", "HandDisplay", true,
                 ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
                     "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
+            // Raik (2026-12-09, 0.35.0): a throw aid towards where you look (VrClimb.AimAssist).
+            ThrowAim = Bind("Steuerung", "WurfZielhilfe", 0f,
+                ("A throw that goes within 30 degrees of where you look is turned that way by this much: 0 throws exactly as your hand does, 100 straight where you look. For parts and demo charges thrown by hand.",
+                    "Ein Wurf, der weniger als 30 Grad neben deine Blickrichtung geht, wird um so viel dorthin gedreht: 0 wirft genau wie deine Hand, 100 genau dorthin, wohin du schaust. Für Teile und Sprengsätze, die du mit der Hand wirfst."),
+                range: Between(0f, 100f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

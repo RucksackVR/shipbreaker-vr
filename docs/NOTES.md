@@ -2752,3 +2752,22 @@ placed steps:
 Log "Hand display: made / opened / closed ... / 'row' on to 'value'". Untested in the headset; open: whether the
 HDRP draws the world-space UI in the ship's light as it does at the contract desk, the placement (Raik: symbol at the
 upper left), the sizes.
+
+## Throwing from the hand's fastest moment, and a throw aid (0.35.0)
+Raik (2026-11-08, again 2026-12-09): the way of a throw worked now and then. Since 0.29.1 a part let go flew with the
+controller's average over the last 60 ms (`VrClimb.HandSpeed`), plus its turn times the lever to the part's middle.
+The 24 throws in the logs of 2026-12-09 were nearly all gentle releases under 1 m/s, no help. What was changed:
+- The way and speed come from the hand's fastest moment within the last 120 ms, the chord over 30 ms around it
+  (`VrThrow.Peak`, `VrClimb.HandPeak`). A chord over the last 60 ms of a curved throw points about 30 ms back along the
+  arc and takes in the slowing hand and the wrist tipping as it opens; the fastest moment of a sweep or a frisbee throw
+  is at or just before letting go, its tangent the way.
+- The lever (turn times the distance to the part's middle) adds at most 60 % of the hand's speed, at least 0.5 m/s.
+- The path is recorded unsmoothed (`VrInput.Hand.TryGetRawPose`): the hand smoothing of 0.35.0 (default 10, 47 ms of
+  lag) would have bent throws, the charges' and loose tools' let-go (`LetGoMotion`) as well.
+- The throw aid (`Steuerung/WurfZielhilfe`, 0 to 100 %, default 0; Gameplay > Climbing and hands): a throw within 30°
+  of the VR camera's forward is blended towards it by that share, fading out over the cone's last 10°, its speed kept
+  (`VrThrow.AimAssist`). Also for the demo charges thrown by hand.
+- The demo charges keep the 60 ms average (Raik: a frisbee throw of them worked well); the log compares it with the
+  fastest moment ("Throw: a demo charge ...").
+Log "Throw: '<part>' ..., hand's fastest x m/s y ms before letting go, the 60 ms average ... ° off it; lever ...; eyes
+... ° off the throw, aid ...". Untested in the headset.
