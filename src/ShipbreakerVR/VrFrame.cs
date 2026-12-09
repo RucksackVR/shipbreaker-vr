@@ -71,12 +71,14 @@ namespace ShipbreakerVR
             ("vr options entry", VrOptionsMenu.Update),
             ("vr options tab", VrOptionsTab.Update),
             ("menu title", VrMenuTitle.Update),
+            ("magnetic boots", VrMagBoots.Update),
         };
 
         private static readonly (string Name, System.Action Step)[] FixedSteps =
         {
             ("hitbox", VrHitbox.FixedUpdate),
             ("climbing", VrClimb.FixedUpdate),
+            ("magnetic boots", VrMagBoots.FixedUpdate),
             ("loose tools", VrLooseTools.FixedUpdate),
             ("shaft pull", VrShaftPull.FixedUpdate),
             ("grapple swing", VrGrappleSwing.FixedUpdate),
@@ -88,6 +90,7 @@ namespace ShipbreakerVR
             ("arm length", VrToolModels.Unstretch),
             ("own arm length", VrHands.KeepLength),
             ("torso", VrTorso.LateUpdate),
+            ("magnetic boots legs", VrMagBoots.LateUpdate),
             ("backpack", VrBackpack.LateUpdate),
             ("demo charge arm", VrToolModels.PoseArm),
             ("buttons", VrButtons.LateUpdate),

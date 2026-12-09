@@ -59,6 +59,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> GrappleTug;
         public static ConfigEntry<bool> HandDisplay;
         public static ConfigEntry<float> ThrowAim;
+        public static ConfigEntry<bool> MagBoots;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -468,6 +469,10 @@ namespace ShipbreakerVR
                 ("A throw that goes within 30 degrees of where you look is turned that way by this much: 0 throws exactly as your hand does, 100 straight where you look. For parts and demo charges thrown by hand.",
                     "Ein Wurf, der weniger als 30 Grad neben deine Blickrichtung geht, wird um so viel dorthin gedreht: 0 wirft genau wie deine Hand, 100 genau dorthin, wohin du schaust. Für Teile und Sprengsätze, die du mit der Hand wirfst."),
                 range: Between(0f, 100f));
+            // Raik (2026-12-09, 0.35.0): magnetic boots, first step (VrMagBoots).
+            MagBoots = Bind("Experimente", "Magnetstiefel", true,
+                ("Experimental. X with a free left hand switches the magnetic boots on and off. On, you still fly; turn your feet towards a floor or wall and come within 20 cm with them, and they hold: you stand upright on it on straight legs and move with it. The way your feet point counts more than what is nearest. Walking comes later. Off: X does nothing here.",
+                    "Experimentell. X mit freier linker Hand schaltet die Magnetstiefel ein und aus. Eingeschaltet fliegst du weiter; richte die Füße zu einem Boden oder einer Wand aus und komm mit ihnen auf 20 cm heran, dann halten sie: Du stehst aufrecht auf geraden Beinen darauf und bewegst dich mit. Wohin die Füße zeigen, zählt mehr als die Nähe. Laufen kommt später. Aus: X tut hier nichts."));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

@@ -811,6 +811,7 @@ namespace ShipbreakerVR
             VrGrappleMarks.Release();
             VrGrappleTug.Release();
             VrHandDisplay.Release();
+            VrMagBoots.Release();
             cutPoints.Clear();
             lineDots.Clear();
             lineHits.Clear();

@@ -341,6 +341,9 @@ namespace ShipbreakerVR
             if (mine && logs++ < 30) Plugin.Log.LogInfo("Charge disarm: the ring is up, the interact button once more is its input");
         }
 
+        // The disarming ring is up and takes X and A (the magnetic boots leave X alone then).
+        public static bool Ringing => mine;
+
         public static void RingEnds()
         {
             mine = false;

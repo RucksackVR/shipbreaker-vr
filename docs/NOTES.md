@@ -2781,3 +2781,16 @@ to 4.45 m/s by the arm's force: slower than the hand, and bent by a lever across
 are, from 5 kg a good deal less: 60 % at 5 kg, 40 % at 10 kg, 20 % from 15 kg), for its spin and
 its lever, the lever's limit scaled the same; and it goes at least 90 % of the hand's speed (`HandKept`) whatever the
 arm's force allows. The log now gives the part's angle off the hand's way and its speed.
+
+## Magnetic boots, first step (VrMagBoots, 2026-12-09)
+Raik: X switches them; on, one still flies, turns the feet to a floor or wall and comes within 15 to 20 cm; the way the
+feet point comes before nearness (close by a wall but turned to the floor, tipped 15 degrees, they go to the floor, even
+with the boots' side against the wall). From the start straight legs, a normal stand, no crouching; walking later.
+Built: X with a free, empty left hand (not with the hand display open, not while the disarming ring takes X). Rays from
+the head in a cone (0, 20, 40 degrees) around the body's down; a surface counts if it faces the body's up within 50
+degrees and is fixed (no body, kinematic, or 300 kg and more); the score is how well it faces, nearness only a
+little (`Score`). The soles must be within 20 cm. Held: the body's velocity is the surface's at the feet plus a pull to
+the standing height (eyes to soles, measured from the suit's bones once the legs are straight); VrBody turns the
+playspace's up to the surface's normal (0.35 s) instead of levelling to the horizon. The surface under the feet is
+looked for again each step and followed while it turns no more than 20 degrees. The legs stand straight below the
+hips, the feet flat, blended over 0.3 s (LateSteps, after the torso). Setting Experimente/Magnetstiefel (on).
