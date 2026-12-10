@@ -2921,3 +2921,13 @@ and bending forward should go down to the floor, "in the game as for real". And 
   through the walking sag's `HipShift`: down at 0.6 m/s, at most 25 cm, the view never moves). The standing height
   is measured with that sag taken out, and not while walking. The 10 s log line tells the most a leg fell short and
   the most the hips came down since the line before: untested in the headset, read that line first.
+- Kneeling, the second crouch stage (Raik, 2026-12-10: "going lower still, reaching for the floor with one arm, he
+  goes down on that knee; walking then only very, very slowly; then the view also comes less far off the body").
+  Once the body is low enough for a knee to reach the floor (`KneelFrom`: the hips a thigh above the lying knee, some
+  45 cm down from standing, switched 3 cm either side of it), the knee on the side of the lower hand goes down over
+  0.45 s: the knee on the surface ahead of the hip (`KneeAhead`), the shin lying back, the foot stretched back
+  (175 degrees). The lifts are from the suit's file: the shin's front reaches 16 cm ahead of the knee joint, so the
+  knee joint lies 16.5 cm above the surface, the ankle 10. The other leg stays as crouched, its foot planted.
+  Kneeling the hips go down to 12 cm above the standing soles' ankles instead of 24 before the model bends at the
+  neck (`BendFor`), and walking is 15 % of the walking speed. The kneeling leg's foot is kept below its hip for
+  standing up. Untested in the headset: whether shin and foot lie on the floor without sinking in, and the way up.

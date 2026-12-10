@@ -78,6 +78,19 @@ namespace ShipbreakerVR
         private const float ReachSagSpeed = 0.6f;
         private const float MostReachSag = 0.25f;
         private const float ReachStraight = 0.995f;
+        // Kneeling (Raik, 2026-12-10: "a second crouch stage: going lower still, reaching for the floor with one arm, he
+        // goes down on that knee; walking then only very, very slowly"). The knee joint and the ankle joint above the
+        // surface with the shin lying on it and the foot stretched back (from the suit's file: the shin's front is
+        // 16 cm ahead of the knee joint, the stretched foot's instep at the ankle joint's height), the foot's pitch
+        // then, how low the hips go kneeling (above the soles' height standing, as HipFloor), how far around where the
+        // knee first reaches the floor the stage switches, how long the knee takes, and the walking speed left.
+        private const float KneeLift = 0.165f;
+        private const float KneelAnkleLift = 0.1f;
+        private const float KneelFootPitch = 175f;
+        private const float HipFloorKneeling = 0.12f;
+        private const float KneelBand = 0.03f;
+        private const float KneelTime = 0.45f;
+        private const float KneelSpeed = 0.15f;
         private const float StepLift = 0.08f;
         private const float MinHalfStride = 0.05f;
         private const float StepFromStanding = 0.2f;
@@ -144,7 +157,7 @@ namespace ShipbreakerVR
         // For VrTorso: how far the model bends forward at the neck, in degrees, so that its hips stay HipFloor above the
         // surface with the neck where it is and the spine as long as it is.
         public static float BendFor(Vector3 neck, float spine) =>
-            Attached ? BendAngle(Vector3.Dot(neck - surfacePoint, surfaceNormal), spine, soleWorld + HipFloor * VrCamera.WorldScale) : 0f;
+            Attached ? BendAngle(Vector3.Dot(neck - surfacePoint, surfaceNormal), spine, soleWorld + Mathf.Lerp(HipFloor, HipFloorKneeling, kneel) * VrCamera.WorldScale) : 0f;
 
         internal static float BendAngle(float neckHeight, float spine, float hipFloor)
         {
@@ -179,6 +192,10 @@ namespace ShipbreakerVR
         private static int playerId;
         private static float sag;
         // The most a leg fell short of its foot since the last log line, and the most the hips came down for the legs.
+        // Which leg kneels (0 left, 1 right, -1 none) and how far down that knee is, 0 to 1; the thigh's length.
+        private static int kneeDown = -1;
+        private static float kneel;
+        private static float thighLength;
         private static float fellShort;
         private static float reachedBy;
         private static Vector3 walk;
@@ -318,6 +335,17 @@ namespace ShipbreakerVR
             return crouch + (standHeight - eyes) * Mathf.Clamp01(crouch / (FloorMetBy * eyes));
         }
 
+        // How far the body has to be down from standing before a knee reaches the floor: the hips, `standingHip` above
+        // the surface standing, no higher than the thigh above the knee lying on it.
+        internal static float KneelFrom(float standingHip, float thigh, float kneeLift) => standingHip - (thigh + kneeLift);
+
+        // How far ahead of the hip the knee lies on the floor, the hips `hipHeight` above the surface.
+        internal static float KneeAhead(float hipHeight, float thigh, float kneeLift)
+        {
+            var down = Mathf.Clamp(hipHeight - kneeLift, 0f, thigh);
+            return Mathf.Sqrt(Mathf.Max(thigh * thigh - down * down, 0f));
+        }
+
         // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
         // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
         // would hang short of the floor (Raik, 2026-12-10: "the feet do not always sit on the surface").
@@ -397,6 +425,8 @@ namespace ShipbreakerVR
             starting = false;
             FootAt[0].Placed = FootAt[1].Placed = false;
             FootAt[0].Stepping = FootAt[1].Stepping = false;
+            kneel = 0f;
+            kneeDown = -1;
             if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
         }
 
@@ -564,7 +594,7 @@ namespace ShipbreakerVR
             {
                 forward.Normalize();
                 var right = Vector3.Cross(surfaceNormal, forward);
-                var most = VrSettings.WalkSpeed.Value * Mathf.Lerp(1f, CrouchedSpeed, Crouched) * scale;
+                var most = VrSettings.WalkSpeed.Value * Mathf.Lerp(Mathf.Lerp(1f, CrouchedSpeed, Crouched), KneelSpeed, kneel) * scale;
                 wanted = WalkWanted(VrInput.Left.Stick, forward, right, most, StickDeadzone);
                 // Sideways as the feet stand, in short steps: slower.
                 var across = Vector3.Cross(surfaceNormal, feetForward);
@@ -699,9 +729,14 @@ namespace ShipbreakerVR
             if (!Attached) sag = 0f;
             else if (reach > sag && reach > sagFor) sag = Mathf.MoveTowards(sag, reach, ReachSagSpeed * scale * dt);
             else sag = Mathf.MoveTowards(sag, Mathf.Max(sagFor, reach), SagFast * scale * dt / SagTime);
+            Kneel(scale, dt);
             for (var i = 0; i < 2; i++)
             {
-                if (Attached) Plant(i, up, scale, dt, moving);
+                if (Attached)
+                {
+                    if (i == kneeDown && kneel > 0.5f) KeepBelowHip(i, up, scale);
+                    else Plant(i, up, scale, dt, moving);
+                }
                 Leg(i, up, scale);
             }
             if (Attached && Time.unscaledTime >= nextLog && logs < 200)
@@ -713,10 +748,53 @@ namespace ShipbreakerVR
             }
         }
 
+        // The second crouch stage: once the body is low enough for a knee to reach the floor, the knee on the side of
+        // the lower hand (the arm reaching down) goes down, over KneelTime, and comes up again a little higher than it
+        // went down.
+        private static void Kneel(float scale, float dt)
+        {
+            var down = false;
+            if (Attached && heightKnown && thighLength > 0f)
+            {
+                var from = KneelFrom(legLength * Straight + soleWorld, thighLength, KneeLift * scale);
+                var held = Lowered(crouch, standHeight, RealEyes(scale));
+                down = held > from + (kneeDown >= 0 ? -KneelBand : KneelBand) * scale;
+                if (down && kneeDown < 0)
+                {
+                    kneeDown = LowerHand();
+                    if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: down on the {(kneeDown == 0 ? "left" : "right")} knee, the body {held / scale * 100f:0} cm below standing (a knee reaches the floor from {from / scale * 100f:0})");
+                }
+            }
+            kneel = Mathf.MoveTowards(kneel, down ? 1f : 0f, dt / KneelTime);
+            if (!down && kneel <= 0f) kneeDown = -1;
+        }
+
+        // The side of the lower hand: 0 left, 1 right; the foot that stepped last without hands.
+        private static int LowerHand()
+        {
+            var leftAt = Vector3.zero;
+            var rightAt = Vector3.zero;
+            var left = VrInput.Left.Tracked && VrInput.Left.TryGetPosition(out leftAt);
+            var right = VrInput.Right.Tracked && VrInput.Right.TryGetPosition(out rightAt);
+            if (left && right) return leftAt.y < rightAt.y ? 0 : 1;
+            return left ? 0 : right ? 1 : lastFoot;
+        }
+
+        // The kneeling leg's foot is kept below its hip, to stand there again when the knee comes up.
+        private static void KeepBelowHip(int i, Vector3 up, float scale)
+        {
+            ref var foot = ref FootAt[i];
+            foot.Placed = true;
+            foot.Stepping = false;
+            foot.Local = Local(Home(i, up, scale));
+            foot.Forward = Pointing(i, up);
+        }
+
         // How far the hips have to come down for this leg to reach its planted foot (0 while it steps or is not set).
         private static float HipsDownFor(int i, Vector3 up)
         {
             ref var foot = ref FootAt[i];
+            if (i == kneeDown && kneel > 0f) return 0f;
             if (!foot.Placed || foot.Stepping || !Joint(Upper[i], out _, out var hip)) return 0f;
             // The hips as they are without the sag they have now.
             var from = hip + up * sag - (World(foot.Local) + up * soleWorld);
@@ -732,6 +810,7 @@ namespace ShipbreakerVR
             if (!Joint(Lower[0], out var kneeRest, out _) || !Joint(Feet[0], out var ankleRest, out _)) return;
             var unit = MeshToWorld(Upper[0]);
             legLength = (Vector3.Distance(hipRest, kneeRest) + Vector3.Distance(kneeRest, ankleRest)) * unit;
+            thighLength = Vector3.Distance(hipRest, kneeRest) * unit;
             if (crouch > 0.03f * scale || walk.sqrMagnitude > 1e-6f) return;
             if (!VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out _))
             {
@@ -942,10 +1021,29 @@ namespace ShipbreakerVR
             var outward = Mathf.Lerp(KneeOut, KneeOutCrouched, Crouched);
             var toward = Quaternion.AngleAxis(i == 0 ? -outward : outward, up) * forward;
             var knee = Knee(hip, ankle, thighRest.magnitude, shinRest.magnitude, toward);
-            if (Attached && foot.Placed && !foot.Stepping) fellShort = Mathf.Max(fellShort, Vector3.Distance(hip, ankle) - thighRest.magnitude - shinRest.magnitude);
-            Set(Upper[i], Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame);
-            Set(Lower[i], Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame);
+            var kneeling = Attached && i == kneeDown && kneel > 0f;
+            if (Attached && foot.Placed && !foot.Stepping && !kneeling) fellShort = Mathf.Max(fellShort, Vector3.Distance(hip, ankle) - thighRest.magnitude - shinRest.magnitude);
+            var thighTurn = Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame;
+            var shinTurn = Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame;
             var footFrame = pitch != 0f ? Quaternion.AngleAxis(pitch, across) * frame : frame;
+            if (kneeling)
+            {
+                // The knee on the surface ahead of the hip, the shin lying back along it, the foot stretched back.
+                var thigh = thighRest.magnitude;
+                var shin = shinRest.magnitude;
+                var lift = KneeLift * scale;
+                var hipHeight = Vector3.Dot(hip - surfacePoint, up);
+                var down = Mathf.Clamp(hipHeight - lift, 0f, thigh);
+                var kneeAt = hip - up * down + forward * KneeAhead(hipHeight, thigh, lift);
+                var rise = (KneelAnkleLift - KneeLift) * scale;
+                var ankleAt = kneeAt + up * rise - forward * Mathf.Sqrt(Mathf.Max(shin * shin - rise * rise, 0f));
+                var by = Mathf.SmoothStep(0f, 1f, kneel);
+                thighTurn = Quaternion.Slerp(thighTurn, Quaternion.FromToRotation(frame * thighRest, kneeAt - hip) * frame, by);
+                shinTurn = Quaternion.Slerp(shinTurn, Quaternion.FromToRotation(frame * shinRest, ankleAt - kneeAt) * frame, by);
+                footFrame = Quaternion.Slerp(footFrame, Quaternion.AngleAxis(KneelFootPitch, across) * frame, by);
+            }
+            Set(Upper[i], thighTurn);
+            Set(Lower[i], shinTurn);
             Set(Feet[i], footFrame);
             if (Toes[i] != null) Set(Toes[i], footFrame);
         }

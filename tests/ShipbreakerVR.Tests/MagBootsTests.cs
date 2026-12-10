@@ -213,6 +213,17 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void AKneeReachesTheFloorOnceTheHipsAreAThighAboveIt()
+        {
+            // Hips 0.94 above the surface standing, thigh 0.32, the knee joint 0.165 above the surface lying on it.
+            Assert.Equal(0.455f, VrMagBoots.KneelFrom(0.94f, 0.32f, 0.165f), 3);
+            Assert.Equal(0f, VrMagBoots.KneeAhead(0.6f, 0.32f, 0.165f), 3);
+            Assert.Equal(0f, VrMagBoots.KneeAhead(0.485f, 0.32f, 0.165f), 3);
+            Assert.Equal(Mathf.Sqrt(0.32f * 0.32f - 0.2f * 0.2f), VrMagBoots.KneeAhead(0.365f, 0.32f, 0.165f), 3);
+            Assert.Equal(0.32f, VrMagBoots.KneeAhead(0.1f, 0.32f, 0.165f), 3);
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));
