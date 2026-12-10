@@ -2794,3 +2794,26 @@ the standing height (eyes to soles, measured from the suit's bones once the legs
 playspace's up to the surface's normal (0.35 s) instead of levelling to the horizon. The surface under the feet is
 looked for again each step and followed while it turns no more than 20 degrees. The legs stand straight below the
 hips, the feet flat, blended over 0.3 s (LateSteps, after the torso). Setting Experimente/Magnetstiefel (on).
+
+### Standing and walking (2026-12-10)
+Raik's first test (mirror picture): knock-kneed, the knees touching; the feet turned with every look; the sticks still
+pitched and rolled; the soles' distance to the floor unclear (the boots had held to 'SO_MasterJax_Antenna1', soles
+-30 cm off, the standing height still the 1.65 guess). Then, before his rest: rework the stand and start a slow walk
+("the suit is a little sluggish").
+- The legs stand as the model was made to (its bind pose, from the game's skinned body: `bindposes`; the mesh's up and
+  forward from hips above ankles and toes ahead): a bone gets `turn * bindpose.inverse.rotation`, so the suit (which
+  turns its own joints as the game's bones turn from their bind pose, VrSuitLocal.OwnJoints) stands as modelled too.
+  Lengths and joints are the suit's own when it is worn (`VrSuitLocal.TryJoint`, its joints placed fresh from the hips
+  VrTorso just set), else the game's.
+- Held, each foot is planted in the surface's space and steps (one at a time, `StepTime` 0.65 s, 7 cm lift, eased) when
+  the body has moved 16 cm (walking) or 22 cm (standing) from where it should stand, or the feet turned; the knee bends
+  towards where the foot points (`Knee`, two bones). The feet keep a heading of their own: VrTorso's body heading
+  (its dead zone and slow settling), followed only beyond 35 degrees or while walking.
+- The soles: the visible body's mesh (the suit's), its lowest point below the ankle in the bind pose; else 8 cm. The
+  standing height (for docking and holding) is measured every frame from the head above the hips plus the legs, also
+  before docking. The log gives the collider held to with the box of what is drawn there, and every 10 s the ankles
+  above the surface.
+- Walking: the left stick along the head's view, flattened onto the surface, at most 0.6 m/s, 0.9 m/s² up and
+  1.4 m/s² down. An edge ahead (no surface found under the feet 35 cm on) stops the walk that way, with a short buzz.
+- On boots VrControls only turns around the surface's up (right stick, smoothly or in steps): no pitch, roll, levelling
+  or VTOL stick roll; with Shooter the left stick no longer thrusts.
