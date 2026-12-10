@@ -10,9 +10,12 @@ namespace ShipbreakerVR
     // Only while the hands can work it: with holding on switched off (Steuerung/Festhalten) or the tools not aimed with
     // the hand, no hand takes hold of a lever, the game offers it from the view and A uses it, so its prompt shows
     // again (Raik, 2026-11-23: where an option switches the hand's way off and the button does it, the prompt is back).
-    // Experimente/HebelNamen (Raik, 2026-12-09, release 0.35.0, to look at): of a lever or button worked by hand only
-    // the name shows; the button's pictures, the hold's circle and the action's, description's and value's texts are
-    // switched off after the game's Update and back on before its next one, as the group's alpha is.
+    // Tried in 0.35.0 and taken out again (Raik, 2026-12-10): showing the name alone of a lever or button worked by hand
+    // (Experimente/HebelNamen). He wants no prompt at all on what the hands work directly, and none on things to take
+    // either (TakenByHand): a thing used up by its interaction (a consumable to collect, a device stripped for its
+    // part) that a hand takes and stows over the shoulder, or pulls off the wall. What is used from the view (the kiosk
+    // and the MasterJack's fixtures) keeps its prompt, and so does a loose thing to collect while stowing over the
+    // shoulder is off: there the button collects it. The HUD's pictograms (VrHudMarkers) are not prompts and stay.
     [HarmonyPatch(typeof(InteractionUIController), "Update")]
     internal static class VrLeverPrompt
     {
@@ -20,15 +23,6 @@ namespace ShipbreakerVR
             AccessTools.FieldRefAccess<InteractionUIController, InteractableObject>("mCurrentInteractable");
         private static readonly AccessTools.FieldRef<InteractionUIController, CanvasGroup> Group =
             AccessTools.FieldRefAccess<InteractionUIController, CanvasGroup>("m_InteractionGroup");
-
-        private static readonly string[] NotForHands =
-        {
-            "m_ActionLabel", "m_DescriptionLabel", "m_ValueLabel", "m_ButtonSprite", "m_PressedSprite", "m_RadialProgress", "m_CompleteSprite",
-        };
-        private static readonly System.Reflection.FieldInfo[] NotForHandsFields =
-            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(System.Linq.Enumerable.Select(NotForHands, name => AccessTools.Field(typeof(InteractionUIController), name)), field => field != null));
-        // The parts switched off for the name alone, to switch on again.
-        private static readonly System.Collections.Generic.List<Behaviour> offForName = new System.Collections.Generic.List<Behaviour>();
 
         private static CanvasGroup hidden;
         private static float gameAlpha;
@@ -41,14 +35,6 @@ namespace ShipbreakerVR
         {
             if (hidden != null) hidden.alpha = gameAlpha;
             hidden = null;
-            ShowAll();
-        }
-
-        private static void ShowAll()
-        {
-            foreach (var part in offForName)
-                if (part != null) part.enabled = true;
-            offForName.Clear();
         }
 
         // That group's alpha as the game has it, also while it is hidden here (VrStowPrompt keeps it to put it back).
@@ -76,35 +62,34 @@ namespace ShipbreakerVR
             return VrChargeDisarm.Holds && VrLever.TypeName(control).StartsWith("DemoCharge_Disarm");
         }
 
+        // A thing a hand takes instead of the button: used up by its interaction (collected, or stripped for its part),
+        // and either mounted (pulled off by hand) or, loose, stowed over the shoulder while that is on.
+        private static bool TakenByHand(InteractableObject control)
+        {
+            if (control == null || !control.DestroyOnComplete || VrKiosk.UsedFromView(control)) return false;
+            return Taken(VrClimb.Loose(control), VrSettings.ShoulderStow != null && VrSettings.ShoulderStow.Value);
+        }
+
+        // Mounted things are pulled off by hand whatever the stowing; loose ones go over the shoulder only with it on.
+        internal static bool Taken(bool loose, bool shoulderStow) => !loose || shoulderStow;
+
         private static void Prefix()
         {
             if (hidden != null) hidden.alpha = gameAlpha;
             hidden = null;
-            ShowAll();
         }
 
         private static void Postfix(InteractionUIController __instance)
         {
             if (!VrXr.IsRunning || !VrAim.Active || VrSettings.Climbing == null || !VrSettings.Climbing.Value) return;
             var control = Current(__instance);
-            if (!WorkedByHand(control) && !PulledByHand(control)) return;
-            if (!PulledByHand(control) && VrSettings.LeverNames != null && VrSettings.LeverNames.Value)
-            {
-                foreach (var field in NotForHandsFields)
-                {
-                    if (!(field.GetValue(__instance) is Behaviour part) || !part.enabled) continue;
-                    part.enabled = false;
-                    offForName.Add(part);
-                }
-                if (logs++ < 8) Plugin.Log.LogInfo($"Lever: only the name shown for '{control.name}' ({VrLever.TypeName(control)}), it is worked by hand");
-                return;
-            }
+            if (!WorkedByHand(control) && !PulledByHand(control) && !TakenByHand(control)) return;
             var group = Group(__instance);
             if (group == null) return;
             gameAlpha = group.alpha;
             group.alpha = 0f;
             hidden = group;
-            if (logs++ < 8) Plugin.Log.LogInfo($"Lever: no prompt for '{control.name}' ({VrLever.TypeName(control)}), it is worked by hand");
+            if (logs++ < 12) Plugin.Log.LogInfo($"Lever: no prompt for '{control.name}' ({VrLever.TypeName(control)}), it is {(WorkedByHand(control) ? "worked" : "taken")} by hand");
         }
     }
 }

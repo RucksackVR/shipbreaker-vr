@@ -55,7 +55,6 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> HelmetShown;
         public static ConfigEntry<bool> VisorGlassOn;
         public static ConfigEntry<bool> HudMarkers;
-        public static ConfigEntry<bool> LeverNames;
         public static ConfigEntry<bool> GrappleTug;
         public static ConfigEntry<bool> HandDisplay;
         public static ConfigEntry<float> ThrowAim;
@@ -449,14 +448,11 @@ namespace ShipbreakerVR
             VisorGlassOn = Bind("Anzeige", "HelmglasAn", true,
                 ("Shows the glass of your helmet in front of your face, with the helmet frame shown or hidden: a trace of dust that lights up around the sun, the sun's reflection on the glass, and the VR mod's cracks and holes when your suit is damaged. Off: none of it; damage then shows as the game's own cracks.",
                     "Zeigt das Glas deines Helms vor dem Gesicht, mit eingeblendetem oder ausgeblendetem Helmrahmen: ein Hauch Staub, der rund um die Sonne aufleuchtet, der Lichtreflex der Sonne auf dem Glas und die Risse und Löcher der VR-Mod, wenn dein Anzug beschädigt ist. Aus: nichts davon; Schaden erscheint dann als die Risse des Spiels."));
-            // Raik (2026-12-09, 0.35.0): the flat game's markers on the HUD in VR too, and of a lever worked by hand its
-            // name only; both to try out.
+            // Raik (2026-12-09, 0.35.0): the flat game's markers on the HUD in VR too. (The name alone of a lever worked
+            // by hand, Experimente/HebelNamen, was tried with it and taken out again on 2026-12-10.)
             HudMarkers = Bind("Experimente", "HudMarker", true,
                 ("The game's markers on the HUD, placed on the visor: where a part in your hand belongs (furnace, processor, barge), the reactor, the scanner's and the objectives' markers. Off: as before.",
                     "Die Marker des Spiels im HUD, aufs Visier gesetzt: wohin ein Teil in deiner Hand gehört (Ofen, Prozessor, Barge), der Reaktor, die Marker von Scanner und Aufgaben. Aus: wie bisher."));
-            LeverNames = Bind("Experimente", "HebelNamen", true,
-                ("For a lever or button you work by hand, the game's prompt shows only its name, without the button to press. Off: no prompt for it at all.",
-                    "Bei einem Hebel oder Knopf, den du mit der Hand bedienst, zeigt der Hinweis des Spiels nur seinen Namen, ohne die Taste. Aus: gar kein Hinweis dafür."));
             // Raik (2026-12-09, 0.35.0): a part fixed to the ship comes loose only when the grapple is pulled (VrGrappleTug).
             GrappleTug = Bind("Experimente", "GreiferZug", false,
                 ("Experimental. Taking hold of a part fixed to the ship with the grapple does not loosen it yet: pull the grapple back a few centimeters and keep pulling, and it gives way, the faster the harder you pull (from 2 cm, full at 12 cm). The controller hums with the pull. Reeling in without pulling draws you to the part. Once loose, the part is held calm for a moment so it does not fly off. Off: as in the game.",

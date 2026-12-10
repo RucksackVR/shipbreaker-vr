@@ -2863,3 +2863,11 @@ planted foot stays where it was set down. A push of more than 0.5 m/s off what t
 than 20 degrees still stop the walk; walking round them is not built. (3) Leaning: with body tracking the model
 already bends as the real spine does (VrTorso, VrBodyTracking.Lean, any direction, beyond 8 degrees), on boots too,
 the legs reaching from the moved hips to the planted feet; leaning never rolls on boots (VrControls).
+
+### Prompts on direct objects go again (2026-12-10)
+Raik: with the pictograms, prompts at consumables and wall switches were back; they can go completely, as most of the
+time before. What stays are the pictograms (kiosk, Hab, objectives, where things are thrown in: VrHudMarkers). The wall
+switches were Experimente/HebelNamen (0.35.0, name only), which is removed. Things to collect kept their prompt by
+design until now ("the button collects them too"); now VrLeverPrompt hides it for what a hand takes
+(`TakenByHand`: DestroyOnComplete, not used from the view; mounted always, loose with stowing over the shoulder on).
+With that stowing off the button is how a loose thing is collected, and its prompt stays.

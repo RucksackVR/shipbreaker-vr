@@ -330,7 +330,7 @@ namespace ShipbreakerVR
             var rows = VrOptions.HandRows(
                 (VrOptions.L("THRUST", "SCHUBSTEUERUNG"), new ConfigEntryBase[] { VrSettings.ThrustMode, VrSettings.ControlScheme, VrSettings.ShooterAim, VrSettings.VtolRollWay, VrSettings.ThrustDeadzone, VrSettings.ThrustFull }),
                 (VrOptions.L("STABILIZATION", "STABILISIERUNG"), new ConfigEntryBase[] { VrSettings.Stabilized, VrSettings.BrakeAssist }),
-                (VrOptions.L("HUD", "HUD"), new ConfigEntryBase[] { VrSettings.HudSteadying, VrSettings.GrappleTargetDisplay, VrSettings.HudMarkers, VrSettings.LeverNames }));
+                (VrOptions.L("HUD", "HUD"), new ConfigEntryBase[] { VrSettings.HudSteadying, VrSettings.GrappleTargetDisplay, VrSettings.HudMarkers }));
             height = HeightFor(rows.Count);
             window = Canvas("ShipbreakerVR Hand display window", new Vector2(Width, height));
             windowGroup = window.AddComponent<CanvasGroup>();
