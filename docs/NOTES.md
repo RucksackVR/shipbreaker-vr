@@ -2953,7 +2953,6 @@ and bending forward should go down to the floor, "in the game as for real". And 
     (3 m/s at most). If he meant the model staying crouched while he stands, that is not this: ask for the picture.
   - "Switched on and hitting the floor shortly after, they should still work, a second at most; or the button
     held, so they are prepared and catch me." For 1 s after X switched them on, and as long as X stays held from
-    then, they take hold up to 8 m/s instead of 3.5 and from 35 cm instead of 20 (`Catching`, `HoldLimit`,
-    `HoldReach`); the speed bar's green reaches as far meanwhile (`HoldsUpTo`). The hold sets the body's speed, so
-    a catch is a stop without the crash. 8 m/s is my pick, not his: the timing is rewarded, the game's crash speeds
-    above stay deadly. The log tells "caught at ... m/s".
+    then, they take hold from 35 cm instead of 20 (`Catching`, `HoldReach`); the log tells "caught from ... cm".
+    The first build also took hold up to 8 m/s then (my pick); Raik before testing it: "no, not a higher speed, we
+    stay at 3.5 m/s; but the distance is good." So the speed is 3.5 m/s always.

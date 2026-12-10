@@ -239,13 +239,11 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
-        public void JustSwitchedOnOrWithTheButtonHeldTheBootsCatchFasterAndFromFurther()
+        public void JustSwitchedOnOrWithTheButtonHeldTheBootsCatchFromFurther()
         {
             Assert.True(VrMagBoots.Catching(0.5f, false));
             Assert.False(VrMagBoots.Catching(1.5f, false));
             Assert.True(VrMagBoots.Catching(30f, true));
-            Assert.Equal(VrMagBoots.HoldSpeed, VrMagBoots.HoldLimit(false));
-            Assert.Equal(VrMagBoots.CatchSpeed, VrMagBoots.HoldLimit(true));
             Assert.True(VrMagBoots.HoldReach(true) > VrMagBoots.HoldReach(false));
         }
 

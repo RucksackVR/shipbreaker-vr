@@ -103,9 +103,9 @@ namespace ShipbreakerVR
         public const float HoldSpeed = 3.5f;
         // Caught (Raik, 2026-12-10: "switched on and hitting the floor shortly after, they should still work, a second
         // at most; or the button held, so they are prepared and catch me when I touch the floor"): for CatchTime after
-        // X switched them on, and as long as X stays held from then, they take hold up to CatchSpeed and from
-        // CatchReach away instead of Reach.
-        public const float CatchSpeed = 8f;
+        // X switched them on, and as long as X stays held from then, they take hold from CatchReach away instead of
+        // Reach. Not faster: the first build also took hold up to 8 m/s then, and Raik: "no, not a higher speed, we
+        // stay at 3.5 m/s; but the distance is good."
         private const float CatchTime = 1f;
         private const float CatchReach = 0.35f;
         // How deep below the surface the hanging soles may be for it to be taken, in standing heights (Raik, same day:
@@ -377,12 +377,8 @@ namespace ShipbreakerVR
         // Prepared to catch: just switched on, or the button held since.
         internal static bool Catching(float sinceOn, bool held) => held || sinceOn <= CatchTime;
 
-        // Up to which speed against a surface the boots take hold, and from how far (meters at world scale 1).
-        internal static float HoldLimit(bool catching) => catching ? CatchSpeed : HoldSpeed;
+        // From how far the boots take hold (meters at world scale 1).
         internal static float HoldReach(bool catching) => catching ? CatchReach : Reach;
-
-        // For the speed bar: the speed the boots take hold up to right now.
-        public static float HoldsUpTo => HoldLimit(Prepared);
 
         private static bool Prepared => On && !Attached && Catching(Time.time - switchedOn, heldSince);
 
@@ -501,19 +497,19 @@ namespace ShipbreakerVR
                 var catching = Prepared;
                 if (Seek(player, eye, up, scale, HoldReach(catching) * scale, out var hit, out var sole))
                 {
-                    // Only below a safe speed against the surface; prepared to catch, a higher one.
+                    // Only below a safe speed against the surface, prepared to catch or not.
                     var against = (player.velocity - (hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero)).magnitude;
-                    if (against > HoldLimit(catching) * scale)
+                    if (against > HoldSpeed * scale)
                     {
                         if (Time.time >= nextTold && logs++ < 200)
                         {
                             nextTold = Time.time + 2f;
-                            Plugin.Log.LogInfo($"Magnetic boots: a surface in reach, but {against / scale:0.0} m/s against it is too fast to take hold (up to {HoldLimit(catching):0.0}{(catching ? ", prepared to catch" : "")})");
+                            Plugin.Log.LogInfo($"Magnetic boots: a surface in reach, but {against / scale:0.0} m/s against it is too fast to take hold (up to {HoldSpeed:0.0})");
                         }
                         return;
                     }
-                    if (against > HoldSpeed * scale && logs++ < 200)
-                        Plugin.Log.LogInfo($"Magnetic boots: caught at {against / scale:0.0} m/s ({(heldSince ? "X held" : $"{Time.time - switchedOn:0.0} s after switching on")})");
+                    if (catching && sole > Reach && logs++ < 200)
+                        Plugin.Log.LogInfo($"Magnetic boots: caught from {sole * 100f:0} cm ({(heldSince ? "X held" : $"{Time.time - switchedOn:0.0} s after switching on")})");
                     Attached = true;
                     SetSurface(hit.collider, hit.rigidbody);
                     lastSet = player.velocity;
