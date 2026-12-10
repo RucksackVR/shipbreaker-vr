@@ -53,7 +53,8 @@ namespace ShipbreakerVR
         // From VrFrame, once a frame.
         public static void Update()
         {
-            var on = VrXr.IsRunning && VrAim.Active;
+            // Also through the menus of a shift (the pause menu shows the ship behind it): only VR off gives the game's back.
+            var on = VrXr.IsRunning;
             Lamp(on);
             BaseLight(on);
         }

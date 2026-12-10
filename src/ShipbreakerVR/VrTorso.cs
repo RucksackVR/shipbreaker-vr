@@ -35,7 +35,7 @@ namespace ShipbreakerVR
         private const float HandsFrom = 0.15f;
         // The most the model moves to the tracked head, in meters of the model; beyond that it stays where the game has it.
         private const float MostShift = 0.6f;
-        private const float MostShiftOnBoots = 1.2f;
+        private const float MostShiftOnBoots = 2f;
 
         private static Animator animator;
         private static Transform hips;
@@ -99,6 +99,7 @@ namespace ShipbreakerVR
                 Restore();
                 RestoreLegs();
                 Lean = LeanWorld = Quaternion.identity;
+                VrMagBoots.HipsLeaned = Vector3.zero;
                 return;
             }
 
@@ -129,14 +130,27 @@ namespace ShipbreakerVR
             // spine's tilt, so the hips stay back where the real ones are while the head goes forward and down; the
             // legs keep the direction they had, they do not swing out behind.
             Lean = VrBodyTracking.Lean();
+            // Crouched on magnetic boots lower than the folded legs allow, the model bends forward at the neck so its
+            // hips stay above the surface (VrMagBoots.BendFor); a tracked bend is made as large, in its own direction.
+            var bend = VrMagBoots.BendFor(pivot + shift, Vector3.Distance(hips.position, pivot + shift));
+            if (bend > 0f)
+            {
+                Lean.ToAngleAxis(out var tracked, out var axis);
+                if (tracked > 180f) tracked = 360f - tracked;
+                if (tracked < bend)
+                    Lean = tracked > 10f ? Quaternion.AngleAxis(bend, axis) : Quaternion.AngleAxis(bend, Quaternion.AngleAxis(heading, Vector3.up) * Vector3.right);
+            }
             LeanWorld = Quaternion.identity;
             RestoreLegs();
+            VrMagBoots.HipsLeaned = Vector3.zero;
             if (Lean != Quaternion.identity && weight > 0f)
             {
                 var around = vr.Playspace * Lean * Quaternion.Inverse(vr.Playspace);
                 LeanWorld = Quaternion.Slerp(Quaternion.identity, around, weight);
                 var at = pivot + shift;
+                var before = hips.position;
                 hips.SetPositionAndRotation(at + LeanWorld * (hips.position - at), LeanWorld * hips.rotation);
+                VrMagBoots.HipsLeaned = hips.position - before;
                 for (var i = 0; i < 2; i++)
                 {
                     var leg = legs[i];

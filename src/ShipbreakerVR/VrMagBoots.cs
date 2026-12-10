@@ -18,7 +18,21 @@ namespace ShipbreakerVR
     // height is held for where the tracked head would be standing tall (the highest the head has been since the boots
     // went on, standY), not for the head itself, and never for the game's camera, which does not move with the real
     // head. So crouching for real lowers the head and the hips (VrTorso keeps the neck below the tracked head) while
-    // the body stays, and the knees bend over the planted feet; only below MinHip (the legs folded) the body goes up.
+    // the body stays, and the knees bend over the planted feet.
+    // Down to the floor (Raik, 2026-12-10, crouching on the hull in front of an airlock's switch: "in the game as for
+    // real"): the body never gives way upwards any more (it did below MinHip, some 66 cm of crouch, which kept the
+    // hands off the floor). Where the head comes lower than the folded legs allow, the model bends forward at the neck
+    // instead (BendFor, applied by VrTorso; with body tracking the real spine's bend, made as large), its hips staying
+    // HipFloor above the surface; the feet stay below where the hips were before bending (HipsLeaned).
+    // After climbing (the same day: over a bulkhead's sill by the hands, set down behind it, he arrived "half
+    // crouched" though standing for real): while a hand holds on the boots leave the body alone, and afterwards the
+    // surface stood on was still the plane from before, which a floor more than a step higher never replaced; the feet
+    // stood on the real floor, the body was held for the old one, so the knees stayed bent. Now the surface under the
+    // feet is taken anew once the hands let go (Reseat; none within reach lets the boots go), and a floor found higher
+    // than a step for AdoptAfter is taken too. And standing tall is no longer the highest the head has ever been: within
+    // StandBand of it the reference comes down to the head again (StandRelax), so a stretch or a look up does not leave
+    // one a few centimeters crouched for good (his log: 5 to 9 cm while walking).
+    // Menus (the same day): the boots stay on through the pause menu; only a new shift or leaving it switches them off.
     // Walking (2026-12-10, Raik: slow, the suit is sluggish; then: a little faster, a setting for it, and the legs must
     // go ahead instead of trailing the upper body): the left stick, along where the head looks, at most
     // Steuerung/Laufgeschwindigkeit, slower crouched, speeding up and slowing down over half a second or so. Edges stop
@@ -64,6 +78,12 @@ namespace ShipbreakerVR
         // m/s against the surface, as the HUD shows speed (not by the world's scale): faster, the boots do not take hold.
         public const float HoldSpeed = 3.5f;
         private const float MinHip = 0.12f;
+        private const float HipFloor = 0.24f;
+        private const float StandBand = 0.12f;
+        // m/s: how fast standing tall comes down to a head a little below it.
+        private const float StandRelax = 0.03f;
+        private const float ReseatFurther = 1.2f;
+        private const float MostBend = 85f;
         private const float CrouchFull = 0.45f;
         private const float SagSlow = 0.03f;
         private const float SagFast = 0.09f;
@@ -94,6 +114,7 @@ namespace ShipbreakerVR
         private const float SideSwing = 0.3f;
         private const float SagTime = 0.25f;
         private const float SurfaceTime = 0.2f;
+        private const float AdoptAfter = 0.4f;
         private const float StepRest = 0.1f;
         private const float CloseFor = 2f;
         // m/s, kg.
@@ -105,6 +126,21 @@ namespace ShipbreakerVR
         public static bool On { get; private set; }
         public static bool Attached { get; private set; }
         public static bool Walking => Attached && walk.sqrMagnitude > 1e-4f;
+        // From VrTorso: how far the model's hips moved by bending (the body's lean), in the world; the feet stay below
+        // where the hips were before.
+        public static Vector3 HipsLeaned;
+
+        // For VrTorso: how far the model bends forward at the neck, in degrees, so that its hips stay HipFloor above the
+        // surface with the neck where it is and the spine as long as it is.
+        public static float BendFor(Vector3 neck, float spine) =>
+            Attached ? BendAngle(Vector3.Dot(neck - surfacePoint, surfaceNormal), spine, soleWorld + HipFloor * VrCamera.WorldScale) : 0f;
+
+        internal static float BendAngle(float neckHeight, float spine, float hipFloor)
+        {
+            if (spine <= 1e-4f || neckHeight - spine >= hipFloor) return 0f;
+            return Mathf.Min(Mathf.Acos(Mathf.Clamp((neckHeight - hipFloor) / spine, 0f, 1f)) * Mathf.Rad2Deg, MostBend);
+        }
+
         // For VrTorso: where the model's hips go besides following the head (the walking sag), in the world.
         public static Vector3 HipShift => Attached && sag > 0f ? -surfaceNormal * sag : Vector3.zero;
 
@@ -114,6 +150,8 @@ namespace ShipbreakerVR
         private static Transform frame;
         private static Vector3 lastSet;
         private static float nextTold;
+        private static bool climbed;
+        private static float higherSince = -1f;
         private static Vector3 surfaceNormal = Vector3.up;
         private static Vector3 surfacePoint;
         // The tracked head from the body, and how far below standing tall it is (world units).
@@ -126,6 +164,8 @@ namespace ShipbreakerVR
         private static bool heightKnown;
         private static float legLength = 0.8f;
         private static float legs;
+        private static float soleWorld = SoleGuess;
+        private static int playerId;
         private static float sag;
         private static Vector3 walk;
         private static Vector3 wanted;
@@ -249,6 +289,14 @@ namespace ShipbreakerVR
         // How much of a crouch the legs take before the body has to give way: the hips down to `minHip` above the ankles.
         internal static float MostCrouch(float leg, float minHip) => Mathf.Max(leg * Straight - minHip, 0f);
 
+        // Standing tall, in the tracking space's height: up with the head at once; down to it slowly while the head is
+        // only a little below (within StandBand), so a real crouch keeps what it is measured from.
+        internal static float StandingTall(float standing, float head, float dt)
+        {
+            if (head >= standing) return head;
+            return standing - head < StandBand ? Mathf.MoveTowards(standing, head, StandRelax * dt) : standing;
+        }
+
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
@@ -271,14 +319,22 @@ namespace ShipbreakerVR
                     standY = y;
                     standKnown = true;
                 }
-                else standY = Mathf.Max(standY, y);
+                else standY = StandingTall(standY, y, Time.unscaledDeltaTime);
                 crouch = Mathf.Max(standY - y, 0f) * VrCamera.WorldScale;
             }
-            if (!VrXr.IsRunning || !VrAim.Active || !VrSettings.MagBoots.Value)
+            if (!VrXr.IsRunning || !VrSettings.MagBoots.Value || player == null)
             {
-                if (On) Switch(false, "not in play");
+                if (On) Switch(false, player == null ? "the shift is left" : "not in play");
                 return;
             }
+            // Another player's body: a new shift starts with the boots off.
+            if (player.GetInstanceID() != playerId)
+            {
+                playerId = player.GetInstanceID();
+                if (On) Switch(false, "a new shift");
+            }
+            // In a menu (pause) they stay as they are.
+            if (!VrAim.Active) return;
             if (VrInput.Left.Primary.Pressed && VrHand.Left.State == HandState.Empty && !VrClimb.TryGetHold(VrInput.Left, out _) && !VrHandDisplay.Open && !VrChargeDisarm.Ringing)
                 Switch(!On, "X");
         }
@@ -316,6 +372,7 @@ namespace ShipbreakerVR
             if (VrClimb.TryGetHold(VrInput.Left, out _) || VrClimb.TryGetHold(VrInput.Right, out _))
             {
                 walk = wanted = Vector3.zero;
+                climbed = Attached;
                 return;
             }
             var scale = VrCamera.WorldScale;
@@ -356,6 +413,18 @@ namespace ShipbreakerVR
                 Detach("its surface is gone");
                 return;
             }
+            // The hands let go after climbing: wherever that led, the surface under the feet is taken anew.
+            if (climbed)
+            {
+                climbed = false;
+                if (Nearest(player, eye, -surfaceNormal, standHeight + ReseatFurther * scale, out var below) && Fixed(below.rigidbody) && Vector3.Angle(below.normal, surfaceNormal) <= MostTilt)
+                    Reseat(below, "after climbing");
+                else
+                {
+                    Detach("nothing under the feet after climbing");
+                    return;
+                }
+            }
             // Something in the way pushed the body off what the boots set: told, to find what does that.
             var pushed = (player.velocity - lastSet).magnitude;
             if (pushed > 0.5f * scale && Time.time >= nextTold && logs++ < 200)
@@ -374,16 +443,40 @@ namespace ShipbreakerVR
                     surfaceNormal = Vector3.Slerp(surfaceNormal, under.normal, share).normalized;
                     surfacePoint = under.point - surfaceNormal * (jump * (1f - share));
                     if (under.collider != surface) SetSurface(under.collider, under.rigidbody);
+                    higherSince = -1f;
                 }
+                // A floor more than a step higher under the head (walked onto for real, lifted onto): taken after a
+                // moment. A lower one is not: that is an edge, and taking it pulled the body down beside it.
+                else if (jump > 0f && jump < 0.6f * standHeight)
+                {
+                    if (higherSince < 0f) higherSince = Time.time;
+                    else if (Time.time - higherSince > AdoptAfter) Reseat(under, "a higher floor under the feet");
+                }
+                else higherSince = -1f;
             }
-            // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one.
-            var held = Mathf.Min(crouch, MostCrouch(legLength, MinHip * scale));
+            else higherSince = -1f;
+            // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one,
+            // all the way down: the body never gives way upwards (the model bends instead, BendFor).
+            var held = crouch;
             Walk(player, eye + surfaceNormal * crouch, scale, Time.fixedDeltaTime);
             var ground = surfaceBody != null ? surfaceBody.GetPointVelocity(surfacePoint) : Vector3.zero;
             var height = Vector3.Dot(eye - surfacePoint, surfaceNormal);
             var pull = Mathf.Clamp((standHeight - held - height) / HoldTime, -MostPull * scale, MostPull * scale);
             lastSet = ground + surfaceNormal * pull + walk;
             player.velocity = lastSet;
+        }
+
+        // The surface under the feet taken as it is found, at once, the feet set down on it anew.
+        private static void Reseat(RaycastHit hit, string why)
+        {
+            var jump = Vector3.Dot(hit.point - surfacePoint, surfaceNormal);
+            surfaceNormal = hit.normal;
+            surfacePoint = hit.point;
+            SetSurface(hit.collider, hit.rigidbody);
+            FootAt[0].Placed = FootAt[1].Placed = false;
+            FootAt[0].Stepping = FootAt[1].Stepping = false;
+            higherSince = -1f;
+            if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: the surface taken anew ({why}): '{hit.collider.name}', {jump / VrCamera.WorldScale * 100f:0} cm {(jump >= 0f ? "above" : "below")} the one before");
         }
 
         // The surface stood on. The feet are kept in the space of what carries it (its rigidbody: the ship's plates are
@@ -736,7 +829,8 @@ namespace ShipbreakerVR
         {
             Joint(Upper[i], out _, out var hip);
             var right = Vector3.Cross(up, feetForward);
-            return Flat(hip + right * ((i == 0 ? -FootOutward : FootOutward) * scale), up);
+            // Below where the hip was before the body bent: bending takes the hips back, not the feet.
+            return Flat(hip - HipsLeaned + right * ((i == 0 ? -FootOutward : FootOutward) * scale), up);
         }
 
         // A point moved onto the surface found under it, or onto the surface's plane.
@@ -754,6 +848,7 @@ namespace ShipbreakerVR
             if (!Joint(Upper[i], out var hipRest, out var hip) || !Joint(Lower[i], out var kneeRest, out _) || !Joint(Feet[i], out var ankleRest, out _)) return;
             var unit = MeshToWorld(Upper[i]);
             var soleBelow = Sole(unit);
+            soleWorld = soleBelow;
             Vector3 sole;
             Vector3 forward;
             var pitch = 0f;
@@ -761,7 +856,7 @@ namespace ShipbreakerVR
             if (!Attached || !foot.Placed)
             {
                 var right = Vector3.Cross(up, feetForward);
-                sole = hip + right * ((i == 0 ? -FootOutward : FootOutward) * scale) - up * (legLength * Straight + soleBelow);
+                sole = hip - HipsLeaned + right * ((i == 0 ? -FootOutward : FootOutward) * scale) - up * (legLength * Straight + soleBelow);
                 forward = Pointing(i, up);
             }
             else if (foot.Stepping)

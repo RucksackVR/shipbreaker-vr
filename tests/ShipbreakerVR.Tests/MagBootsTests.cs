@@ -103,6 +103,49 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(0.6f, slowed.z, 3);
         }
 
+        // Raik, 2026-12-10: crouched in front of a switch low on the wall he could not get down to it. The body no
+        // longer gives way; the model bends forward at the neck so its hips stay above the surface.
+        [Fact]
+        public void StandingOrCrouchedOnTheLegsNothingBends()
+        {
+            Assert.Equal(0f, VrMagBoots.BendAngle(1.6f, 0.6f, 0.4f));
+            Assert.Equal(0f, VrMagBoots.BendAngle(1.0f, 0.6f, 0.4f));
+        }
+
+        [Fact]
+        public void LowerThanTheLegsFoldTheBodyBendsSoTheHipsStayUp()
+        {
+            var bend = VrMagBoots.BendAngle(0.7f, 0.6f, 0.4f);
+            // The hips end at the floor asked for: neck height less the spine's upright part.
+            Assert.Equal(0.4f, 0.7f - 0.6f * UnityEngine.Mathf.Cos(bend * UnityEngine.Mathf.Deg2Rad), 3);
+            Assert.InRange(bend, 55f, 65f);
+        }
+
+        [Fact]
+        public void TheHeadAtTheFloorBendsNoFurtherThanNearlyFlat()
+        {
+            Assert.Equal(85f, VrMagBoots.BendAngle(0.2f, 0.6f, 0.4f), 3);
+        }
+
+        // Raik, 2026-12-10: standing for real, the suit should always stand straight. Standing tall follows the head
+        // up at once and down slowly while it is only a little below; a real crouch keeps its reference.
+        [Fact]
+        public void StandingTallComesDownToAHeadALittleBelow()
+        {
+            Assert.Equal(1.70f, VrMagBoots.StandingTall(1.65f, 1.70f, 0.01f), 3);
+            var relaxed = 1.70f;
+            for (var i = 0; i < 400; i++) relaxed = VrMagBoots.StandingTall(relaxed, 1.63f, 0.01f);
+            Assert.Equal(1.63f, relaxed, 3);
+        }
+
+        [Fact]
+        public void ARealCrouchKeepsStandingTallWhereItWas()
+        {
+            var standing = 1.70f;
+            for (var i = 0; i < 1000; i++) standing = VrMagBoots.StandingTall(standing, 1.20f, 0.01f);
+            Assert.Equal(1.70f, standing, 3);
+        }
+
         [Fact]
         public void AStrideIsNoLongerThanTheLegReaches()
         {

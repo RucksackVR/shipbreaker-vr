@@ -2883,3 +2883,21 @@ the game's value (read from the volume stack while ours has no weight), reflecti
 in over 1.5 s while the local player's RoomOccupancy has a room, and out outside. Both only while VR runs and in a
 shift; F3 gives the game's lamp and light back. Not seen in the headset yet: whether the volume's layer is one the
 cameras take, and whether rooms get their base light from indirect light at all, is what the first test tells.
+
+Fifth round (2026-12-10): Raik: crouched on the hull in front of an airlock's switch he could not reach it; crouching
+and bending forward should go down to the floor, "in the game as for real". And the boots went off in the pause menu.
+- The hold no longer gives way upwards (it did below `MinHip`, 66 cm of crouch): `held = crouch`. Where the neck comes
+  lower than the spine's length above `HipFloor` (24 cm above the soles), VrTorso bends the model forward at the neck
+  by `VrMagBoots.BendFor` (`BendAngle`, up to 85 degrees); a tracked bend (body tracking) keeps its direction and is
+  made as large. The feet stand below where the hips were before bending (`HipsLeaned`), so bending does not make
+  them step back. VrTorso follows the head 2 m on boots.
+- The boots stay on while VrAim is not active (menus); a new player body (a new shift) or none switches them off.
+  VrShipLight keeps lamp and base light through the menus too (his log: the lamp set anew after every menu).
+- His log: the lamp is 'Helmet Spotlight', 90 degrees, 100 lumen with reflector, 50 m (now 82, 135, 70); the game's
+  indirect light is 1.00, the room's base light went to 60 %.
+- Lifting himself over a bulkhead's sill by the hands works well (the legs step along); but set down behind it he
+  arrived half crouched and slow though standing for real. The plane stood on was still the one from before the
+  climb; a floor more than a step higher was never taken, the feet stood on the real floor (their own rays) and the
+  body was held for the old plane. Now `Reseat` takes the surface under the feet anew when the hands let go (looked
+  for 1.2 m further than standing height; none: the boots let go), and a floor found higher than a step for 0.4 s is
+  taken too. `StandingTall` no longer only rises: within 12 cm it comes down to the head at 3 cm/s.
