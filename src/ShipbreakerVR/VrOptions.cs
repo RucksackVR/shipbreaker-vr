@@ -364,6 +364,7 @@ namespace ShipbreakerVR
                 EnumRow(L("Body", "Körper"), VrSettings.SuitQuality),
                 new BoolRow { Label = L("Debris farther away", "Trümmer weiter sehen"), Entry = VrSettings.DebrisRange },
                 new BoolRow { Label = L("Lamp shadows only nearby", "Lampenschatten nur nah"), Entry = VrSettings.NearLampShadows },
+                new SliderRow { Label = L("Base light inside ships (%)", "Grundlicht in Schiffen (%)"), Entry = VrSettings.ShipBaseLight, Format = "0", Step = 5f },
                 new BoolRow { Label = L("New cutter model", "Neues Cutter-Modell"), Entry = VrSettings.NewCutter },
                 Sub(L("Performance", "Leistung")),
                 new BoolRow { Label = L("Share work between eyes", "Augen teilen"), Entry = VrSettings.EyeSharing },

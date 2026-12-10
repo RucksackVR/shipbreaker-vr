@@ -52,6 +52,7 @@ namespace ShipbreakerVR
             ("local suit", VrSuitLocal.Update),
             ("debris range", VrDebrisRange.Update),
             ("lamp shadows", VrLampShadows.Update),
+            ("ship light", VrShipLight.Update),
             ("shoulder stow", VrShoulderStow.Update),
             ("charges afloat", VrChargeByHand.Track),
             ("charge disarm", VrChargeDisarm.Track),

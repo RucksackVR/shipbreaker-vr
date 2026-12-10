@@ -2871,3 +2871,15 @@ switches were Experimente/HebelNamen (0.35.0, name only), which is removed. Thin
 design until now ("the button collects them too"); now VrLeverPrompt hides it for what a hand takes
 (`TakenByHand`: DestroyOnComplete, not used from the view; mounted always, loose with stowing over the shoulder on).
 With that stowing off the button is how a loose thing is collected, and its prompt stays.
+
+## Helmet lamp and the base light inside ships (VrShipLight, 2026-12-10)
+Raik (his wish of 2026-12-03 for the ghost ship, now for the release): the helmet's lamp a few degrees narrower, a
+little brighter, reaching a little further; inside ships the base light a little darker. The lamp has no code in the
+game: an InputHandlerGameplay runs a UnityEvent; the spot lights below that event's persistent targets are taken for the
+lamp (`VrToolInput.FlashlightLights`), their cone 8 degrees smaller (never under two thirds), intensity x1.35, range
+x1.4; the first lines of the log give what the game had, to tune from. The base light: a global HDRP volume of our own
+(priority 1000) with IndirectLightingController, the indirect diffuse light at Bild/SchiffInnenlicht per cent (60) of
+the game's value (read from the volume stack while ours has no weight), reflections half as far down; its weight fades
+in over 1.5 s while the local player's RoomOccupancy has a room, and out outside. Both only while VR runs and in a
+shift; F3 gives the game's lamp and light back. Not seen in the headset yet: whether the volume's layer is one the
+cameras take, and whether rooms get their base light from indirect light at all, is what the first test tells.

@@ -74,6 +74,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<VrSuitLocal.Quality> SuitQuality;
         public static ConfigEntry<bool> DebrisRange;
         public static ConfigEntry<bool> NearLampShadows;
+        public static ConfigEntry<float> ShipBaseLight;
         public static ConfigEntry<VrControls.Scheme> ControlScheme;
         public static ConfigEntry<VrControls.Turning> TurnMode;
         public static ConfigEntry<VrControls.TurnStyle> TurnStyle;
@@ -178,6 +179,11 @@ namespace ShipbreakerVR
             NearLampShadows = Bind("Bild", "LampenschattenNurNah", false,
                 ("Lamps cast shadows only within 20 m; farther away they still shine. Saves a lot where many lamps light a room, as in the large freighters.",
                     "Lampen werfen Schatten nur bis 20 m, weiter weg leuchten sie weiter. Spart viel, wo viele Lampen einen Raum erhellen, wie in den großen Frachtern."));
+            // Raik (2026-12-10): the base light inside ships a little darker (VrShipLight).
+            ShipBaseLight = Bind("Bild", "SchiffInnenlicht", 60f,
+                ("How bright the base light inside a ship is, the light a room has without its lamps, in per cent of the game's. Lower makes dark rooms darker and your helmet lamp matter more. 100: as in the game.",
+                    "Wie hell das Grundlicht im Inneren eines Schiffs ist, also das Licht, das ein Raum ohne seine Lampen hat, in Prozent des Spiels. Niedriger macht dunkle Räume dunkler und deine Helmlampe wichtiger. 100: wie im Spiel."),
+                range: Between(20f, 100f));
             AmbientOcclusion = Bind("Bild", "Umgebungsverdeckung", VrPerformance.Occlusion.Niedrig,
                 ("Shading in corners and creases. Low looks nearly the same and saves a lot of performance; the game default can stutter on the station. Off for the most performance.",
                     "Schattierung in Ecken und Fugen. Niedrig sieht fast gleich aus und spart viel Leistung; der Spielstandard kann auf der Station ruckeln. Aus für die meiste Leistung."),

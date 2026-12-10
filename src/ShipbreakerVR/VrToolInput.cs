@@ -660,6 +660,26 @@ namespace ShipbreakerVR
         // The flashlight has no code of its own to call: an InputHandlerGameplay on the player runs it when its action is
         // pressed. Pressing that action for the game would need a patch on every frame, so its event runs from here, and
         // only when the game does not block the action.
+        // The lights the flashlight's switch acts on (VrShipLight): those below what its event's targets are.
+        internal static IEnumerable<Light> FlashlightLights()
+        {
+            var seen = new HashSet<Light>();
+            foreach (var handler in Object.FindObjectsOfType<InputHandlerGameplay>())
+            {
+                if (HandlerAction(handler) != GameplayActions.GameplayActionSet.ToggleFlashlight) continue;
+                var action = HandlerEvent(handler);
+                if (action == null) continue;
+                for (var i = 0; i < action.GetPersistentEventCount(); i++)
+                {
+                    var target = action.GetPersistentTarget(i);
+                    var on = target is GameObject go ? go : target is Component part ? part.gameObject : null;
+                    if (on == null) continue;
+                    foreach (var light in on.GetComponentsInChildren<Light>(true))
+                        if (seen.Add(light)) yield return light;
+                }
+            }
+        }
+
         private static void ToggleFlashlight(Hand hand)
         {
             var flashlight = GameplayActions.GameplayActionSet.ToggleFlashlight;
