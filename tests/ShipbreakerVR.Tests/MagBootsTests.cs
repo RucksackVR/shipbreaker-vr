@@ -185,18 +185,31 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
-        public void WithTheRealHeadAtTheRealFloorTheBodyIsDownItsWholeStandingHeight()
+        public void TheFloorsMeetWellBeforeTheHeadIsOnTheFloor()
         {
-            Assert.Equal(1.82f, VrMagBoots.Lowered(1.64f, 1.82f, 1.64f), 3);
-            Assert.Equal(0f, VrMagBoots.Lowered(0f, 1.82f, 1.64f), 3);
+            // A player with the eyes at 1.64 in a suit with them at 1.84: 20 cm to make up, all of it 66 cm down.
+            Assert.Equal(0f, VrMagBoots.Lowered(0f, 1.84f, 1.64f), 3);
+            Assert.Equal(0.328f + 0.1f, VrMagBoots.Lowered(0.328f, 1.84f, 1.64f), 3);
+            Assert.Equal(0.656f + 0.2f, VrMagBoots.Lowered(0.656f, 1.84f, 1.64f), 3);
+            Assert.Equal(0.85f + 0.2f, VrMagBoots.Lowered(0.85f, 1.84f, 1.64f), 3);
+            Assert.Equal(1.84f, VrMagBoots.Lowered(1.64f, 1.84f, 1.64f), 3);
         }
 
         [Fact]
         public void TheBodyIsNeverLoweredFarMoreOrLessThanTheHead()
         {
-            Assert.Equal(1.4f, VrMagBoots.Lowered(1f, 1.82f, 0.9f), 3);
-            Assert.Equal(0.85f, VrMagBoots.Lowered(1f, 1.82f, 2.5f), 3);
+            // Eyes taken no lower than the suit's over 1.4 and no higher than over 0.85.
+            Assert.Equal(1f + (1.82f - 1.3f), VrMagBoots.Lowered(1f, 1.82f, 0.9f), 3);
+            Assert.Equal(1f + (1.82f - 1.82f / 0.85f), VrMagBoots.Lowered(1f, 1.82f, 2.5f), 3);
             Assert.Equal(1f, VrMagBoots.Lowered(1f, 1.82f, 0f), 3);
+        }
+
+        [Fact]
+        public void TheHipsComeDownOnlyForALegThatWouldNotReach()
+        {
+            Assert.Equal(0f, VrMagBoots.ReachSag(0.778f, 0.1f, 0.786f), 4);
+            Assert.Equal(0.778f - Mathf.Sqrt(0.786f * 0.786f - 0.25f * 0.25f), VrMagBoots.ReachSag(0.778f, 0.25f, 0.786f), 4);
+            Assert.Equal(0.5f, VrMagBoots.ReachSag(0.5f, 0.9f, 0.786f), 4);
         }
 
         [Fact]

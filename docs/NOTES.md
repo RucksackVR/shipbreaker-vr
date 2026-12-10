@@ -2904,9 +2904,20 @@ and bending forward should go down to the floor, "in the game as for real". And 
 - The real floor (Raik, 2026-12-10, after round 6: "crouching, the game's floor is lower than the real one"): on the
   boots the eyes stand at the suit's height (1.80 to 1.85 m in his logs: the tracked head 0.86 above the hips, legs
   0.79, soles 16 cm), a real player's are lower, and the head was lowered one to one, so the difference was left
-  when the real hands were on the real floor. Now the body is lowered by the crouch times the suit's eye height over
-  the player's (`Lowered`, 0.85 to 1.4): nothing changes standing, and the two floors meet. The player's eyes:
+  when the real hands were on the real floor. Now the body is lowered by more than the crouch (`Lowered`): by the
+  difference of the two eye heights, all of it once the head is 40 % of the player's eye height down (some 66 cm),
+  one to one from there; nothing changes standing. (The first build only made the crouch larger by the heights'
+  ratio, which meets the floors with the head on the floor: his log, 85 cm down, the body 93, so 8 cm were still
+  left, "a little is still missing to the soles".) The player's eyes:
   Steuerung/Koerpergroesse (175 cm, 140 to 210; VR options, Comfort, body and head) less 11 cm. The tracking's own
   floor is not used: the mod never sets the tracking origin, so the head's height there is from the recentered
   point, not from the floor. Not taken (untried): the world scale (changes everything, flying too), a shorter suit (legs or
   all of it: the game's arms would have to fit it), and standing at the real eye height (bent knees).
+- "The feet do not always sit on the surface" (Raik, 2026-12-10). The suit's soles are flat (its file: 5.5 to 5.7 cm
+  below the mesh's zero from heel to toe and across, the ankle joint 16 cm above them), so it is not the model. The
+  legs: standing they are 98.5 % straight, 1.2 cm to spare, and a planted foot only steps once the hips are 20 cm
+  away, so a leg can fall short of its foot (13 mm at 20 cm; more with the hips leaned back by body tracking). Now
+  the model's hips come down as far as both legs need to reach where their feet stand (`ReachSag`, `HipsDownFor`,
+  through the walking sag's `HipShift`: down at 0.6 m/s, at most 25 cm, the view never moves). The standing height
+  is measured with that sag taken out, and not while walking. The 10 s log line tells the most a leg fell short and
+  the most the hips came down since the line before: untested in the headset, read that line first.

@@ -71,6 +71,13 @@ namespace ShipbreakerVR
         private const float EyesBelowCrown = 0.11f;
         private const float LeastFloorGain = 0.85f;
         private const float MostFloorGain = 1.4f;
+        // The floors meet once the head is this share of the player's eye height down.
+        private const float FloorMetBy = 0.4f;
+        // The hips come down for a leg that would not reach at this speed (m/s), at most this far, the leg this near
+        // to straight.
+        private const float ReachSagSpeed = 0.6f;
+        private const float MostReachSag = 0.25f;
+        private const float ReachStraight = 0.995f;
         private const float StepLift = 0.08f;
         private const float MinHalfStride = 0.05f;
         private const float StepFromStanding = 0.2f;
@@ -171,6 +178,9 @@ namespace ShipbreakerVR
         private static float soleWorld = SoleGuess;
         private static int playerId;
         private static float sag;
+        // The most a leg fell short of its foot since the last log line, and the most the hips came down for the legs.
+        private static float fellShort;
+        private static float reachedBy;
         private static Vector3 walk;
         private static Vector3 wanted;
         private static bool starting;
@@ -296,11 +306,23 @@ namespace ShipbreakerVR
         // The real floor (Raik, 2026-12-10: crouching, the game's floor was lower than the real one): the suit stands
         // taller than most players (its eyes some 1.82 m above the soles), so with the head lowered one to one the real
         // hands reach the real floor while the game's is still that difference away. The body is lowered a little
-        // more than the head goes down, by the suit's eye height over the player's (Steuerung/Koerpergroesse less
-        // EyesBelowCrown): standing nothing changes, and with the real head at the real floor the game's is at the
-        // game's. `realEyes` 0 or less: one to one.
-        internal static float Lowered(float crouch, float standHeight, float realEyes) =>
-            realEyes <= 0f ? crouch : crouch * Mathf.Clamp(standHeight / realEyes, LeastFloorGain, MostFloorGain);
+        // more than the head goes down: by the difference between the suit's eye height and the player's
+        // (Steuerung/Koerpergroesse less EyesBelowCrown), all of it once the head is FloorMetBy of the player's eye
+        // height down, and one to one from there. Standing nothing changes. (First the crouch was only made larger by
+        // the two heights' ratio, which met the floors with the head on the floor: in his log, 85 cm down, 8 cm were
+        // still left, "a little is still missing to the soles".) `realEyes` 0 or less: one to one.
+        internal static float Lowered(float crouch, float standHeight, float realEyes)
+        {
+            if (realEyes <= 0f || standHeight <= 0f) return crouch;
+            var eyes = Mathf.Clamp(realEyes, standHeight / MostFloorGain, standHeight / LeastFloorGain);
+            return crouch + (standHeight - eyes) * Mathf.Clamp01(crouch / (FloorMetBy * eyes));
+        }
+
+        // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
+        // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
+        // would hang short of the floor (Raik, 2026-12-10: "the feet do not always sit on the surface").
+        internal static float ReachSag(float height, float aside, float leg) =>
+            Mathf.Max(height - Mathf.Sqrt(Mathf.Max(leg * leg - aside * aside, 0f)), 0f);
 
         // The player's eyes above the real floor, at this world scale.
         private static float RealEyes(float scale) =>
@@ -671,7 +693,12 @@ namespace ShipbreakerVR
             wasMoving = moving;
             // The sag for the speed asked for, so the first stride already has its reach.
             var sagFor = moving ? Sag(Mathf.Max(walk.magnitude, wanted.magnitude) / scale) * scale : 0f;
-            sag = Attached ? Mathf.MoveTowards(sag, sagFor, SagFast * scale * dt / SagTime) : 0f;
+            // And never less than the legs need to reach both feet where they stand: quickly down, slowly up.
+            var reach = Attached ? Mathf.Min(Mathf.Max(HipsDownFor(0, up), HipsDownFor(1, up)), MostReachSag * scale) : 0f;
+            reachedBy = Mathf.Max(reachedBy, reach);
+            if (!Attached) sag = 0f;
+            else if (reach > sag && reach > sagFor) sag = Mathf.MoveTowards(sag, reach, ReachSagSpeed * scale * dt);
+            else sag = Mathf.MoveTowards(sag, Mathf.Max(sagFor, reach), SagFast * scale * dt / SagTime);
             for (var i = 0; i < 2; i++)
             {
                 if (Attached) Plant(i, up, scale, dt, moving);
@@ -681,8 +708,20 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
+                fellShort = reachedBy = 0f;
             }
+        }
+
+        // How far the hips have to come down for this leg to reach its planted foot (0 while it steps or is not set).
+        private static float HipsDownFor(int i, Vector3 up)
+        {
+            ref var foot = ref FootAt[i];
+            if (!foot.Placed || foot.Stepping || !Joint(Upper[i], out _, out var hip)) return 0f;
+            // The hips as they are without the sag they have now.
+            var from = hip + up * sag - (World(foot.Local) + up * soleWorld);
+            var height = Vector3.Dot(from, up);
+            return ReachSag(height, (from - up * height).magnitude, legLength * ReachStraight);
         }
 
         // The legs' length and the standing height: the tracked head above the hips while standing tall, the hips above
@@ -693,13 +732,14 @@ namespace ShipbreakerVR
             if (!Joint(Lower[0], out var kneeRest, out _) || !Joint(Feet[0], out var ankleRest, out _)) return;
             var unit = MeshToWorld(Upper[0]);
             legLength = (Vector3.Distance(hipRest, kneeRest) + Vector3.Distance(kneeRest, ankleRest)) * unit;
-            if (crouch > 0.03f * scale || sag > 0.002f * scale) return;
+            if (crouch > 0.03f * scale || walk.sqrMagnitude > 1e-6f) return;
             if (!VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out _))
             {
                 if (cam == null) return;
                 eye = cam.position;
             }
-            var head = Vector3.Dot(eye - (hipLeft + hipRight) * 0.5f, up);
+            // The hips where they are without the sag (they come down for the legs to reach, HipsDownFor).
+            var head = Vector3.Dot(eye - (hipLeft + hipRight) * 0.5f, up) - sag;
             var sole = Sole(unit);
             var height = head + legLength * Straight + sole;
             if (height < 0.8f * scale || height > 2.6f * scale) return;
@@ -902,6 +942,7 @@ namespace ShipbreakerVR
             var outward = Mathf.Lerp(KneeOut, KneeOutCrouched, Crouched);
             var toward = Quaternion.AngleAxis(i == 0 ? -outward : outward, up) * forward;
             var knee = Knee(hip, ankle, thighRest.magnitude, shinRest.magnitude, toward);
+            if (Attached && foot.Placed && !foot.Stepping) fellShort = Mathf.Max(fellShort, Vector3.Distance(hip, ankle) - thighRest.magnitude - shinRest.magnitude);
             Set(Upper[i], Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame);
             Set(Lower[i], Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame);
             var footFrame = pitch != 0f ? Quaternion.AngleAxis(pitch, across) * frame : frame;
