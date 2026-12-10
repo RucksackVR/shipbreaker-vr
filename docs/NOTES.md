@@ -2901,3 +2901,12 @@ and bending forward should go down to the floor, "in the game as for real". And 
   body was held for the old plane. Now `Reseat` takes the surface under the feet anew when the hands let go (looked
   for 1.2 m further than standing height; none: the boots let go), and a floor found higher than a step for 0.4 s is
   taken too. `StandingTall` no longer only rises: within 12 cm it comes down to the head at 3 cm/s.
+- The real floor (Raik, 2026-12-10, after round 6: "crouching, the game's floor is lower than the real one"): on the
+  boots the eyes stand at the suit's height (1.80 to 1.85 m in his logs: the tracked head 0.86 above the hips, legs
+  0.79, soles 16 cm), a real player's are lower, and the head was lowered one to one, so the difference was left
+  when the real hands were on the real floor. Now the body is lowered by the crouch times the suit's eye height over
+  the player's (`Lowered`, 0.85 to 1.4): nothing changes standing, and the two floors meet. The player's eyes:
+  Steuerung/Koerpergroesse (175 cm, 140 to 210; VR options, Comfort, body and head) less 11 cm. The tracking's own
+  floor is not used: the mod never sets the tracking origin, so the head's height there is from the recentered
+  point, not from the floor. Not taken (untried): the world scale (changes everything, flying too), a shorter suit (legs or
+  all of it: the game's arms would have to fit it), and standing at the real eye height (bent knees).

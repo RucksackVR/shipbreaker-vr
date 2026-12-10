@@ -60,6 +60,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<float> ThrowAim;
         public static ConfigEntry<bool> MagBoots;
         public static ConfigEntry<float> WalkSpeed;
+        public static ConfigEntry<float> BodyHeight;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -481,6 +482,11 @@ namespace ShipbreakerVR
                 ("How fast you walk on the magnetic boots with the left stick fully pushed, in meters per second. Crouched you walk slower.",
                     "Wie schnell du auf den Magnetstiefeln gehst, wenn der linke Stick ganz gedrückt ist, in Metern pro Sekunde. In der Hocke gehst du langsamer."),
                 range: Between(0.4f, 1.4f));
+            // Raik (2026-12-10): crouching on the boots, the game's floor was lower than the real one (VrMagBoots.Lowered).
+            BodyHeight = Bind("Steuerung", "Koerpergroesse", 175f,
+                ("Your real height in centimeters. The suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor exactly when your hands reach the real one.",
+                    "Deine echte Körpergröße in Zentimetern. Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln genau dann am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
+                range: Between(140f, 210f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

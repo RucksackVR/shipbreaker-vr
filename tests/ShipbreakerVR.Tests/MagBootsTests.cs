@@ -185,6 +185,21 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void WithTheRealHeadAtTheRealFloorTheBodyIsDownItsWholeStandingHeight()
+        {
+            Assert.Equal(1.82f, VrMagBoots.Lowered(1.64f, 1.82f, 1.64f), 3);
+            Assert.Equal(0f, VrMagBoots.Lowered(0f, 1.82f, 1.64f), 3);
+        }
+
+        [Fact]
+        public void TheBodyIsNeverLoweredFarMoreOrLessThanTheHead()
+        {
+            Assert.Equal(1.4f, VrMagBoots.Lowered(1f, 1.82f, 0.9f), 3);
+            Assert.Equal(0.85f, VrMagBoots.Lowered(1f, 1.82f, 2.5f), 3);
+            Assert.Equal(1f, VrMagBoots.Lowered(1f, 1.82f, 0f), 3);
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));

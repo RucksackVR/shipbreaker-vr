@@ -67,6 +67,10 @@ namespace ShipbreakerVR
         private const float Reach = 0.2f;
         private const float LookFurther = 0.6f;
         private const float SoleGuess = 0.08f;
+        // The eyes below the top of the head, and how much more or less than the head the body is lowered at most.
+        private const float EyesBelowCrown = 0.11f;
+        private const float LeastFloorGain = 0.85f;
+        private const float MostFloorGain = 1.4f;
         private const float StepLift = 0.08f;
         private const float MinHalfStride = 0.05f;
         private const float StepFromStanding = 0.2f;
@@ -289,6 +293,19 @@ namespace ShipbreakerVR
         // How much of a crouch the legs take before the body has to give way: the hips down to `minHip` above the ankles.
         internal static float MostCrouch(float leg, float minHip) => Mathf.Max(leg * Straight - minHip, 0f);
 
+        // The real floor (Raik, 2026-12-10: crouching, the game's floor was lower than the real one): the suit stands
+        // taller than most players (its eyes some 1.82 m above the soles), so with the head lowered one to one the real
+        // hands reach the real floor while the game's is still that difference away. The body is lowered a little
+        // more than the head goes down, by the suit's eye height over the player's (Steuerung/Koerpergroesse less
+        // EyesBelowCrown): standing nothing changes, and with the real head at the real floor the game's is at the
+        // game's. `realEyes` 0 or less: one to one.
+        internal static float Lowered(float crouch, float standHeight, float realEyes) =>
+            realEyes <= 0f ? crouch : crouch * Mathf.Clamp(standHeight / realEyes, LeastFloorGain, MostFloorGain);
+
+        // The player's eyes above the real floor, at this world scale.
+        private static float RealEyes(float scale) =>
+            VrSettings.BodyHeight != null ? (VrSettings.BodyHeight.Value * 0.01f - EyesBelowCrown) * scale : 0f;
+
         // Standing tall, in the tracking space's height: up with the head at once; down to it slowly while the head is
         // only a little below (within StandBand), so a real crouch keeps what it is measured from.
         internal static float StandingTall(float standing, float head, float dt)
@@ -457,8 +474,9 @@ namespace ShipbreakerVR
             else higherSince = -1f;
             // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one,
             // all the way down: the body never gives way upwards (the model bends instead, BendFor).
-            var held = crouch;
-            Walk(player, eye + surfaceNormal * crouch, scale, Time.fixedDeltaTime);
+            // The body goes down a little more than the head, so the real floor is the game's (Lowered).
+            var held = Lowered(crouch, standHeight, RealEyes(scale));
+            Walk(player, eye + surfaceNormal * held, scale, Time.fixedDeltaTime);
             var ground = surfaceBody != null ? surfaceBody.GetPointVelocity(surfacePoint) : Vector3.zero;
             var height = Vector3.Dot(eye - surfacePoint, surfaceNormal);
             var pull = Mathf.Clamp((standHeight - held - height) / HoldTime, -MostPull * scale, MostPull * scale);
@@ -663,7 +681,7 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart");
             }
         }
 
