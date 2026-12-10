@@ -136,6 +136,14 @@ namespace ShipbreakerVR
         // no faster than SlopeTurn degrees a second.
         private const float Follow = 42f;
         private const float SlopeTurn = 50f;
+        // A step, not a slope (Raik, 2026-12-10, walking over a door: "small edges after which a plane goes on, like
+        // the cargo hatches: there I need not change the angle, I can just take a step down as on a stair"). A bend
+        // of more than BendFrom under the feet is only turned to if the surface does not lie as before again (within
+        // SameAs degrees, no more than StepOver up or down) at one of StepLook meters further the way walked.
+        private const float BendFrom = 10f;
+        private const float SameAs = 8f;
+        private const float StepOver = 0.45f;
+        private static readonly float[] StepLook = { 0.3f, 0.6f, 0.9f, 1.2f };
         private const float FeetTurnFrom = 35f;
         private const float FeetTurnSpeed = 120f;
         private const float ToeOut = 6f;
@@ -214,6 +222,10 @@ namespace ShipbreakerVR
         // When X switched the boots on, and whether X has been held since.
         private static float switchedOn = -100f;
         private static bool heldSince;
+        // The way last walked, and whether the bend under the feet is being taken as a step.
+        private static Vector3 lastWay;
+        private static bool overStep;
+        private static float stepToldNext;
         private static float fellShort;
         private static float reachedBy;
         private static Vector3 walk;
@@ -382,6 +394,10 @@ namespace ShipbreakerVR
 
         private static bool Prepared => On && !Attached && Catching(Time.time - switchedOn, heldSince);
 
+        // Whether a surface found further on lies as the one stood on: turned no more than SameAs from it and no more
+        // than `step` above or below.
+        internal static bool LevelAgain(float angle, float heightOff, float step) => angle <= SameAs && Mathf.Abs(heightOff) <= step;
+
         // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
         // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
         // would hang short of the floor (Raik, 2026-12-10: "the feet do not always sit on the surface").
@@ -471,6 +487,8 @@ namespace ShipbreakerVR
             FootAt[0].Stepping = FootAt[1].Stepping = false;
             kneel = 0f;
             kneeDown = -1;
+            lastWay = Vector3.zero;
+            overStep = false;
             if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
         }
 
@@ -557,7 +575,10 @@ namespace ShipbreakerVR
                 {
                     var share = 1f - Mathf.Exp(-Time.fixedDeltaTime / SurfaceTime);
                     var off = Vector3.Angle(surfaceNormal, under.normal);
-                    surfaceNormal = Vector3.RotateTowards(surfaceNormal, under.normal, TurnStep(off, Time.fixedDeltaTime) * Mathf.Deg2Rad, 0f).normalized;
+                    // A short slant with the surface level again behind it is a step: its height is followed, the body
+                    // does not turn for it.
+                    overStep = off > BendFrom && OnlyAStep(player, under, scale, off);
+                    if (!overStep) surfaceNormal = Vector3.RotateTowards(surfaceNormal, under.normal, TurnStep(off, Time.fixedDeltaTime) * Mathf.Deg2Rad, 0f).normalized;
                     surfacePoint = under.point - surfaceNormal * (jump * (1f - share));
                     if (under.collider != surface) SetSurface(under.collider, under.rigidbody);
                     higherSince = -1f;
@@ -715,6 +736,38 @@ namespace ShipbreakerVR
                 }
             }
             return found;
+        }
+
+        // Whether the slanted surface under the feet is only a step: further the way walked (the last way, standing)
+        // the surface lies as the one stood on again. Without a way known, as decided before.
+        private static bool OnlyAStep(Rigidbody player, RaycastHit under, float scale, float off)
+        {
+            var way = walk.sqrMagnitude > 1e-6f ? walk : wanted.sqrMagnitude > 1e-6f ? wanted : lastWay;
+            way = Vector3.ProjectOnPlane(way, surfaceNormal);
+            if (way.sqrMagnitude < 1e-6f) return overStep;
+            way.Normalize();
+            lastWay = way;
+            var lift = (StepOver + 0.1f) * scale;
+            foreach (var further in StepLook)
+            {
+                if (!Nearest(player, under.point + way * (further * scale) + surfaceNormal * lift, -surfaceNormal, 2f * lift, out var hit) || !Fixed(hit.rigidbody)) continue;
+                var height = Vector3.Dot(hit.point - surfacePoint, surfaceNormal);
+                if (!LevelAgain(Vector3.Angle(hit.normal, surfaceNormal), height, StepOver * scale)) continue;
+                if (!overStep && StepTold())
+                    Plugin.Log.LogInfo($"Magnetic boots: a slant of {off:0}° under the feet ('{under.collider.name}') taken as a step: level again {further * 100f:0} cm on, {Mathf.Abs(height) / scale * 100f:0} cm {(height >= 0f ? "up" : "down")}");
+                return true;
+            }
+            if (overStep && StepTold()) Plugin.Log.LogInfo($"Magnetic boots: a slant of {off:0}° under the feet ('{under.collider.name}') goes on: turning to it");
+            return false;
+        }
+
+        // Steps are told at most once a second.
+        private static bool StepTold()
+        {
+            if (Time.time < stepToldNext || logs >= 200) return false;
+            stepToldNext = Time.time + 1f;
+            logs++;
+            return true;
         }
 
         private static bool Under(Rigidbody player, Vector3 head, Vector3 normal, float scale, out RaycastHit hit) =>
@@ -1027,7 +1080,8 @@ namespace ShipbreakerVR
         {
             if (Nearest(VrToolCollide.Player(), point + up * (0.45f * scale), -up, 0.9f * scale, out var hit) && Fixed(hit.rigidbody) && Vector3.Angle(hit.normal, up) <= Follow)
             {
-                normal = hit.normal;
+                // On a step's slant the foot stands as the body does, not tipped onto it.
+                normal = overStep && Vector3.Angle(hit.normal, up) > BendFrom ? up : hit.normal;
                 return hit.point;
             }
             normal = up;

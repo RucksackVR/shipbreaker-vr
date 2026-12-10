@@ -248,6 +248,15 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void ASurfaceLyingAsBeforeALittleLowerMakesTheSlantAStep()
+        {
+            Assert.True(VrMagBoots.LevelAgain(3f, -0.2f, 0.45f));
+            Assert.True(VrMagBoots.LevelAgain(0f, 0.4f, 0.45f));
+            Assert.False(VrMagBoots.LevelAgain(30f, -0.2f, 0.45f));
+            Assert.False(VrMagBoots.LevelAgain(0f, -0.7f, 0.45f));
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));

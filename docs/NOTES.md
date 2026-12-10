@@ -2956,3 +2956,11 @@ and bending forward should go down to the floor, "in the game as for real". And 
     then, they take hold from 35 cm instead of 20 (`Catching`, `HoldReach`); the log tells "caught from ... cm".
     The first build also took hold up to 8 m/s then (my pick); Raik before testing it: "no, not a higher speed, we
     stay at 3.5 m/s; but the distance is good." So the speed is 3.5 m/s always.
+- Round 10 (Raik, 2026-12-10): caught from 34 cm with X held (his log). Then, a picture of walking over a door:
+  "small edges after which a plane goes on, like the cargo hatches: I need not change the angle there, I can just
+  take a step down as on a stair; we need not move that much." With `Follow` at 42 the body turned onto such a
+  frame's slant and back. Now a bend of more than 10 degrees under the feet is only turned to if the surface does
+  not lie as before again (within 8 degrees, no more than 45 cm up or down) 0.3, 0.6, 0.9 or 1.2 m further the way
+  walked (`OnlyAStep`, `LevelAgain`; standing, the way last walked): else it is a step, its height followed as
+  before (smoothly, the body upright), and a foot landing on the slant stands as the body does. A slope that goes on
+  is turned to as before. The log tells "taken as a step" and "goes on: turning to it". Untested in the headset.
