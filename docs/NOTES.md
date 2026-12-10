@@ -3385,3 +3385,9 @@ extension and adds its action map only if the runtime enabled it. Experimente/Fi
 Experimente/IndexProfil (off; switches the plugin's own Valve Index profile on, untested) take effect at VR's start.
 The log tells the runtime, which hand extensions it offers ("OpenXR runtime ..."), and each hand's device and usages
 ("Input: the left controller is '...'"). Step 3 (VrInput and VrHands using curl and proximity) waits for the log.
+
+Raik's first test (2026-12-10): VDXR 1.1.0 offers neither XR_FB_touch_controller_pro nor XR_META_touch_controller_plus
+nor XR_FB_touch_controller_proximity (it does offer XR_EXT_hand_tracking and XR_FB_body_tracking), so both stayed on
+Oculus Touch; and a thumb on the free space beside the buttons showed a thumbs up: the thumb rest, which Unity's Touch
+profile never binds. With FingerSensoren on, Unity's Touch profile is switched off and `VrTouchRestProfile` (the same
+actions plus /input/thumbrest/touch, core spec, no extension) takes the Touch profile.

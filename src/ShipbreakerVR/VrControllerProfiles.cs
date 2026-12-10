@@ -24,6 +24,11 @@ namespace ShipbreakerVR
     // Each is offered to the runtime only with Experimente/FingerSensoren on, and binds only if the runtime has its
     // extension (XR_FB_touch_controller_pro, XR_META_touch_controller_plus); otherwise it adds nothing. Oculus Touch stays
     // as the fallback: the runtime takes the best profile it knows for the controller in hand.
+    // Plain Oculus Touch gets a profile of our own too (VrTouchRestProfile, with the same switch): Unity's binds no thumb
+    // rest, though the core spec has /input/thumbrest/touch; a thumb on the free space beside the buttons counted as
+    // lifted (Raik, 2026-12-10: a thumbs up there). Unity's Touch profile is switched off then, so only one map claims
+    // the profile. Virtual Desktop (VDXR 1.1.0, Raik's log of 2026-12-10) offers neither XR_FB_touch_controller_pro nor
+    // XR_META_touch_controller_plus nor XR_FB_touch_controller_proximity: over it the thumb rest is all there is to win.
     // The Index profile is the plugin's own; with Experimente/IndexProfil it is switched on too (nobody here can test it).
     // Whatever the runtime offers and which profile each hand got goes to the log (OpenXR runtime ..., Input: ...).
     internal static class VrControllerProfiles
@@ -42,6 +47,9 @@ namespace ShipbreakerVR
             var enabled = AccessTools.Field(typeof(OpenXRFeature), "m_enabled");
             if (VrSettings.FingerSensors.Value)
             {
+                var touch = ((OpenXRFeature[])field.GetValue(settings) ?? new OpenXRFeature[0]).OfType<OculusTouchControllerProfile>().FirstOrDefault();
+                if (touch != null) enabled.SetValue(touch, false);
+                Add<VrTouchRestProfile>(settings, "ShipbreakerVR Touch Profile", null);
                 Add<VrTouchProProfile>(settings, "ShipbreakerVR Touch Pro Profile", VrTouchProProfile.Extension);
                 Add<VrTouchPlusProfile>(settings, "ShipbreakerVR Touch Plus Profile", VrTouchPlusProfile.Extension);
             }
@@ -69,9 +77,9 @@ namespace ShipbreakerVR
             AccessTools.Field(typeof(OpenXRFeature), "version").SetValue(feature, "0.0.1");
             AccessTools.Field(typeof(OpenXRFeature), "m_enabled").SetValue(feature, true);
             // Asked for; the plugin enables it only if the runtime has it.
-            AccessTools.Field(typeof(OpenXRFeature), "openxrExtensionStrings")?.SetValue(feature, extension);
+            if (extension != null) AccessTools.Field(typeof(OpenXRFeature), "openxrExtensionStrings")?.SetValue(feature, extension);
             field.SetValue(settings, features.Concat(new OpenXRFeature[] { feature }).ToArray());
-            Plugin.Log.LogInfo($"OpenXR: {name} added, asking for {extension}");
+            Plugin.Log.LogInfo($"OpenXR: {name} added{(extension != null ? $", asking for {extension}" : "")}");
         }
 
         // After VR started: the runtime and which of the interesting extensions it has and enabled.
@@ -113,7 +121,7 @@ namespace ShipbreakerVR
 
         protected override void RegisterActionMapsWithRuntime()
         {
-            if (!OpenXRRuntime.IsExtensionEnabled(ExtensionName))
+            if (ExtensionName != null && !OpenXRRuntime.IsExtensionEnabled(ExtensionName))
             {
                 Plugin.Log.LogInfo($"OpenXR: the runtime has no {ExtensionName}, no {DeviceName} profile");
                 return;
@@ -176,6 +184,16 @@ namespace ShipbreakerVR
             });
             Plugin.Log.LogInfo($"OpenXR: {DeviceName} profile offered ({Profile}, {actions.Count} actions)");
         }
+    }
+
+    // Oculus Touch as Unity has it, plus the thumb rest's touch; no extension needed.
+    internal class VrTouchRestProfile : VrMetaSensorProfile
+    {
+        protected override string Profile => "/interaction_profiles/oculus/touch_controller";
+        protected override string ExtensionName => null;
+        protected override string MapName => "shipbreakervrtouch";
+        protected override string DeviceName => "Oculus Touch Controller OpenXR";
+        protected override (string Name, ActionType Type, string Usage, string Path)[] Sensors => new (string, ActionType, string, string)[0];
     }
 
     internal class VrTouchProProfile : VrMetaSensorProfile
