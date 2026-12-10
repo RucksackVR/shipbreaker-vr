@@ -120,7 +120,11 @@ namespace ShipbreakerVR
         private const float SideSpeed = 0.55f;
         // Degrees.
         public const float MostTilt = 50f;
-        private const float Follow = 20f;
+        // Raik (2026-12-10, slopes on a ship's back, "35 degrees or so, those should be walkable; the change from one
+        // plane to the slanted one fluid, it may well take a little longer"): 42 instead of 20, the body turning over
+        // no faster than SlopeTurn degrees a second.
+        private const float Follow = 42f;
+        private const float SlopeTurn = 50f;
         private const float FeetTurnFrom = 35f;
         private const float FeetTurnSpeed = 120f;
         private const float ToeOut = 6f;
@@ -233,6 +237,8 @@ namespace ShipbreakerVR
             public bool Stepping;
             public Vector3 FromLocal, To;
             public Vector3 FromForward, ToForward;
+            // The surface's up where the foot stands, left and lands: a foot lies flat on its own plane across a bend.
+            public Vector3 Up, FromUp, ToUp;
             public float T, Swing, Lift;
         }
 
@@ -345,6 +351,14 @@ namespace ShipbreakerVR
             var down = Mathf.Clamp(hipHeight - kneeLift, 0f, thigh);
             return Mathf.Sqrt(Mathf.Max(thigh * thigh - down * down, 0f));
         }
+
+        // How far the surface's up turns towards a surface found `angle` degrees off in this step: as before for a
+        // small bend (within SurfaceTime), a slope's at SlopeTurn at most. In degrees.
+        internal static float TurnStep(float angle, float dt) =>
+            Mathf.Min(angle * (1f - Mathf.Exp(-dt / SurfaceTime)), SlopeTurn * dt);
+
+        // How much lower or higher than a step the surface `ahead` may be found where a slope of `angle` degrees begins.
+        internal static float SlopeRise(float angle, float ahead) => ahead * Mathf.Tan(Mathf.Min(angle, Follow) * Mathf.Deg2Rad);
 
         // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
         // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
@@ -509,7 +523,8 @@ namespace ShipbreakerVR
                 if (Mathf.Abs(jump) <= StepHeight * scale)
                 {
                     var share = 1f - Mathf.Exp(-Time.fixedDeltaTime / SurfaceTime);
-                    surfaceNormal = Vector3.Slerp(surfaceNormal, under.normal, share).normalized;
+                    var off = Vector3.Angle(surfaceNormal, under.normal);
+                    surfaceNormal = Vector3.RotateTowards(surfaceNormal, under.normal, TurnStep(off, Time.fixedDeltaTime) * Mathf.Deg2Rad, 0f).normalized;
                     surfacePoint = under.point - surfaceNormal * (jump * (1f - share));
                     if (under.collider != surface) SetSurface(under.collider, under.rigidbody);
                     higherSince = -1f;
@@ -610,7 +625,8 @@ namespace ShipbreakerVR
             // An edge ahead: no surface under where the feet would go.
             var ahead = standing + walk.normalized * (AheadForEdge * scale);
             if (Nearest(player, ahead, -surfaceNormal, standHeight + LookFurther * scale, out var hit) && Fixed(hit.rigidbody)
-                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow && Mathf.Abs(Vector3.Dot(standing - hit.point, surfaceNormal) - standHeight) <= StepHeight * scale)
+                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow
+                && Mathf.Abs(Vector3.Dot(standing - hit.point, surfaceNormal) - standHeight) <= StepHeight * scale + SlopeRise(Vector3.Angle(hit.normal, surfaceNormal), AheadForEdge * scale))
             {
                 edgeTold = false;
                 return;
@@ -788,6 +804,7 @@ namespace ShipbreakerVR
             foot.Stepping = false;
             foot.Local = Local(Home(i, up, scale));
             foot.Forward = Pointing(i, up);
+            foot.Up = up;
         }
 
         // How far the hips have to come down for this leg to reach its planted foot (0 while it steps or is not set).
@@ -871,7 +888,7 @@ namespace ShipbreakerVR
             {
                 foot.Placed = true;
                 foot.Stepping = false;
-                foot.Local = Local(OnSurface(home, up, scale));
+                foot.Local = Local(OnSurface(home, up, scale, out foot.Up));
                 foot.Forward = Pointing(i, up);
                 return;
             }
@@ -881,13 +898,14 @@ namespace ShipbreakerVR
                 foot.T += dt / foot.Swing;
                 var remaining = Mathf.Max(1f - foot.T, 0f) * foot.Swing;
                 var landing = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * remaining);
-                foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale), up, scale);
+                foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale), up, scale, out foot.ToUp);
                 foot.ToForward = Pointing(i, up);
                 if (foot.T >= 1f)
                 {
                     foot.Stepping = false;
                     foot.Local = Local(foot.To);
                     foot.Forward = foot.ToForward;
+                    foot.Up = foot.ToUp;
                     stepEnded = Time.time;
                 }
                 return;
@@ -937,8 +955,9 @@ namespace ShipbreakerVR
             foot.Lift = StepLift * scale * Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(speed / scale)) * Mathf.Lerp(1f, 0.6f, Crouched);
             foot.FromLocal = foot.Local;
             foot.FromForward = foot.Forward;
+            foot.FromUp = foot.Up;
             var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * swing);
-            foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale), up, scale);
+            foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale), up, scale, out foot.ToUp);
             foot.ToForward = Pointing(i, up);
         }
 
@@ -971,10 +990,14 @@ namespace ShipbreakerVR
         }
 
         // A point moved onto the surface found under it, or onto the surface's plane.
-        private static Vector3 OnSurface(Vector3 point, Vector3 up, float scale)
+        private static Vector3 OnSurface(Vector3 point, Vector3 up, float scale, out Vector3 normal)
         {
-            if (Nearest(VrToolCollide.Player(), point + up * (0.3f * scale), -up, 0.6f * scale, out var hit) && Fixed(hit.rigidbody) && Vector3.Angle(hit.normal, up) <= Follow)
+            if (Nearest(VrToolCollide.Player(), point + up * (0.45f * scale), -up, 0.9f * scale, out var hit) && Fixed(hit.rigidbody) && Vector3.Angle(hit.normal, up) <= Follow)
+            {
+                normal = hit.normal;
                 return hit.point;
+            }
+            normal = up;
             return Flat(point, up);
         }
 
@@ -989,6 +1012,7 @@ namespace ShipbreakerVR
             Vector3 sole;
             Vector3 forward;
             var pitch = 0f;
+            var footUp = up;
             ref var foot = ref FootAt[i];
             if (!Attached || !foot.Placed)
             {
@@ -1000,6 +1024,7 @@ namespace ShipbreakerVR
             {
                 sole = StepPoint(World(foot.FromLocal), foot.To, up, foot.Lift, foot.T);
                 forward = Vector3.Slerp(foot.FromForward, foot.ToForward, Mathf.Clamp01(foot.T));
+                footUp = Vector3.Slerp(Known(foot.FromUp, up), Known(foot.ToUp, up), Mathf.Clamp01(foot.T)).normalized;
                 // The toes down as the foot leaves, up as it comes down heel first.
                 pitch = FootPitch * Mathf.Sin(Mathf.Clamp01(foot.T) * 2f * Mathf.PI) * Mathf.Clamp01(walk.magnitude / (0.5f * scale));
             }
@@ -1008,6 +1033,7 @@ namespace ShipbreakerVR
                 // Where it was set down, not on the plane followed: on a step or the plate before a bend it stays there.
                 sole = World(foot.Local);
                 forward = foot.Forward;
+                footUp = Known(foot.Up, up);
             }
             forward = Vector3.ProjectOnPlane(forward, up);
             if (forward.sqrMagnitude < 1e-6f) forward = feetForward;
@@ -1016,7 +1042,11 @@ namespace ShipbreakerVR
             var frame = Rest(up, forward);
             var thighRest = (kneeRest - hipRest) * unit;
             var shinRest = (ankleRest - kneeRest) * unit;
-            var ankle = sole + up * soleBelow;
+            // The foot flat on the surface it stands on, the ankle above its sole along that surface's up.
+            var footForward = Vector3.ProjectOnPlane(forward, footUp);
+            if (footForward.sqrMagnitude < 1e-6f) footForward = forward;
+            footForward.Normalize();
+            var ankle = sole + footUp * soleBelow;
             // The knee towards where the foot points, a little outwards, more so crouched.
             var outward = Mathf.Lerp(KneeOut, KneeOutCrouched, Crouched);
             var toward = Quaternion.AngleAxis(i == 0 ? -outward : outward, up) * forward;
@@ -1025,7 +1055,8 @@ namespace ShipbreakerVR
             if (Attached && foot.Placed && !foot.Stepping && !kneeling) fellShort = Mathf.Max(fellShort, Vector3.Distance(hip, ankle) - thighRest.magnitude - shinRest.magnitude);
             var thighTurn = Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame;
             var shinTurn = Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame;
-            var footFrame = pitch != 0f ? Quaternion.AngleAxis(pitch, across) * frame : frame;
+            var footFrame = Rest(footUp, footForward);
+            if (pitch != 0f) footFrame = Quaternion.AngleAxis(pitch, Vector3.Cross(footUp, footForward)) * footFrame;
             if (kneeling)
             {
                 // The knee on the surface ahead of the hip, the shin lying back along it, the foot stretched back.
@@ -1047,6 +1078,9 @@ namespace ShipbreakerVR
             Set(Feet[i], footFrame);
             if (Toes[i] != null) Set(Toes[i], footFrame);
         }
+
+        // A foot's own up, or the body's while none is known for it.
+        private static Vector3 Known(Vector3 own, Vector3 up) => own.sqrMagnitude > 0.25f ? own : up;
 
         // The turn that takes the model's mesh to stand on `up`, facing `forward`.
         private static Quaternion Rest(Vector3 up, Vector3 forward) =>

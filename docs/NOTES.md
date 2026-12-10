@@ -2931,3 +2931,17 @@ and bending forward should go down to the floor, "in the game as for real". And 
   Kneeling the hips go down to 12 cm above the standing soles' ankles instead of 24 before the model bends at the
   neck (`BendFor`), and walking is 15 % of the walking speed. The kneeling leg's foot is kept below its hip for
   standing up. Untested in the headset: whether shin and foot lie on the floor without sinking in, and the way up.
+- Round 8 in the headset (Raik, 2026-12-10): kneeling, the floor and the feet "work very well, look very good,
+  leave it like this; fine tuning later, with a better character model". His log: down on the right knee at 48 and
+  49 cm (a knee reaches from 45); bent far down, a planted leg still fell up to 13 cm short with the hips already
+  down the full 25 cm (the hips leaned far back from the feet): not complained about, left.
+- Slopes (Raik, same day, pictures of a ship's back: "35 degrees or so, those should be walkable; the change from
+  one plane to the slanted one fluid, it may well take longer"). His log: "an edge ahead" three times there. `Follow`
+  is 42 degrees instead of 20 (following the surface, the edge check, where a foot lands). The surface's up turns
+  as before for a small bend and at 50 degrees a second at most for a slope (`TurnStep`), so 35 degrees take 0.7 s;
+  the playspace follows that as before (AlignTime). Where a slope begins, the surface 35 cm ahead may be a step
+  plus the slope's rise off (`SlopeRise`). Each foot keeps the up of the surface it stands on (`Foot.Up`, in the
+  world like its heading): across a bend it lies flat on its own plane, turning over during its step, the ankle
+  above the sole along that up. Not built: walking round an edge steeper than that. Untested in the headset; to
+  watch: a bend falling away (the ray from the head finds the old plane again while the up turns, so the up should
+  settle with the head arcing over the bend) and whether the feet keep up where the slope rises.

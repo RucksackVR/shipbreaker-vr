@@ -224,6 +224,21 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void ASmallBendIsFollowedAsBeforeAndASlopeNoFasterThanItsTurn()
+        {
+            Assert.Equal(5f * (1f - Mathf.Exp(-0.02f / 0.2f)), VrMagBoots.TurnStep(5f, 0.02f), 4);
+            Assert.Equal(50f * 0.02f, VrMagBoots.TurnStep(35f, 0.02f), 4);
+        }
+
+        [Fact]
+        public void WhereASlopeBeginsTheSurfaceAheadMayBeFurtherOffThanAStep()
+        {
+            Assert.Equal(0f, VrMagBoots.SlopeRise(0f, 0.35f), 4);
+            Assert.Equal(0.35f * Mathf.Tan(35f * Mathf.Deg2Rad), VrMagBoots.SlopeRise(35f, 0.35f), 4);
+            Assert.Equal(VrMagBoots.SlopeRise(42f, 0.35f), VrMagBoots.SlopeRise(80f, 0.35f), 4);
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));
