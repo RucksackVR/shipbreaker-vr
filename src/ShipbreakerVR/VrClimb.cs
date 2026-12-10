@@ -96,7 +96,9 @@ namespace ShipbreakerVR
         // the arm can stop (TearOff) the hand is torn off and the body flies on. No Swing or Stretch then.
         // Hachimaki is realistic climbing and more (Gagarin).
         private static bool Realistic => VrSettings.ClimbTurning != null && VrSettings.ClimbTurning.Value != Turning.Einfach;
-        private static bool IsGagarin => VrSettings.ClimbTurning != null && VrSettings.ClimbTurning.Value == Turning.Hachimaki;
+        // Hachimaki is taken out for now (Raik, 2026-12-10: too much for most players; the realistic climbing before it
+        // was fine): its swing never runs, and a saved Hachimaki climbs as Realistic (VrSettings).
+        private static bool IsGagarin => false;
         // What each hand changed the body's velocity by this step (Pull), within ArmPull.
         private static readonly Vector3[] PullApplied = new Vector3[2];
         // The hands' motion against the body is smoothed over about this time, in seconds: the controllers are read once a
