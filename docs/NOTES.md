@@ -2843,3 +2843,9 @@ down to half bent knees, then pushed him up again; crouched, one should walk ver
   with hips 22: the first rework stood too wide). The mesh's up and forward snap to its axes (the bind pose leans 6
   degrees). The soles: the lowest vertex within 30 cm of the ankle (17 cm on the suit).
 - Steuerung/Laufgeschwindigkeit, 0.8 m/s (0.4 to 1.4), in the VR options under Comfort; 1.3 m/s² up, 1.8 down.
+
+Third test (2026-12-10): Raik: standing and walking look very much better; but walking straight to the side, the
+trailing leg went through the leading one. A foot now never lands nearer than 17 cm to the other on its own side
+(`KeptApart`, measured along the feet's right, against where the other stands or is about to land): the leading foot
+steps out, the other closes up. Sideways the steps are short and quick (0.3 s swing) and that part of the walk goes at
+55 % (`SlowedSideways`): short steps carry no further.

@@ -30,6 +30,10 @@ namespace ShipbreakerVR
     // two taking turns with a short rest between; the first step goes at once when the stick is pushed, on the side
     // walked to. The knee bends towards where the foot points, a little outwards, more so crouched (two bones, the
     // suit's own lengths). The soles from the suit's mesh: its lowest point around the ankle in the bind pose.
+    // Sideways (Raik, 2026-12-10: walking to the right, the left leg went through the right one): a foot never lands
+    // nearer than LeastApart to the other on its own side (KeptApart), so the leading foot steps out and the other
+    // closes up beside it; such steps are short and quick (SideSwing) and the sideways part of the walk slower
+    // (SideSpeed), as short steps only carry so far.
     // A straight leg reaches only some 12 cm ahead of its hip, so walking, the model's hips sag a few centimeters
     // (HipShift, applied by VrTorso to the model only: the view never moves for it), more the faster; the knees then
     // bend as the hip passes over the foot and stretch at each end of the stride, and a stride is never longer than
@@ -46,6 +50,7 @@ namespace ShipbreakerVR
         private const float CloseStep = 0.06f;
         private const float AheadForEdge = 0.35f;
         private const float FootOutward = 0.015f;
+        private const float LeastApart = 0.17f;
         private const float MinHip = 0.12f;
         private const float CrouchFull = 0.45f;
         private const float SagSlow = 0.03f;
@@ -54,8 +59,9 @@ namespace ShipbreakerVR
         private const float WalkSpeedUp = 1.3f;
         private const float WalkSlowDown = 1.8f;
         private const float StickDeadzone = 0.2f;
-        // The share of the walking speed left fully crouched.
+        // The share of the walking speed left fully crouched, and of its sideways part.
         private const float CrouchedSpeed = 0.4f;
+        private const float SideSpeed = 0.55f;
         // Degrees.
         public const float MostTilt = 50f;
         private const float Follow = 20f;
@@ -73,6 +79,7 @@ namespace ShipbreakerVR
         private const float LegsTime = 0.3f;
         private const float SwingSlow = 0.6f;
         private const float SwingFast = 0.36f;
+        private const float SideSwing = 0.3f;
         private const float SagTime = 0.25f;
         private const float StepRest = 0.1f;
         private const float CloseFor = 2f;
@@ -203,6 +210,18 @@ namespace ShipbreakerVR
         internal static Vector3 Landing(Vector3 home, Vector3 speed, float remaining, Vector3 lead) => home + speed * remaining + lead;
 
         internal static Vector3 Lead(Vector3 landingSpeed, float halfStance, float reach) => Vector3.ClampMagnitude(landingSpeed * halfStance, reach);
+
+        // A landing place kept on the foot's own side of the other foot (`side` -1 for the left foot, along `right`), at
+        // least `least` from it: the feet never cross.
+        internal static Vector3 KeptApart(Vector3 to, Vector3 other, Vector3 right, float side, float least)
+        {
+            var apart = Vector3.Dot(to - other, right) * side;
+            return apart >= least ? to : to + right * (side * (least - apart));
+        }
+
+        // The sideways part of a walk (along `right`) slowed to `share` of itself.
+        internal static Vector3 SlowedSideways(Vector3 wanted, Vector3 right, float share) =>
+            wanted - right * (Vector3.Dot(wanted, right) * (1f - share));
 
         // How far ahead of (or behind) its hip a foot reaches with the leg straight, the hip `height` above the ankle.
         internal static float StrideReach(float leg, float height) => Mathf.Sqrt(Mathf.Max(leg * leg - height * height, 0f)) * 0.95f;
@@ -346,6 +365,9 @@ namespace ShipbreakerVR
                 var right = Vector3.Cross(surfaceNormal, forward);
                 var most = VrSettings.WalkSpeed.Value * Mathf.Lerp(1f, CrouchedSpeed, Crouched) * scale;
                 wanted = WalkWanted(VrInput.Left.Stick, forward, right, most, StickDeadzone);
+                // Sideways as the feet stand, in short steps: slower.
+                var across = Vector3.Cross(surfaceNormal, feetForward);
+                if (feetKnown && across.sqrMagnitude > 1e-6f) wanted = SlowedSideways(wanted, across.normalized, SideSpeed);
             }
             // Pushed from a stand: the first step goes at once (Plant), the body after it.
             if (wanted.sqrMagnitude > 1e-6f && before.sqrMagnitude <= 1e-6f && walk.magnitude < 0.15f * scale) starting = true;
@@ -561,7 +583,7 @@ namespace ShipbreakerVR
                 foot.T += dt / foot.Swing;
                 var remaining = Mathf.Max(1f - foot.T, 0f) * foot.Swing;
                 var landing = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * remaining);
-                foot.To = OnSurface(Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale);
+                foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale), up, scale);
                 foot.ToForward = Pointing(i, up);
                 if (foot.T >= 1f)
                 {
@@ -574,7 +596,10 @@ namespace ShipbreakerVR
             }
             ref var other = ref FootAt[1 - i];
             if (other.Stepping || Time.time - stepEnded < StepRest) return;
-            var swing = SwingTime(speed / scale) + 0.1f * Crouched;
+            // Sideways the steps are short and quick.
+            var going = wanted.sqrMagnitude > 1e-6f ? wanted : walk;
+            var sideways = going.sqrMagnitude > 1e-8f ? Mathf.Abs(Vector3.Dot(going.normalized, Vector3.Cross(up, feetForward))) : 0f;
+            var swing = Mathf.Lerp(SwingTime(speed / scale), SideSwing, sideways) + 0.1f * Crouched;
             var offset = Flat(World(foot.Local), up) - home;
             var otherOffset = other.Placed ? Flat(World(other.Local), up) - Home(1 - i, up, scale) : Vector3.zero;
             float need, otherNeed;
@@ -615,8 +640,19 @@ namespace ShipbreakerVR
             foot.FromLocal = foot.Local;
             foot.FromForward = foot.Forward;
             var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * swing);
-            foot.To = OnSurface(Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale);
+            foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale), up, scale);
             foot.ToForward = Pointing(i, up);
+        }
+
+        // A landing place on this foot's own side of the other foot, where that stands or is about to.
+        private static Vector3 Apart(int i, Vector3 to, Vector3 up, float scale)
+        {
+            ref var other = ref FootAt[1 - i];
+            if (!other.Placed) return to;
+            var right = Vector3.Cross(up, feetForward);
+            if (right.sqrMagnitude < 1e-6f) return to;
+            var at = other.Stepping ? other.To : Flat(World(other.Local), up);
+            return KeptApart(to, at, right.normalized, i == 0 ? -1f : 1f, LeastApart * scale);
         }
 
         // How far from below its hip this foot reaches now, the hip as high above the ankle as it is.

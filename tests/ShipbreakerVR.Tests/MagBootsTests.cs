@@ -83,6 +83,26 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(hipThen + 0.8f * half, landing.z, 3);
         }
 
+        // Raik, 2026-12-10: walking to the right, the left leg went through the right one.
+        [Fact]
+        public void TheLeftFootNeverLandsBeyondTheRightOne()
+        {
+            var right = new Vector3(0.4f, 0f, 0f);
+            var crossed = VrMagBoots.KeptApart(new Vector3(0.6f, 0f, 0f), right, Vector3.right, -1f, 0.17f);
+            Assert.Equal(0.23f, crossed.x, 3);
+            var fine = VrMagBoots.KeptApart(new Vector3(0.1f, 0f, 0.2f), right, Vector3.right, -1f, 0.17f);
+            Assert.Equal(0.1f, fine.x, 3);
+            Assert.Equal(0.2f, fine.z, 3);
+        }
+
+        [Fact]
+        public void SidewaysIsSlowerAndForwardIsNot()
+        {
+            var slowed = VrMagBoots.SlowedSideways(new Vector3(0.8f, 0f, 0.6f), Vector3.right, 0.5f);
+            Assert.Equal(0.4f, slowed.x, 3);
+            Assert.Equal(0.6f, slowed.z, 3);
+        }
+
         [Fact]
         public void AStrideIsNoLongerThanTheLegReaches()
         {
