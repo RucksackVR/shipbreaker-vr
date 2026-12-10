@@ -89,6 +89,26 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"VR started with {manager.activeLoader.name}");
         }
 
+        // For the log: what the head's height is measured from (the floor, or the place the view was reset at) and
+        // whether the runtime tells of a play area. Asked for the magnetic boots' floor (Raik, 2026-12-10: "the height
+        // is off again, it probably needs a calibration"): the mod never sets the tracking's origin.
+        public static string TrackingOrigin()
+        {
+            try
+            {
+                var found = new System.Collections.Generic.List<UnityEngine.XR.XRInputSubsystem>();
+                SubsystemManager.GetInstances(found);
+                if (found.Count == 0) return "no input subsystem";
+                var points = new System.Collections.Generic.List<Vector3>();
+                var area = found[0].TryGetBoundaryPoints(points) ? $"{points.Count} boundary points" : "no boundary";
+                return $"tracking origin {found[0].GetTrackingOriginMode()} (supported: {found[0].GetSupportedTrackingOriginModes()}), {area}";
+            }
+            catch (Exception e)
+            {
+                return "tracking origin unknown: " + e.Message;
+            }
+        }
+
         // From VrSession.Update, every frame: VR runs as long as the OpenXR loader does. A loader gone for LossGrace
         // (the runtime ended the session, the plugin's restart failed) stops VR here too, back to the flat view; a
         // loader back after a restart starts it again.

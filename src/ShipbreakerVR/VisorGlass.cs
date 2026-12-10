@@ -401,6 +401,26 @@ namespace ShipbreakerVR
             return Bytes(alpha);
         }
 
+        // Places across the sun's disc (its radius as 1) at which it is asked whether the sun is seen: the middle and
+        // two rings of six. How many of them are free is how much of the sun's light reaches the glass (Raik,
+        // 2026-12-10, the sun half behind a ship's edge: "the sun's effect on the glass and the effect itself should
+        // also be covered in part"; with one ray it was all or nothing).
+        public static readonly Vector2[] SunDisc = Disc();
+
+        private static Vector2[] Disc()
+        {
+            var points = new Vector2[13];
+            points[0] = Vector2.zero;
+            for (var i = 0; i < 6; i++)
+            {
+                var inner = i * Mathf.PI / 3f;
+                var outer = inner + Mathf.PI / 6f;
+                points[1 + i] = new Vector2(Mathf.Cos(inner), Mathf.Sin(inner)) * 0.5f;
+                points[7 + i] = new Vector2(Mathf.Cos(outer), Mathf.Sin(outer));
+            }
+            return points;
+        }
+
         // Where the sun is seen on the pane from an eye (both in the head's frame, the pane's distance from the head
         // as 1): where the eye's line towards the sun goes through the pane. The eyes sit off the pane's middle, so on
         // a near pane that is a different place for each eye; drawn at one place for both, the reflection would stand

@@ -2964,3 +2964,20 @@ and bending forward should go down to the floor, "in the game as for real". And 
   walked (`OnlyAStep`, `LevelAgain`; standing, the way last walked): else it is a step, its height followed as
   before (smoothly, the body upright), and a foot landing on the slant stands as the body does. A slope that goes on
   is turned to as before. The log tells "taken as a step" and "goes on: turning to it". Untested in the headset.
+- The sun covered in part (Raik, 2026-12-10, two pictures with the sun at a ship's edge: "the sun's effect on the
+  glass and the effect itself should also be covered in part, one sees it at the edge"). Whether the sun reaches the
+  glass was one ray from the head: all or nothing, faded over a sixth of a second. Now 13 rays across its disc
+  (`VisorGlass.SunDisc`: the middle and two rings, the disc 1.2 degrees in radius), each stopped by the world or a
+  hand; the share that is free is how much of the dust's light, the scratches and the glare shows (`SunFree`).
+  The glare is still drawn whole and only weaker, not cut along the edge. Untested in the headset.
+- The boots' floor again (Raik, same evening, a picture kneeling with the hand above the hull: "the height is off
+  again, it probably needs a calibration"). His log there: the head 76 to 82 cm down, the body 92 to 98, so the
+  whole difference (16 cm, standing height 1.80) was made up, and Koerpergroesse still stood at 175. What is left
+  is what the mod does not know: the real floor. The eyes' height is taken as the setting less 11 cm, measured down
+  from the highest the head was with the boots on (`standY`), so a player of another height, or one who did not
+  stand tall then, is off by that. The tracked heights are from where the view was reset, not from the floor.
+  For the calibration the log now tells, switching the boots on and every 10 s, the tracking's origin mode, the
+  modes the runtime offers, whether it tells of a boundary, and the tracked heights of head and hands. Ways to the
+  floor, none built: the runtime's floor (origin mode Floor, or a stage space located beside the view's own, as
+  VrBodyTrackingFeature calls the runtime), a hand laid on the floor once, or the arms' span (see the memory
+  note on the height calibration). With the floor known the setting is not needed.

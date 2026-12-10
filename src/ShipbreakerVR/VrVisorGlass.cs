@@ -52,6 +52,9 @@ namespace ShipbreakerVR
         // How fast the sun's light on the glass comes and goes as something moves in front of the sun (per second).
         private const float SunFade = 6f;
         private const float SunReach = 600f;
+        // The sun's disc as asked about: the tangent of its radius as seen, some 1.2 degrees (its bright middle in
+        // Raik's pictures).
+        private const float SunDiscRadius = 0.021f;
         // The sun still reaches the glass from a little behind the side (the cosine of its angle to the view).
         private const float SunFromBeside = -0.3f;
         private const float StateEvery = 0.25f;
@@ -281,12 +284,27 @@ namespace ShipbreakerVR
                 // Where one sees the sun: its body in the sky if the game has one, else where the light comes from.
                 toSun = sunBody != null && sunBody.gameObject.activeInHierarchy ? (sunBody.position - head.position).normalized : -sun.transform.forward;
                 // Asked only when it can reach the glass: from ahead, or from the side for the sheen at the pane's rim.
-                if (Vector3.Dot(head.forward, toSun) > SunFromBeside
-                    && !Physics.Raycast(head.position, toSun, SunReach * VrCamera.WorldScale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                    && !HandsBlock(head.position, toSun)) seen = 1f;
+                // How much of its disc is free: a ship's edge or a hand before half of it leaves half the light.
+                if (Vector3.Dot(head.forward, toSun) > SunFromBeside) seen = SunFree(head.position, toSun);
             }
             else toSun = Vector3.zero;
             sunSeen = Mathf.MoveTowards(sunSeen, seen, SunFade * Time.unscaledDeltaTime);
+        }
+
+        // The share of the sun's disc that is seen from here: rays to VisorGlass.SunDisc's places on it, each stopped by
+        // the world or by a hand.
+        private static float SunFree(Vector3 from, Vector3 toSun)
+        {
+            var side = Vector3.Cross(toSun, Mathf.Abs(toSun.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            var over = Vector3.Cross(toSun, side);
+            var reach = SunReach * VrCamera.WorldScale;
+            var free = 0;
+            foreach (var place in VisorGlass.SunDisc)
+            {
+                var dir = (toSun + (side * place.x + over * place.y) * SunDiscRadius).normalized;
+                if (!Physics.Raycast(from, dir, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !HandsBlock(from, dir)) free++;
+            }
+            return (float)free / VisorGlass.SunDisc.Length;
         }
 
         // Raik, 2026-12-09: a hand held before the sun must shade the glass as a floating anchor does; the hands have no

@@ -472,6 +472,17 @@ namespace ShipbreakerVR
             if (!on) Detach("switched off");
             VrInput.Left.Buzz(on ? 0.35f : 0.2f, on ? 0.06f : 0.04f);
             if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: {(on ? "on" : "off")} ({why}), standing height {standHeight:0.00}{(heightKnown ? "" : " (a guess until the legs are found)")}, soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0} cm below the ankles" : "not yet measured")}");
+            // For the floor's calibration: what the tracked heights are measured from, and where head and hands are.
+            if (on && logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: {VrXr.TrackingOrigin()}; tracked heights: head {(VrCamera.Instance != null ? VrCamera.Instance.transform.localPosition.y : 0f):0.00}, {TrackedHands()}");
+        }
+
+        private static string TrackedHands()
+        {
+            var left = Vector3.zero;
+            var right = Vector3.zero;
+            var hasLeft = VrInput.Left.Tracked && VrInput.Left.TryGetPosition(out left);
+            var hasRight = VrInput.Right.Tracked && VrInput.Right.TryGetPosition(out right);
+            return $"left hand {(hasLeft ? left.y.ToString("0.00") : "-")}, right hand {(hasRight ? right.y.ToString("0.00") : "-")}";
         }
 
         private static void Detach(string why)
@@ -845,7 +856,7 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
                 fellShort = reachedBy = 0f;
             }
         }
