@@ -65,10 +65,60 @@ namespace ShipbreakerVR.Tests
         [Fact]
         public void TheStickWalksSlowlyAndNotInItsDeadzone()
         {
-            Assert.Equal(Vector3.zero, VrMagBoots.WalkWanted(new Vector2(0.1f, 0.1f), Vector3.forward, Vector3.right, VrMagBoots.WalkSpeed, 0.2f));
-            var full = VrMagBoots.WalkWanted(new Vector2(0f, 1f), Vector3.forward, Vector3.right, VrMagBoots.WalkSpeed, 0.2f);
-            Assert.Equal(VrMagBoots.WalkSpeed, full.z, 3);
-            Assert.True(VrMagBoots.WalkSpeed <= 1f);
+            Assert.Equal(Vector3.zero, VrMagBoots.WalkWanted(new Vector2(0.1f, 0.1f), Vector3.forward, Vector3.right, 0.8f, 0.2f));
+            var full = VrMagBoots.WalkWanted(new Vector2(0f, 1f), Vector3.forward, Vector3.right, 0.8f, 0.2f);
+            Assert.Equal(0.8f, full.z, 3);
+        }
+
+        // Raik, 2026-12-10: the legs trailed the upper body. A foot lands ahead of where its hip will be, not behind it.
+        [Fact]
+        public void AFootLandsAheadOfWhereItsHipWillBe()
+        {
+            var speed = new Vector3(0f, 0f, 0.8f);
+            var swing = VrMagBoots.SwingTime(0.8f);
+            var half = VrMagBoots.HalfStance(swing);
+            var landing = VrMagBoots.Landing(Vector3.zero, speed, swing, VrMagBoots.Lead(speed, half, 1f));
+            var hipThen = speed.z * swing;
+            Assert.True(landing.z > hipThen + 0.2f);
+            Assert.Equal(hipThen + 0.8f * half, landing.z, 3);
+        }
+
+        [Fact]
+        public void AStrideIsNoLongerThanTheLegReaches()
+        {
+            var lead = VrMagBoots.Lead(new Vector3(0f, 0f, 1.4f), 0.4f, 0.3f);
+            Assert.Equal(0.3f, lead.magnitude, 3);
+        }
+
+        [Fact]
+        public void AStraightLegReachesLittleAndASaggingHipMore()
+        {
+            var straight = VrMagBoots.StrideReach(0.78f, 0.77f);
+            var sagging = VrMagBoots.StrideReach(0.78f, 0.77f - VrMagBoots.Sag(0.8f));
+            Assert.InRange(straight, 0.05f, 0.15f);
+            Assert.True(sagging > 0.28f);
+            // Enough for the stride of that speed.
+            Assert.True(sagging >= 0.8f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(0.8f)));
+        }
+
+        [Fact]
+        public void StandingStillTheHipsDoNotSag()
+        {
+            Assert.Equal(0f, VrMagBoots.Sag(0f));
+            Assert.True(VrMagBoots.Sag(1.4f) > VrMagBoots.Sag(0.5f));
+        }
+
+        [Fact]
+        public void FasterWalkingTakesQuickerSteps()
+        {
+            Assert.True(VrMagBoots.SwingTime(1.4f) < VrMagBoots.SwingTime(0.4f));
+        }
+
+        // Raik, 2026-12-10: crouching for real pushed him up again. The legs take the crouch down to folded legs.
+        [Fact]
+        public void TheLegsTakeACrouchOfHalfAMeter()
+        {
+            Assert.True(VrMagBoots.MostCrouch(0.78f, 0.12f) > 0.6f);
         }
 
         [Fact]

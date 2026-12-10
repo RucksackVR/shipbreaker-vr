@@ -2817,3 +2817,29 @@ pitched and rolled; the soles' distance to the floor unclear (the boots had held
   1.4 m/s² down. An edge ahead (no surface found under the feet 35 cm on) stops the walk that way, with a short buzz.
 - On boots VrControls only turns around the surface's up (right stick, smoothly or in steps): no pitch, roll, levelling
   or VTOL stick roll; with Shooter the left stick no longer thrusts.
+
+### Crouching, and legs that go ahead (2026-12-10, second test)
+Raik: walking works in principle, a little faster please and a setting for it under Comfort; but the upper body moves
+and the legs only trail it: they must walk the way pushed, body and legs one; and crouching for real (no button) went
+down to half bent knees, then pushed him up again; crouched, one should walk very slowly.
+- Why it pushed up: the height was held for the game's camera, and the standing height measured as that camera above
+  the model's hips. The camera stays where the game has it while the real head moves (VrCamera places the rig so the
+  recentred head is on it), and VrTorso takes the hips down with the tracked head: so a crouch made the "standing
+  height" grow and the body was pulled up by as much. Now the tracked head (`VrToolModels.TrackingToWorld`) is what is
+  held, and at `standHeight - crouch`: the crouch is how far the head is below the highest it has been since the boots
+  went on (`standY`). The body stays, the hips come down, the knees bend over the planted feet (a little outwards,
+  22 degrees fully crouched). Only below `MinHip` (hips 12 cm above the ankles, some 65 cm of crouch) the body gives
+  way. VrTorso lets the model follow the head 1.2 m on boots instead of 0.6 m. Crouched the walk slows to 40 %.
+- Why the legs trailed: a step aimed 0.6 step times ahead of the hip as it was when the step began, and landed after
+  one step time, so behind the hip. Now (`Landing`, `Lead`) it lands below where the hip will be at landing plus half
+  a stride on, aimed again every frame; a foot lifts once it is half a stride behind (`HalfStance`: the other's swing
+  and the two rests, halved), the two take turns, and the first step goes at once when the stick is pushed, with the
+  foot on the side walked to. After a walk the feet close up (6 cm) for 2 s, then only step beyond 20 cm.
+- A straight leg reaches only about 12 cm ahead of its hip (`StrideReach`), so walking, the model's hips sag 3 to 9 cm
+  by the speed (`Sag`, `VrMagBoots.HipShift`, applied in VrTorso to the model only, never the view), which gives a
+  stride its reach and the knees their bending and stretching; a stride is never longer than the legs reach. The
+  swinging foot pitches toes down, then up.
+- The stand: feet below the hips, 1.5 cm outwards, toes 6 degrees out, instead of the bind pose (ankles 40 cm apart
+  with hips 22: the first rework stood too wide). The mesh's up and forward snap to its axes (the bind pose leans 6
+  degrees). The soles: the lowest vertex within 30 cm of the ankle (17 cm on the suit).
+- Steuerung/Laufgeschwindigkeit, 0.8 m/s (0.4 to 1.4), in the VR options under Comfort; 1.3 m/s² up, 1.8 down.

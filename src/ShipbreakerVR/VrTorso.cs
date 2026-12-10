@@ -35,6 +35,7 @@ namespace ShipbreakerVR
         private const float HandsFrom = 0.15f;
         // The most the model moves to the tracked head, in meters of the model; beyond that it stays where the game has it.
         private const float MostShift = 0.6f;
+        private const float MostShiftOnBoots = 1.2f;
 
         private static Animator animator;
         private static Transform hips;
@@ -119,7 +120,9 @@ namespace ShipbreakerVR
             {
                 // The neck below the tracked head as it is below the game camera now.
                 var wantedNeck = eye + eyeRotation * camera.transform.InverseTransformPoint(pivot);
-                shift = Vector3.ClampMagnitude(wantedNeck - pivot, MostShift) * weight;
+                // Standing on magnetic boots a real crouch takes the hips further down than a lean ever does, and the
+                // hips sag a little walking (VrMagBoots.HipShift): the model only, never the view.
+                shift = (Vector3.ClampMagnitude(wantedNeck - pivot, VrMagBoots.Attached ? MostShiftOnBoots : MostShift) + VrMagBoots.HipShift) * weight;
             }
             hips.SetPositionAndRotation(pivot + turn * (hips.position - pivot) + shift, turn * hips.rotation);
             // With body tracking (VrBodyTracking): bent as the real body is. The model turns about its neck by the

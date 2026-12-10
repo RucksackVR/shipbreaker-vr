@@ -60,6 +60,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> HandDisplay;
         public static ConfigEntry<float> ThrowAim;
         public static ConfigEntry<bool> MagBoots;
+        public static ConfigEntry<float> WalkSpeed;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -471,8 +472,13 @@ namespace ShipbreakerVR
                 range: Between(0f, 100f));
             // Raik (2026-12-09, 0.35.0): magnetic boots, first step (VrMagBoots).
             MagBoots = Bind("Experimente", "Magnetstiefel", true,
-                ("Experimental. X with a free left hand switches the magnetic boots on and off. On, you still fly; turn your feet towards a floor or wall and come within 20 cm with them, and they hold: you stand upright on it on straight legs and move with it. The way your feet point counts more than what is nearest. Walking comes later. Off: X does nothing here.",
-                    "Experimentell. X mit freier linker Hand schaltet die Magnetstiefel ein und aus. Eingeschaltet fliegst du weiter; richte die Füße zu einem Boden oder einer Wand aus und komm mit ihnen auf 20 cm heran, dann halten sie: Du stehst aufrecht auf geraden Beinen darauf und bewegst dich mit. Wohin die Füße zeigen, zählt mehr als die Nähe. Laufen kommt später. Aus: X tut hier nichts."));
+                ("Experimental. X with a free left hand switches the magnetic boots on and off. On, you still fly; turn your feet towards a floor or wall and come within 20 cm with them, and they hold: you stand upright on it and move with it. The way your feet point counts more than what is nearest. The left stick walks, the right stick turns; crouch for real to crouch. Off: X does nothing here.",
+                    "Experimentell. X mit freier linker Hand schaltet die Magnetstiefel ein und aus. Eingeschaltet fliegst du weiter; richte die Füße zu einem Boden oder einer Wand aus und komm mit ihnen auf 20 cm heran, dann halten sie: Du stehst aufrecht darauf und bewegst dich mit. Wohin die Füße zeigen, zählt mehr als die Nähe. Der linke Stick geht, der rechte dreht; zum Hocken gehst du wirklich in die Hocke. Aus: X tut hier nichts."));
+            // Raik (2026-12-10): a little faster than the first 0.6 m/s, and a setting for it under Comfort.
+            WalkSpeed = Bind("Steuerung", "Laufgeschwindigkeit", 0.8f,
+                ("How fast you walk on the magnetic boots with the left stick fully pushed, in meters per second. Crouched you walk slower.",
+                    "Wie schnell du auf den Magnetstiefeln gehst, wenn der linke Stick ganz gedrückt ist, in Metern pro Sekunde. In der Hocke gehst du langsamer."),
+                range: Between(0.4f, 1.4f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

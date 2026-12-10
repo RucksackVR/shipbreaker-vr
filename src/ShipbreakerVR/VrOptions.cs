@@ -280,6 +280,7 @@ namespace ShipbreakerVR
                 EnumRow(L("Motion vignette", "Bewegungsvignette"), VrSettings.Vignette),
                 new BoolRow { Label = L("Keep level", "Horizont halten"), Entry = VrSettings.Stabilized },
                 new BoolRow { Label = L("Brake assist", "Bremshilfe"), Entry = VrSettings.BrakeAssist },
+                With(new SliderRow { Label = L("Walking speed, magnetic boots (m/s)", "Laufgeschwindigkeit Magnetstiefel (m/s)"), Entry = VrSettings.WalkSpeed, Format = "0.0", Step = 0.1f }, () => VrSettings.MagBoots.Value),
                 Sub(L("Body and head", "Körper und Kopf")),
                 EnumRow(L("Handedness (tools)", "Händigkeit Werkzeuge"), VrSettings.Handedness),
                 new SliderRow { Label = L("Head height (cm)", "Kopfhöhe (cm)"), Entry = VrSettings.HeadHeight, Format = "0", Step = 1f },

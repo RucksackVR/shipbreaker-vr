@@ -10,71 +10,108 @@ namespace ShipbreakerVR
     // from the head in a cone around the body's down find surfaces; one counts only if it faces the body within
     // MostTilt, and of those within reach the best facing one wins. Only fixed things: no body, a kinematic one or one of
     // FixedMass at least.
-    // Held: the body's speed is the surface's at the feet, plus walking, and the head is drawn to standing height. The
+    // Held: the body's speed is the surface's at the feet, plus walking, and the body is kept at standing height. The
     // surface under the feet is looked for again each step; one turned within Follow of it is followed, the body turning
     // over smoothly (AlignTime). While held the sticks no longer pitch or roll (VrControls): the right stick only turns
     // around the surface's up, the left stick walks.
-    // Walking (2026-12-10, Raik: slow, the suit is sluggish): the left stick, along where the head looks, at most
-    // WalkSpeed, speeding up and slowing down over a second or so. Edges stop it: where no surface is found ahead under
-    // the feet, the walk does not go on that way (Raik's option to walk off with thrust comes later).
-    // The legs (2026-12-10, after Raik's mirror picture: knock-kneed, knees together, feet turning with every look):
-    // they stand as the model was made to stand (its bind pose: legs a hip's width apart, knees over the feet), on a
-    // heading of their own that only turns when the body has turned well away from it (FeetTurnFrom). Held, each foot
-    // stays planted where it is on the surface and steps, one at a time and slowly (StepTime), when the body has moved
-    // too far from it (walking, turning, leaning); the knee bends towards where the foot points (two bones, the suit's
-    // own lengths). The soles from the suit's mesh: its lowest point below the ankle in the bind pose.
+    // Standing height and crouching (Raik, 2026-12-10: crouching for real pushed him up again at half bent knees): the
+    // height is held for where the tracked head would be standing tall (the highest the head has been since the boots
+    // went on, standY), not for the head itself, and never for the game's camera, which does not move with the real
+    // head. So crouching for real lowers the head and the hips (VrTorso keeps the neck below the tracked head) while
+    // the body stays, and the knees bend over the planted feet; only below MinHip (the legs folded) the body goes up.
+    // Walking (2026-12-10, Raik: slow, the suit is sluggish; then: a little faster, a setting for it, and the legs must
+    // go ahead instead of trailing the upper body): the left stick, along where the head looks, at most
+    // Steuerung/Laufgeschwindigkeit, slower crouched, speeding up and slowing down over half a second or so. Edges stop
+    // it: where no surface is found ahead under the feet, the walk does not go on that way.
+    // The legs: a foot stands below its hip, a hip's width apart (the model's bind pose has them spread, 40 cm at the
+    // ankles), on a heading of its own that follows the body only once it has turned well away (FeetTurnFrom). Held,
+    // each foot is planted in the surface's space and steps as in a walk: it lifts once it is half a stride behind its
+    // hip and lands half a stride ahead of where the hip will be then (Landing; before, it landed behind the hip), the
+    // two taking turns with a short rest between; the first step goes at once when the stick is pushed, on the side
+    // walked to. The knee bends towards where the foot points, a little outwards, more so crouched (two bones, the
+    // suit's own lengths). The soles from the suit's mesh: its lowest point around the ankle in the bind pose.
+    // A straight leg reaches only some 12 cm ahead of its hip, so walking, the model's hips sag a few centimeters
+    // (HipShift, applied by VrTorso to the model only: the view never moves for it), more the faster; the knees then
+    // bend as the hip passes over the foot and stretch at each end of the stride, and a stride is never longer than
+    // the legs reach (Reach).
     internal static class VrMagBoots
     {
         // Meters at world scale 1.
         private const float Reach = 0.2f;
         private const float LookFurther = 0.6f;
         private const float SoleGuess = 0.08f;
-        private const float StepLift = 0.07f;
-        private const float StepFrom = 0.16f;
-        private const float StepFromStanding = 0.22f;
+        private const float StepLift = 0.08f;
+        private const float MinHalfStride = 0.05f;
+        private const float StepFromStanding = 0.2f;
+        private const float CloseStep = 0.06f;
         private const float AheadForEdge = 0.35f;
-        // m/s, m/s².
-        public const float WalkSpeed = 0.6f;
-        private const float WalkSpeedUp = 0.9f;
-        private const float WalkSlowDown = 1.4f;
+        private const float FootOutward = 0.015f;
+        private const float MinHip = 0.12f;
+        private const float CrouchFull = 0.45f;
+        private const float SagSlow = 0.03f;
+        private const float SagFast = 0.09f;
+        // m/s².
+        private const float WalkSpeedUp = 1.3f;
+        private const float WalkSlowDown = 1.8f;
         private const float StickDeadzone = 0.2f;
+        // The share of the walking speed left fully crouched.
+        private const float CrouchedSpeed = 0.4f;
         // Degrees.
         public const float MostTilt = 50f;
         private const float Follow = 20f;
         private const float FeetTurnFrom = 35f;
         private const float FeetTurnSpeed = 120f;
+        private const float ToeOut = 6f;
+        private const float KneeOut = 8f;
+        private const float KneeOutCrouched = 22f;
+        private const float FootPitch = 12f;
         private static readonly float[] Cone = { 0f, 20f, 40f };
         private const int Around = 8;
         // Seconds.
         private const float AlignTime = 0.35f;
         private const float HoldTime = 0.12f;
         private const float LegsTime = 0.3f;
-        public const float StepTime = 0.65f;
+        private const float SwingSlow = 0.6f;
+        private const float SwingFast = 0.36f;
+        private const float SagTime = 0.25f;
         private const float StepRest = 0.1f;
+        private const float CloseFor = 2f;
         // m/s, kg.
         private const float MostPull = 3f;
         private const float FixedMass = 300f;
-        // The legs straight but not locked: the hips this share of the leg's length above the soles.
+        // The legs straight but not locked: the hips this share of the leg's length above the ankles.
         private const float Straight = 0.985f;
 
         public static bool On { get; private set; }
         public static bool Attached { get; private set; }
         public static bool Walking => Attached && walk.sqrMagnitude > 1e-4f;
+        // For VrTorso: where the model's hips go besides following the head (the walking sag), in the world.
+        public static Vector3 HipShift => Attached && sag > 0f ? -surfaceNormal * sag : Vector3.zero;
 
         private static Collider surface;
         private static Rigidbody surfaceBody;
         private static Vector3 surfaceNormal = Vector3.up;
         private static Vector3 surfacePoint;
-        private static Vector3 headOffset;
-        private static bool headKnown;
+        // The tracked head from the body, and how far below standing tall it is (world units).
+        private static Vector3 eyeOffset;
+        private static bool eyeKnown;
+        private static float standY;
+        private static bool standKnown;
+        private static float crouch;
         private static float standHeight = 1.75f;
         private static bool heightKnown;
+        private static float legLength = 0.8f;
         private static float legs;
+        private static float sag;
         private static Vector3 walk;
+        private static Vector3 wanted;
+        private static bool starting;
+        private static bool wasMoving;
+        private static float stoppedAt;
         private static bool edgeTold;
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
         private static int logs;
-        private static float nextHeightLog;
+        private static float nextLog;
 
         // The skeleton: the game's leg bones, their bind turns (mesh to bone) and where each joint rests in mesh space
         // (the suit's own if it is worn).
@@ -99,15 +136,17 @@ namespace ShipbreakerVR
             public Vector3 Local;
             public Vector3 Forward;
             public bool Stepping;
-            public Vector3 From, To;
+            public Vector3 FromLocal, To;
             public Vector3 FromForward, ToForward;
-            public float T;
+            public float T, Swing, Lift;
         }
 
         private static readonly Foot[] FootAt = new Foot[2];
         private static Vector3 feetForward;
         private static bool feetKnown;
+        private static bool turningFeet;
         private static float stepEnded;
+        private static int lastFoot = 1;
 
         // Whether a surface counts, by how it faces the body's up: within MostTilt.
         internal static bool Faces(Vector3 normal, Vector3 up) => Vector3.Angle(normal, up) <= MostTilt;
@@ -151,15 +190,53 @@ namespace ShipbreakerVR
             return way.sqrMagnitude > 1e-8f ? way.normalized * (most * share) : Vector3.zero;
         }
 
-        // From VrFrame, each frame: X switches; where the head sits on the body.
+        // How long a foot is in the air, by the walking speed in m/s: quicker steps when faster.
+        internal static float SwingTime(float speed) => Mathf.Lerp(SwingSlow, SwingFast, Mathf.Clamp01(speed / 1.4f));
+
+        // For how long a foot's hip travels from the middle of its stance to its lifting (and from its landing to the
+        // middle): the other foot's swing and the two rests, halved. Half a stride is the speed times this.
+        internal static float HalfStance(float swing) => (swing + 2f * StepRest) * 0.5f;
+
+        // Where a stepping foot lands: below where its hip will be when it lands (`home` going on at `speed` for the
+        // `remaining` seconds), and `lead` further on: half a stride at the speed it will have then, as far as the leg
+        // reaches (Lead).
+        internal static Vector3 Landing(Vector3 home, Vector3 speed, float remaining, Vector3 lead) => home + speed * remaining + lead;
+
+        internal static Vector3 Lead(Vector3 landingSpeed, float halfStance, float reach) => Vector3.ClampMagnitude(landingSpeed * halfStance, reach);
+
+        // How far ahead of (or behind) its hip a foot reaches with the leg straight, the hip `height` above the ankle.
+        internal static float StrideReach(float leg, float height) => Mathf.Sqrt(Mathf.Max(leg * leg - height * height, 0f)) * 0.95f;
+
+        // How far the hips sag walking at this speed (m/s), in meters at world scale 1.
+        internal static float Sag(float speed) => speed <= 0.02f ? 0f : Mathf.Lerp(SagSlow, SagFast, Mathf.Clamp01(speed / 1.4f));
+
+        // How much of a crouch the legs take before the body has to give way: the hips down to `minHip` above the ankles.
+        internal static float MostCrouch(float leg, float minHip) => Mathf.Max(leg * Straight - minHip, 0f);
+
+        // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
             var player = VrToolCollide.Player();
-            var cam = LynxCameraController.MainCameraTransform;
-            if (player != null && cam != null)
+            var vr = VrCamera.Instance;
+            if (player != null && vr != null)
             {
-                headOffset = cam.position - player.position;
-                headKnown = true;
+                // The tracked head, not the game's camera: the camera stays where the game has it while the real head
+                // moves away from it (leaning, crouching).
+                if (!VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out _))
+                {
+                    var cam = LynxCameraController.MainCameraTransform;
+                    if (cam != null) eye = cam.position;
+                }
+                eyeOffset = eye - player.position;
+                eyeKnown = true;
+                var y = vr.transform.localPosition.y;
+                if (!standKnown || !On)
+                {
+                    standY = y;
+                    standKnown = true;
+                }
+                else standY = Mathf.Max(standY, y);
+                crouch = Mathf.Max(standY - y, 0f) * VrCamera.WorldScale;
             }
             if (!VrXr.IsRunning || !VrAim.Active || !VrSettings.MagBoots.Value)
             {
@@ -175,7 +252,7 @@ namespace ShipbreakerVR
             On = on;
             if (!on) Detach("switched off");
             VrInput.Left.Buzz(on ? 0.35f : 0.2f, on ? 0.06f : 0.04f);
-            if (logs++ < 80) Plugin.Log.LogInfo($"Magnetic boots: {(on ? "on" : "off")} ({why}), standing height {standHeight:0.00}{(heightKnown ? "" : " (a guess until the legs are found)")}, soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0} cm below the ankles" : "not yet measured")}");
+            if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: {(on ? "on" : "off")} ({why}), standing height {standHeight:0.00}{(heightKnown ? "" : " (a guess until the legs are found)")}, soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0} cm below the ankles" : "not yet measured")}");
         }
 
         private static void Detach(string why)
@@ -184,10 +261,11 @@ namespace ShipbreakerVR
             Attached = false;
             surface = null;
             surfaceBody = null;
-            walk = Vector3.zero;
+            walk = wanted = Vector3.zero;
+            starting = false;
             FootAt[0].Placed = FootAt[1].Placed = false;
             FootAt[0].Stepping = FootAt[1].Stepping = false;
-            if (logs++ < 80) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
+            if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
         }
 
         // From VrFrame, each physics step.
@@ -196,30 +274,32 @@ namespace ShipbreakerVR
             if (!On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
-            if (player == null || vr == null || !headKnown) return;
+            if (player == null || vr == null || !eyeKnown) return;
             // Climbing holds the body itself.
             if (VrClimb.TryGetHold(VrInput.Left, out _) || VrClimb.TryGetHold(VrInput.Right, out _))
             {
-                walk = Vector3.zero;
+                walk = wanted = Vector3.zero;
                 return;
             }
             var scale = VrCamera.WorldScale;
             var up = vr.Playspace * Vector3.up;
-            var head = player.position + headOffset;
+            var eye = player.position + eyeOffset;
             if (!Attached)
             {
-                if (Seek(player, head, up, scale, out var hit, out var sole))
+                // Flying, the legs hang straight below the hips: the soles the standing height below the head as it is.
+                if (Seek(player, eye, up, scale, out var hit, out var sole))
                 {
                     Attached = true;
                     surface = hit.collider;
                     surfaceBody = hit.rigidbody;
                     surfaceNormal = hit.normal;
                     surfacePoint = hit.point;
-                    walk = Vector3.zero;
+                    walk = wanted = Vector3.zero;
+                    starting = false;
                     edgeTold = false;
                     VrInput.Left.Buzz(0.7f, 0.08f);
                     VrInput.Right.Buzz(0.7f, 0.08f);
-                    if (logs++ < 80) Plugin.Log.LogInfo($"Magnetic boots: hold to '{VrUtil.Path(hit.collider.transform)}' ({(hit.rigidbody != null ? $"{hit.rigidbody.mass:0} kg" : "fixed")}), soles {sole * 100f:0} cm off, surface {Vector3.Angle(hit.normal, up):0}° off the body's up; {SeenAgainst(hit)}");
+                    if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: hold to '{VrUtil.Path(hit.collider.transform)}' ({(hit.rigidbody != null ? $"{hit.rigidbody.mass:0} kg" : "fixed")}), soles {sole * 100f:0} cm off, surface {Vector3.Angle(hit.normal, up):0}° off the body's up, the head {crouch / scale * 100f:0} cm below standing tall; {SeenAgainst(hit)}");
                 }
                 return;
             }
@@ -229,7 +309,7 @@ namespace ShipbreakerVR
                 return;
             }
             // The surface under the feet again; followed while it turns no more than Follow.
-            if (Under(player, head, surfaceNormal, scale, out var under) && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
+            if (Under(player, eye, surfaceNormal, scale, out var under) && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
             {
                 surfaceNormal = under.normal;
                 surfacePoint = under.point;
@@ -239,44 +319,56 @@ namespace ShipbreakerVR
                     surfaceBody = under.rigidbody;
                 }
             }
-            Walk(player, head, scale, Time.fixedDeltaTime);
+            // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one.
+            var held = Mathf.Min(crouch, MostCrouch(legLength, MinHip * scale));
+            Walk(player, eye + surfaceNormal * crouch, scale, Time.fixedDeltaTime);
             var ground = surfaceBody != null ? surfaceBody.GetPointVelocity(surfacePoint) : Vector3.zero;
-            var height = Vector3.Dot(head - surfacePoint, surfaceNormal);
-            var pull = Mathf.Clamp((standHeight - height) / HoldTime, -MostPull * scale, MostPull * scale);
+            var height = Vector3.Dot(eye - surfacePoint, surfaceNormal);
+            var pull = Mathf.Clamp((standHeight - held - height) / HoldTime, -MostPull * scale, MostPull * scale);
             player.velocity = ground + surfaceNormal * pull + walk;
         }
 
-        // The left stick walks: along where the head looks, flattened onto the surface; slowly up to speed and down again.
-        private static void Walk(Rigidbody player, Vector3 head, float scale, float dt)
+        // How far down the crouch is, 0 standing to 1 at CrouchFull.
+        private static float Crouched => Mathf.Clamp01(crouch / (CrouchFull * VrCamera.WorldScale));
+
+        // The left stick walks: along where the head looks, flattened onto the surface; up to speed and down again over
+        // half a second or so, slower crouched.
+        private static void Walk(Rigidbody player, Vector3 standing, float scale, float dt)
         {
             var cam = LynxCameraController.MainCameraTransform;
             var forward = cam != null ? Vector3.ProjectOnPlane(cam.forward, surfaceNormal) : Vector3.zero;
             if (forward.sqrMagnitude < 0.04f && cam != null) forward = Vector3.ProjectOnPlane(cam.up, surfaceNormal);
-            var wanted = Vector3.zero;
+            var before = wanted;
+            wanted = Vector3.zero;
             if (forward.sqrMagnitude > 1e-6f && VrInput.Left.Valid)
             {
                 forward.Normalize();
                 var right = Vector3.Cross(surfaceNormal, forward);
-                wanted = WalkWanted(VrInput.Left.Stick, forward, right, WalkSpeed * scale, StickDeadzone);
+                var most = VrSettings.WalkSpeed.Value * Mathf.Lerp(1f, CrouchedSpeed, Crouched) * scale;
+                wanted = WalkWanted(VrInput.Left.Stick, forward, right, most, StickDeadzone);
             }
+            // Pushed from a stand: the first step goes at once (Plant), the body after it.
+            if (wanted.sqrMagnitude > 1e-6f && before.sqrMagnitude <= 1e-6f && walk.magnitude < 0.15f * scale) starting = true;
+            if (wanted.sqrMagnitude <= 1e-6f) starting = false;
             var rate = (wanted.sqrMagnitude >= walk.sqrMagnitude ? WalkSpeedUp : WalkSlowDown) * scale * dt;
             walk = Vector3.MoveTowards(walk, wanted, rate);
             walk = Vector3.ProjectOnPlane(walk, surfaceNormal);
             if (walk.sqrMagnitude < 1e-6f) return;
             // An edge ahead: no surface under where the feet would go.
-            var ahead = head + walk.normalized * (AheadForEdge * scale);
+            var ahead = standing + walk.normalized * (AheadForEdge * scale);
             if (Nearest(player, ahead, -surfaceNormal, standHeight + LookFurther * scale, out var hit) && Fixed(hit.rigidbody)
-                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow && Vector3.Dot(head - hit.point, surfaceNormal) < standHeight + Reach * scale)
+                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow && Vector3.Dot(standing - hit.point, surfaceNormal) < standHeight + Reach * scale)
             {
                 edgeTold = false;
                 return;
             }
             walk = Vector3.zero;
+            starting = false;
             if (!edgeTold)
             {
                 edgeTold = true;
                 VrInput.Left.Buzz(0.3f, 0.05f);
-                if (logs++ < 80) Plugin.Log.LogInfo("Magnetic boots: an edge ahead, the walk stops there");
+                if (logs++ < 120) Plugin.Log.LogInfo("Magnetic boots: an edge ahead, the walk stops there");
             }
         }
 
@@ -355,7 +447,8 @@ namespace ShipbreakerVR
             return Quaternion.Slerp(Quaternion.identity, turn, 1f - Mathf.Exp(-dt / AlignTime)) * playspace;
         }
 
-        // From VrFrame, after the torso: the legs, standing or stepping; and the standing height from them.
+        // From VrFrame, after the torso: the legs, hanging straight, standing, stepping or crouched; and the standing
+        // height from them.
         public static void LateUpdate()
         {
             var dt = Time.deltaTime;
@@ -371,45 +464,51 @@ namespace ShipbreakerVR
             Turn(vr, up, cam, dt);
             VrSuitLocal.UpdateJoints();
             var scale = VrCamera.WorldScale;
-            var hipMid = Vector3.zero;
-            var hipRestMid = Vector3.zero;
+            Measure(vr, up, cam, scale, dt);
+            var moving = Attached && (wanted.sqrMagnitude > 1e-6f || walk.magnitude > 0.05f * scale);
+            if (wasMoving && !moving) stoppedAt = Time.time;
+            wasMoving = moving;
+            // The sag for the speed asked for, so the first stride already has its reach.
+            var sagFor = moving ? Sag(Mathf.Max(walk.magnitude, wanted.magnitude) / scale) * scale : 0f;
+            sag = Attached ? Mathf.MoveTowards(sag, sagFor, SagFast * scale * dt / SagTime) : 0f;
             for (var i = 0; i < 2; i++)
             {
-                Joint(Upper[i], out var rest, out var now);
-                hipMid += now * 0.5f;
-                hipRestMid += rest * 0.5f;
-            }
-            // The standing height: the head above the hips now, the hips above the soles in the bind pose.
-            if (cam != null && Joint(Upper[0], out var hipRest, out _) && Joint(Feet[0], out var ankleRest, out _))
-            {
-                var unit = MeshToWorld(Upper[0]);
-                var legLength = Vector3.Dot(hipRest - ankleRest, MeshUp) * unit;
-                var sole = Sole(unit);
-                var height = Vector3.Dot(cam.position - hipMid, up) + legLength * Straight + sole;
-                if (height > 0.8f * scale && height < 2.6f * scale)
-                {
-                    if (!heightKnown && logs++ < 80) Plugin.Log.LogInfo($"Magnetic boots: standing height {height / scale:0.00} (head {Vector3.Dot(cam.position - hipMid, up) / scale:0.00} above the hips, legs {legLength / scale:0.00}, soles {sole / scale * 100f:0} cm)");
-                    standHeight = heightKnown ? Mathf.Lerp(standHeight, height, 1f - Mathf.Exp(-dt * 4f)) : height;
-                    heightKnown = true;
-                }
-            }
-            for (var i = 0; i < 2; i++)
-            {
-                if (Attached) Plant(i, up, scale, dt);
+                if (Attached) Plant(i, up, scale, dt, moving);
                 Leg(i, up, scale);
             }
-            if (Attached && Time.unscaledTime >= nextHeightLog && logs < 80 && Feet[0] != null)
+            if (Attached && Time.unscaledTime >= nextLog && logs < 120)
             {
-                nextHeightLog = Time.unscaledTime + 10f;
-                var sole = Sole(MeshToWorld(Feet[0]));
-                var soles = (Feet[0].position + Feet[1].position) * 0.5f;
+                nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: ankles {Vector3.Dot(soles - surfacePoint, surfaceNormal) / scale * 100f:0} cm above the surface (soles {sole / scale * 100f:0} cm below them), walking {walk.magnitude / scale:0.00} m/s");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart");
             }
         }
 
+        // The legs' length and the standing height: the tracked head above the hips while standing tall, the hips above
+        // the soles with the legs straight.
+        private static void Measure(VrCamera vr, Vector3 up, Transform cam, float scale, float dt)
+        {
+            if (!Joint(Upper[0], out var hipRest, out var hipLeft) || !Joint(Upper[1], out _, out var hipRight)) return;
+            if (!Joint(Lower[0], out var kneeRest, out _) || !Joint(Feet[0], out var ankleRest, out _)) return;
+            var unit = MeshToWorld(Upper[0]);
+            legLength = (Vector3.Distance(hipRest, kneeRest) + Vector3.Distance(kneeRest, ankleRest)) * unit;
+            if (crouch > 0.03f * scale || sag > 0.002f * scale) return;
+            if (!VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out _))
+            {
+                if (cam == null) return;
+                eye = cam.position;
+            }
+            var head = Vector3.Dot(eye - (hipLeft + hipRight) * 0.5f, up);
+            var sole = Sole(unit);
+            var height = head + legLength * Straight + sole;
+            if (height < 0.8f * scale || height > 2.6f * scale) return;
+            if (!heightKnown && logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: standing height {height / scale:0.00} (the tracked head {head / scale:0.00} above the hips, legs {legLength / scale:0.00}, soles {sole / scale * 100f:0} cm)");
+            standHeight = heightKnown ? Mathf.Lerp(standHeight, height, 1f - Mathf.Exp(-dt * 2f)) : height;
+            heightKnown = true;
+        }
+
         // The feet's heading: where the body faces (VrTorso, which takes its time and a dead zone itself), followed only
-        // once it is FeetTurnFrom away, then at FeetTurnSpeed.
+        // once it is FeetTurnFrom away or while walking, then at FeetTurnSpeed.
         private static void Turn(VrCamera vr, Vector3 up, Transform cam, float dt)
         {
             var body = VrTorso.Upright ? vr.Playspace * Quaternion.AngleAxis(VrTorso.Heading, Vector3.up) * Vector3.forward
@@ -428,7 +527,6 @@ namespace ShipbreakerVR
             if (feetForward.sqrMagnitude < 1e-6f) feetForward = body;
             feetForward.Normalize();
             var off = Vector3.Angle(feetForward, body);
-            // Walking, the feet go the walk's way as the body does; standing, only once turned well away.
             if (off > FeetTurnFrom || (Walking && off > 5f) || turningFeet)
             {
                 turningFeet = off > 2f;
@@ -436,60 +534,105 @@ namespace ShipbreakerVR
             }
         }
 
-        private static bool turningFeet;
+        // Where a foot points: the feet's heading, the toes a little outwards.
+        private static Vector3 Pointing(int i, Vector3 up) => Quaternion.AngleAxis(i == 0 ? -ToeOut : ToeOut, up) * feetForward;
 
-        // A planted foot stays; once the body has moved too far from it and the other foot stands, it steps, slowly.
-        private static void Plant(int i, Vector3 up, float scale, float dt)
+        private static Vector3 World(Vector3 local) => surface != null ? surface.transform.TransformPoint(local) : local;
+        private static Vector3 Local(Vector3 world) => surface != null ? surface.transform.InverseTransformPoint(world) : world;
+        private static Vector3 Flat(Vector3 point, Vector3 up) => point - up * Vector3.Dot(point - surfacePoint, up);
+
+        // A planted foot stays. Walking, it lifts once it is half a stride behind its hip and lands half a stride ahead of
+        // where the hip will be; standing, it steps once the body has moved well away from it, or closes up after a walk.
+        private static void Plant(int i, Vector3 up, float scale, float dt, bool moving)
         {
             ref var foot = ref FootAt[i];
             var home = Home(i, up, scale);
-            var on = surface != null ? surface.transform : null;
             if (!foot.Placed)
             {
                 foot.Placed = true;
                 foot.Stepping = false;
-                foot.Local = on != null ? on.InverseTransformPoint(home) : home;
-                foot.Forward = feetForward;
+                foot.Local = Local(home);
+                foot.Forward = Pointing(i, up);
                 return;
             }
+            var speed = walk.magnitude;
             if (foot.Stepping)
             {
-                foot.T += dt / StepTime;
+                foot.T += dt / foot.Swing;
+                var remaining = Mathf.Max(1f - foot.T, 0f) * foot.Swing;
+                var landing = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * remaining);
+                foot.To = OnSurface(Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale);
+                foot.ToForward = Pointing(i, up);
                 if (foot.T >= 1f)
                 {
                     foot.Stepping = false;
-                    foot.Local = on != null ? on.InverseTransformPoint(foot.To) : foot.To;
+                    foot.Local = Local(foot.To);
                     foot.Forward = foot.ToForward;
                     stepEnded = Time.time;
                 }
                 return;
             }
-            var at = on != null ? on.TransformPoint(foot.Local) : foot.Local;
-            // Kept on the surface's plane, so a planted foot does not sink or float as the surface is followed.
-            at -= up * Vector3.Dot(at - surfacePoint, up);
-            var ahead = home + walk * (StepTime * 0.6f);
-            var other = FootAt[1 - i];
-            var far = Vector3.Distance(at, ahead) > (Walking ? StepFrom : StepFromStanding) * scale || Vector3.Angle(foot.Forward, feetForward) > FeetTurnFrom * 0.8f;
-            if (!far || other.Stepping || Time.time - stepEnded < StepRest) return;
+            ref var other = ref FootAt[1 - i];
+            if (other.Stepping || Time.time - stepEnded < StepRest) return;
+            var swing = SwingTime(speed / scale) + 0.1f * Crouched;
+            var offset = Flat(World(foot.Local), up) - home;
+            var otherOffset = other.Placed ? Flat(World(other.Local), up) - Home(1 - i, up, scale) : Vector3.zero;
+            float need, otherNeed;
+            bool go;
+            if (moving)
+            {
+                var way = (wanted.sqrMagnitude > 1e-6f ? wanted : walk).normalized;
+                need = -Vector3.Dot(offset, way);
+                otherNeed = -Vector3.Dot(otherOffset, way);
+                var half = Mathf.Max(Mathf.Min(speed * HalfStance(swing), Reaching(i, up)), MinHalfStride * scale);
+                // Half a stride behind, or well off to the side (a foot ahead of its hip has just landed there).
+                var aside = offset + way * need;
+                go = need >= half * 0.85f || aside.magnitude > StepFromStanding * 0.6f * scale;
+                // The first step of a walk at once, with the foot on the side walked to (else the one that rested longer).
+                if (!go && starting)
+                {
+                    var side = Vector3.Dot(way, Vector3.Cross(up, feetForward));
+                    var first = side > 0.3f ? 1 : side < -0.3f ? 0 : 1 - lastFoot;
+                    go = first == i;
+                    if (go) otherNeed = float.MinValue;
+                }
+            }
+            else
+            {
+                need = offset.magnitude;
+                otherNeed = otherOffset.magnitude;
+                go = need > (Time.time - stoppedAt < CloseFor ? CloseStep : StepFromStanding) * scale;
+            }
+            if (Vector3.Angle(foot.Forward, Pointing(i, up)) > FeetTurnFrom * 0.8f) go = true;
             // The one further from where it should be goes first.
-            var otherAt = on != null && other.Placed ? on.TransformPoint(other.Local) : other.Local;
-            if (other.Placed && Vector3.Distance(otherAt, Home(1 - i, up, scale) + walk * (StepTime * 0.6f)) > Vector3.Distance(at, ahead) + 0.02f * scale) return;
+            if (!go || otherNeed > need + 0.02f * scale) return;
+            starting = false;
+            lastFoot = i;
             foot.Stepping = true;
             foot.T = 0f;
-            foot.From = at;
-            foot.To = OnSurface(ahead, up, scale);
+            foot.Swing = swing;
+            foot.Lift = StepLift * scale * Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(speed / scale)) * Mathf.Lerp(1f, 0.6f, Crouched);
+            foot.FromLocal = foot.Local;
             foot.FromForward = foot.Forward;
-            foot.ToForward = feetForward;
+            var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * swing);
+            foot.To = OnSurface(Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale);
+            foot.ToForward = Pointing(i, up);
         }
 
-        // Where a foot stands at rest: below its hip as in the model's bind pose, on the surface.
+        // How far from below its hip this foot reaches now, the hip as high above the ankle as it is.
+        private static float Reaching(int i, Vector3 up)
+        {
+            Joint(Upper[i], out _, out var hip);
+            var unit = MeshToWorld(Upper[i]);
+            return StrideReach(legLength, Vector3.Dot(hip - surfacePoint, up) - Sole(unit));
+        }
+
+        // Where a foot stands at rest: below its hip, a little outwards, on the surface.
         private static Vector3 Home(int i, Vector3 up, float scale)
         {
-            Joint(Upper[i], out var hipRest, out var hipNow);
-            Joint(Feet[i], out var ankleRest, out _);
-            var rest = Rest(up, feetForward);
-            var ankle = hipNow + rest * (hipRest - ankleRest) * -1f * MeshToWorld(Upper[i]);
-            return ankle - up * Vector3.Dot(ankle - surfacePoint, up);
+            Joint(Upper[i], out _, out var hip);
+            var right = Vector3.Cross(up, feetForward);
+            return Flat(hip + right * ((i == 0 ? -FootOutward : FootOutward) * scale), up);
         }
 
         // A point moved onto the surface found under it, or onto the surface's plane.
@@ -497,55 +640,55 @@ namespace ShipbreakerVR
         {
             if (Nearest(VrToolCollide.Player(), point + up * (0.3f * scale), -up, 0.6f * scale, out var hit) && Fixed(hit.rigidbody) && Vector3.Angle(hit.normal, up) <= Follow)
                 return hit.point;
-            return point - up * Vector3.Dot(point - surfacePoint, up);
+            return Flat(point, up);
         }
 
-        // One leg: flying, straight as in the bind pose; held, from the hip to its planted (or stepping) foot.
+        // One leg, from its hip to its foot: flying, the foot straight below the hip; held, planted or stepping.
         private static void Leg(int i, Vector3 up, float scale)
         {
             if (Upper[i] == null || Lower[i] == null || Feet[i] == null) return;
-            if (!Attached || !FootAt[i].Placed)
-            {
-                var rest = Rest(up, feetForward);
-                Set(Upper[i], rest);
-                Set(Lower[i], rest);
-                Set(Feet[i], rest);
-                if (Toes[i] != null) Set(Toes[i], rest);
-                return;
-            }
-            ref var foot = ref FootAt[i];
+            if (!Joint(Upper[i], out var hipRest, out var hip) || !Joint(Lower[i], out var kneeRest, out _) || !Joint(Feet[i], out var ankleRest, out _)) return;
+            var unit = MeshToWorld(Upper[i]);
+            var soleBelow = Sole(unit);
             Vector3 sole;
             Vector3 forward;
-            if (foot.Stepping)
+            var pitch = 0f;
+            ref var foot = ref FootAt[i];
+            if (!Attached || !foot.Placed)
             {
-                sole = StepPoint(foot.From, foot.To, up, StepLift * scale, foot.T);
+                var right = Vector3.Cross(up, feetForward);
+                sole = hip + right * ((i == 0 ? -FootOutward : FootOutward) * scale) - up * (legLength * Straight + soleBelow);
+                forward = Pointing(i, up);
+            }
+            else if (foot.Stepping)
+            {
+                sole = StepPoint(World(foot.FromLocal), foot.To, up, foot.Lift, foot.T);
                 forward = Vector3.Slerp(foot.FromForward, foot.ToForward, Mathf.Clamp01(foot.T));
+                // The toes down as the foot leaves, up as it comes down heel first.
+                pitch = FootPitch * Mathf.Sin(Mathf.Clamp01(foot.T) * 2f * Mathf.PI) * Mathf.Clamp01(walk.magnitude / (0.5f * scale));
             }
             else
             {
-                var on = surface != null ? surface.transform : null;
-                sole = on != null ? on.TransformPoint(foot.Local) : foot.Local;
-                sole -= up * Vector3.Dot(sole - surfacePoint, up);
+                sole = Flat(World(foot.Local), up);
                 forward = foot.Forward;
             }
             forward = Vector3.ProjectOnPlane(forward, up);
             if (forward.sqrMagnitude < 1e-6f) forward = feetForward;
             forward.Normalize();
+            var across = Vector3.Cross(up, forward);
             var frame = Rest(up, forward);
-            Joint(Upper[i], out var hipRest, out var hip);
-            Joint(Lower[i], out var kneeRest, out _);
-            Joint(Feet[i], out var ankleRest, out _);
-            var unit = MeshToWorld(Upper[i]);
             var thighRest = (kneeRest - hipRest) * unit;
             var shinRest = (ankleRest - kneeRest) * unit;
-            var ankle = sole + up * Sole(unit);
-            var knee = Knee(hip, ankle, thighRest.magnitude, shinRest.magnitude, forward);
-            var thighTurn = Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame;
-            var shinTurn = Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame;
-            Set(Upper[i], thighTurn);
-            Set(Lower[i], shinTurn);
-            Set(Feet[i], frame);
-            if (Toes[i] != null) Set(Toes[i], frame);
+            var ankle = sole + up * soleBelow;
+            // The knee towards where the foot points, a little outwards, more so crouched.
+            var outward = Mathf.Lerp(KneeOut, KneeOutCrouched, Crouched);
+            var toward = Quaternion.AngleAxis(i == 0 ? -outward : outward, up) * forward;
+            var knee = Knee(hip, ankle, thighRest.magnitude, shinRest.magnitude, toward);
+            Set(Upper[i], Quaternion.FromToRotation(frame * thighRest, knee - hip) * frame);
+            Set(Lower[i], Quaternion.FromToRotation(frame * shinRest, ankle - knee) * frame);
+            var footFrame = pitch != 0f ? Quaternion.AngleAxis(pitch, across) * frame : frame;
+            Set(Feet[i], footFrame);
+            if (Toes[i] != null) Set(Toes[i], footFrame);
         }
 
         // The turn that takes the model's mesh to stand on `up`, facing `forward`.
@@ -559,8 +702,8 @@ namespace ShipbreakerVR
         {
             var index = System.Array.IndexOf(bindBones, bone);
             if (index < 0) return;
-            var wanted = turn * bindPoses[index].inverse.rotation;
-            bone.rotation = Quaternion.Slerp(bone.rotation, wanted, legs);
+            var wantedTurn = turn * bindPoses[index].inverse.rotation;
+            bone.rotation = Quaternion.Slerp(bone.rotation, wantedTurn, legs);
         }
 
         // Where a leg joint rests in mesh space and is now in the world: the suit's own joint if it is worn, else the
@@ -585,8 +728,8 @@ namespace ShipbreakerVR
             return (bone.localToWorldMatrix * bindPoses[index]).lossyScale.y;
         }
 
-        // How far the soles are below the ankles, in world meters: from the visible body's mesh (its lowest point in the
-        // bind pose) once, else a guess.
+        // How far the soles are below the ankles, in world meters: from the visible body's mesh (its lowest point within
+        // a foot's length of the ankle in the bind pose) once, else a guess.
         private static float Sole(float unit)
         {
             var suit = VrSuitLocal.BodyRenderer;
@@ -599,13 +742,29 @@ namespace ShipbreakerVR
                 {
                     var lowest = float.MaxValue;
                     var upMesh = MeshUp;
-                    foreach (var v in mesh.vertices) lowest = Mathf.Min(lowest, Vector3.Dot(v, upMesh));
-                    var drop = Vector3.Dot(ankleRest, upMesh) - lowest;
-                    if (drop > 0f && drop < 0.3f) soleDrop = drop;
-                    if (logs++ < 80) Plugin.Log.LogInfo($"Magnetic boots: soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0}" : "?")} (mesh units, ×{unit:0.00}) below the ankles, from '{mesh.name}'");
+                    var counted = 0;
+                    foreach (var v in mesh.vertices)
+                    {
+                        var from = v - ankleRest;
+                        var down = Vector3.Dot(from, upMesh);
+                        if ((from - upMesh * down).sqrMagnitude > 0.3f * 0.3f) continue;
+                        counted++;
+                        lowest = Mathf.Min(lowest, down);
+                    }
+                    if (counted > 0 && -lowest > 0f && -lowest < 0.3f) soleDrop = -lowest;
+                    if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0}" : "?")} (mesh units·100, ×{unit:0.00}) below the ankles, from {counted} vertices of '{mesh.name}' around the left ankle");
                 }
             }
-            return (soleDrop >= 0f ? soleDrop * unit : SoleGuess * VrCamera.WorldScale);
+            return soleDrop >= 0f ? soleDrop * unit : SoleGuess * VrCamera.WorldScale;
+        }
+
+        // A direction snapped to the mesh axis it is nearest to, if within 20 degrees of one.
+        private static Vector3 Snapped(Vector3 direction)
+        {
+            var best = direction.normalized;
+            foreach (var axis in new[] { Vector3.right, Vector3.up, Vector3.forward, Vector3.left, Vector3.down, Vector3.back })
+                if (Vector3.Angle(direction, axis) < 20f) best = axis;
+            return best;
         }
 
         private static bool Find()
@@ -645,20 +804,22 @@ namespace ShipbreakerVR
             }
             bindBones = skin.bones;
             bindPoses = skin.sharedMesh.bindposes;
-            // The mesh's own up and forward in the bind pose: hips above the ankles, toes ahead of them.
-            var hips = (Rest(Upper[0]) + Rest(Upper[1])) * 0.5f;
-            var ankles = (Rest(Feet[0]) + Rest(Feet[1])) * 0.5f;
-            var upMesh = (hips - ankles).normalized;
-            var toes = Toes[0] != null && Toes[1] != null ? (Rest(Toes[0]) + Rest(Toes[1])) * 0.5f : ankles + Vector3.forward;
+            // The mesh's own up and forward in the bind pose: hips above the ankles, toes ahead of them; each the mesh
+            // axis nearest to that (the bind pose leans a few degrees, the model stands on its axes).
+            var hips = (BoneRest(Upper[0]) + BoneRest(Upper[1])) * 0.5f;
+            var ankles = (BoneRest(Feet[0]) + BoneRest(Feet[1])) * 0.5f;
+            var upMesh = Snapped(hips - ankles);
+            var toes = Toes[0] != null && Toes[1] != null ? (BoneRest(Toes[0]) + BoneRest(Toes[1])) * 0.5f : ankles + Vector3.forward;
             var forwardMesh = Vector3.ProjectOnPlane(toes - ankles, upMesh);
             if (forwardMesh.sqrMagnitude < 1e-8f) forwardMesh = Vector3.ProjectOnPlane(Vector3.forward, upMesh);
-            meshFrame = Quaternion.LookRotation(forwardMesh.normalized, upMesh);
+            forwardMesh = Vector3.ProjectOnPlane(Snapped(forwardMesh), upMesh).normalized;
+            meshFrame = Quaternion.LookRotation(forwardMesh, upMesh);
             frameKnown = true;
-            Plugin.Log.LogInfo($"Magnetic boots: legs {Upper[0]?.name}, {Lower[0]?.name}, {Feet[0]?.name}, toes {Toes[0]?.name ?? "none"}; bind pose from '{skin.name}', the mesh's up {upMesh}, forward {forwardMesh.normalized}, hips {Vector3.Distance(Rest(Upper[0]), Rest(Upper[1])) * 100f:0} and ankles {Vector3.Distance(Rest(Feet[0]), Rest(Feet[1])) * 100f:0} units·100 apart");
+            Plugin.Log.LogInfo($"Magnetic boots: legs {Upper[0]?.name}, {Lower[0]?.name}, {Feet[0]?.name}, toes {Toes[0]?.name ?? "none"}; bind pose from '{skin.name}', the mesh's up {upMesh}, forward {forwardMesh}, hips {Vector3.Distance(BoneRest(Upper[0]), BoneRest(Upper[1])) * 100f:0} and ankles {Vector3.Distance(BoneRest(Feet[0]), BoneRest(Feet[1])) * 100f:0} units·100 apart");
             return true;
         }
 
-        private static Vector3 Rest(Transform bone)
+        private static Vector3 BoneRest(Transform bone)
         {
             var index = System.Array.IndexOf(bindBones, bone);
             return index >= 0 ? (Vector3)bindPoses[index].inverse.GetColumn(3) : Vector3.zero;
@@ -676,8 +837,10 @@ namespace ShipbreakerVR
             frameKnown = false;
             soleFrom = null;
             legs = 0f;
-            walk = Vector3.zero;
+            walk = wanted = Vector3.zero;
+            starting = false;
             feetKnown = false;
+            standKnown = false;
             FootAt[0] = FootAt[1] = default;
         }
     }
