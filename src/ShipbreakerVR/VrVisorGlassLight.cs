@@ -70,7 +70,6 @@ namespace ShipbreakerVR
             new Rect((x + 0.5f) / AtlasWidth, (y + 0.5f) / AtlasHeight, (size - 1f) / AtlasWidth, (size - 1f) / AtlasHeight);
 
         private static readonly Rect GlareRegion = Region(0, 0, 512);
-        private static readonly Rect RingRegion = Region(512, 0, 256);
         private static readonly Rect GlowRegion = Region(768, 0, 128);
         private static readonly Rect HexagonRegion = Region(896, 0, 128);
 
@@ -79,11 +78,11 @@ namespace ShipbreakerVR
 
         private static readonly Shine[] Shines =
         {
-            // The glare with its needles, a bloom on the sun, a thin streak and the halo, its colors apart.
+            // The glare with its needles, a bloom on the sun and a thin streak. No halo (Marc and Raik, 2026-12-09: the
+            // sun is nicer without the ring).
             Lit(GlareRegion, -1f, 0.6f, 0.6f, 1f, 0.97f, 0.92f, 0.32f),
             Lit(GlowRegion, -1f, 0.3f, 0.3f, 1f, 0.96f, 0.88f, 0.07f),
             Lit(GlowRegion, -1f, 1.3f, 0.02f, 0.75f, 0.87f, 1f, 0.09f),
-            Lit(RingRegion, -1f, 0.38f, 0.38f, 1f, 1f, 1f, 0.026f),
             // Raik, 2026-12-04: no reflections across the middle of the view (the six-sided ones that move with the
             // angle); they are gone. And the glass keeps some of the sun's light off the eye, so seen through a
             // hole the sun is brighter: a glow on it that shows only where the glass is gone.
@@ -410,14 +409,13 @@ namespace ShipbreakerVR
         private static bool Near(Color color, float r, float g, float b) =>
             Mathf.Abs(color.r - r) < 0.06f && Mathf.Abs(color.g - g) < 0.06f && Mathf.Abs(color.b - b) < 0.06f;
 
-        // The glare's pictures side by side in one: the glare, the halo with its colors apart, a glow, a hexagon.
+        // The glare's pictures side by side in one: the glare, (where the halo was, left empty), a glow, a hexagon.
         private static Color32[] Atlas()
         {
             var pixels = new Color32[AtlasWidth * AtlasHeight];
             for (var i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 255);
             var glare = VisorGlass.Glare(512, 7);
             Into(pixels, 0, 0, 512, glare, glare, glare);
-            Into(pixels, 512, 0, 256, VisorGlass.Ring(256, 0.84f), VisorGlass.Ring(256, 0.8f), VisorGlass.Ring(256, 0.76f));
             var glow = VisorGlass.Glow(128);
             Into(pixels, 768, 0, 128, glow, glow, glow);
             var hexagon = VisorGlass.Hexagon(128);

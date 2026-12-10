@@ -75,10 +75,7 @@ namespace ShipbreakerVR
             // Raik, 2026-12-04, second look: the light over the whole glass was far too strong, "as through opal
             // glass"; one should see the sun well. So no wide veil any more, only a small glow close around the sun.
             Of(Picture.Glow, -1f, 0.45f, 0.45f, 1f, 0.96f, 0.88f, 0.14f),
-            // The halo, its colors apart a little.
-            Of(Picture.Ring, -1f, 0.55f, 0.55f, 1f, 0.45f, 0.35f, 0.03f),
-            Of(Picture.Ring, -1f, 0.57f, 0.57f, 0.5f, 1f, 0.5f, 0.027f),
-            Of(Picture.Ring, -1f, 0.59f, 0.59f, 0.4f, 0.55f, 1f, 0.03f),
+            // No halo (a ring in rainbow colors around the sun): Marc and Raik, 2026-12-09, the sun is nicer without it.
             // The streak and the star.
             Of(Picture.Glow, -1f, 1.8f, 0.02f, 0.8f, 0.9f, 1f, 0.22f),
             Of(Picture.Star, -1f, 0.8f, 0.8f, 1f, 0.98f, 0.94f, 0.6f),
@@ -445,7 +442,6 @@ namespace ShipbreakerVR
             dust = Paint("Dust", DustSize, VisorGlass.Dust(DustSize, 20261204), TextureWrapMode.Repeat);
             Pictures[(int)Picture.Glow] = Paint("Glow", 128, VisorGlass.Glow(128), TextureWrapMode.Clamp);
             Pictures[(int)Picture.Star] = Paint("Star", 512, VisorGlass.Star(512, 7), TextureWrapMode.Clamp);
-            Pictures[(int)Picture.Ring] = Paint("Ring", 256, VisorGlass.Ring(256), TextureWrapMode.Clamp);
             Pictures[(int)Picture.Hexagon] = Paint("Hexagon", 128, VisorGlass.Hexagon(128), TextureWrapMode.Clamp);
 
             dustMaterial = Overlay("Dust", dust);
