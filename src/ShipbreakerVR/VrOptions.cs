@@ -344,6 +344,8 @@ namespace ShipbreakerVR
                 Sub(L("Experimental", "Experimentell")),
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
                 new BoolRow { Label = L("Hand gestures", "Handgesten"), Entry = VrSettings.HandGestures },
+                new BoolRow { Label = L("Finger sensors (Touch Pro/Plus, restart)", "Fingersensoren (Touch Pro/Plus, Neustart)"), Entry = VrSettings.FingerSensors },
+                new BoolRow { Label = L("Index profile (untested, restart)", "Index-Profil (ungetestet, Neustart)"), Entry = VrSettings.IndexProfile },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),

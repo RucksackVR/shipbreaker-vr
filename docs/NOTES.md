@@ -3372,3 +3372,16 @@ have that available too." The fixed 1.35 times the game's (`Brighter`) is gone: 
 "Station"), `ShipLight.LampShare`. A change shows at once on the lamps known (checked every frame), not only at the
 next look for lamps. With the cone 8° narrower and the lamp's reflector on, 100 % is already brighter in the middle
 than the game's. Untested in the headset.
+
+## Controller profiles with finger sensors (VrControllerProfiles, 2026-12-10)
+Handover of 2026-12-10 (hand gestures): the index finger stepless over its curl, a soft lift over "finger near", the
+thumb hovering over its rest. The game's OpenXR plugin 1.2.8 has no Touch Plus or Touch Pro profile and cannot be
+updated; both are interaction features of our own (`VrMetaSensorProfile`): Unity's Touch actions with the same usages,
+plus TriggerCurl, TriggerSlide, TriggerProximity, ThumbProximity, ThumbrestTouch (Unity's Touch profile never bound the
+thumb rest, so VrInput's ThumbrestTouch was always missing) and, on Touch Pro, ThumbrestForce. Paths: Touch Pro
+`/interaction_profiles/facebook/touch_controller_pro` with `_fb` paths (XR_FB_touch_controller_pro), Touch Plus
+`/interaction_profiles/meta/touch_controller_plus` with `_meta` paths (XR_META_touch_controller_plus). Each asks for its
+extension and adds its action map only if the runtime enabled it. Experimente/FingerSensoren (off) and
+Experimente/IndexProfil (off; switches the plugin's own Valve Index profile on, untested) take effect at VR's start.
+The log tells the runtime, which hand extensions it offers ("OpenXR runtime ..."), and each hand's device and usages
+("Input: the left controller is '...'"). Step 3 (VrInput and VrHands using curl and proximity) waits for the log.

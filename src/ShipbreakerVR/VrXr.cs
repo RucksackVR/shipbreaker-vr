@@ -87,6 +87,7 @@ namespace ShipbreakerVR
             lostSince = -1f;
             KeepGameOnExit(manager.activeLoader);
             Plugin.Log.LogInfo($"VR started with {manager.activeLoader.name}");
+            VrControllerProfiles.LogRuntime();
         }
 
         // Whether the tracked heights are measured from the real floor (the tracking's origin mode is Floor: Raik's
@@ -204,6 +205,8 @@ namespace ShipbreakerVR
             if (openXr != null && VrSettings.MultiPass.Value) openXr.renderMode = OpenXRSettings.RenderMode.MultiPass;
             Plugin.Log.LogInfo($"XR settings loaded, OpenXR render mode: {openXr?.renderMode}");
             if (openXr != null) EnableControllerProfile(openXr);
+            // Touch Plus, Touch Pro and Index, each behind its switch (VrControllerProfiles).
+            if (openXr != null) VrControllerProfiles.Add(openXr);
             if (openXr != null) AddAlternateEyesFeature(openXr);
             if (openXr != null && VrSettings.TestMode.Value) AddFeature<VrTestFeature>(openXr, "ShipbreakerVR Test Input");
             // Asked of the runtime only with the experiment on: nobody else's runtime is asked for anything new.

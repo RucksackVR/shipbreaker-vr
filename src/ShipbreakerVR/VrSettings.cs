@@ -60,6 +60,8 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> MagBoots;
         public static ConfigEntry<float> WalkSpeed;
         public static ConfigEntry<float> BodyHeight;
+        public static ConfigEntry<bool> FingerSensors;
+        public static ConfigEntry<bool> IndexProfile;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -501,6 +503,14 @@ namespace ShipbreakerVR
                 ("Only used if your headset does not report where the floor is. Your real height in centimeters: the suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor when your hands reach the real one.",
                     "Wird nur gebraucht, wenn dein Headset den Boden nicht meldet. Deine echte Körpergröße in Zentimetern: Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
                 range: Between(140f, 210f));
+            // Handover of 2026-12-10 (hand gestures): the profiles of Touch Pro and Touch Plus with their finger sensors, and
+            // the plugin's own Index profile (VrControllerProfiles). Both only at VR's start: they take effect after a restart.
+            FingerSensors = Bind("Experimente", "FingerSensoren", false,
+                ("Experimental. Reads Touch Pro and Touch Plus controllers through their own profiles, with the sensors for how far the index finger is bent and whether finger and thumb are near. Only if your runtime knows them; otherwise nothing changes. Takes effect after restarting the game.",
+                    "Experimentell. Liest Touch-Pro- und Touch-Plus-Controller über ihre eigenen Profile, mit den Sensoren dafür, wie weit der Zeigefinger gebeugt ist und ob Finger und Daumen in der Nähe sind. Nur wenn deine Laufzeit sie kennt, sonst ändert sich nichts. Wirkt nach einem Neustart des Spiels."));
+            IndexProfile = Bind("Experimente", "IndexProfil", false,
+                ("Experimental and untested. Valve Index controllers use their own profile instead of the Oculus Touch mapping SteamVR translates them to. Takes effect after restarting the game.",
+                    "Experimentell und ungetestet. Valve-Index-Controller nutzen ihr eigenes Profil statt der Oculus-Touch-Belegung, auf die SteamVR sie übersetzt. Wirkt nach einem Neustart des Spiels."));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

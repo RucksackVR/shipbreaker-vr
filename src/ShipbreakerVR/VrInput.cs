@@ -158,9 +158,20 @@ namespace ShipbreakerVR
             // The device, looked up again while it is missing (switched off, not yet connected).
             public bool Get()
             {
-                if (!Device.isValid) Device = InputDevices.GetDeviceAtXRNode(Node);
+                if (!Device.isValid)
+                {
+                    Device = InputDevices.GetDeviceAtXRNode(Node);
+                    // Which profile the hand came through (VrControllerProfiles), once for each new one.
+                    if (Device.isValid && Device.name != loggedDevice)
+                    {
+                        loggedDevice = Device.name;
+                        VrControllerProfiles.LogDevice(Name, Device);
+                    }
+                }
                 return Device.isValid;
             }
+
+            private string loggedDevice;
 
             // The grip pose's position in tracking space, read now.
             public bool TryGetPosition(out Vector3 position)
