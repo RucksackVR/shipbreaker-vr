@@ -34,6 +34,15 @@ namespace ShipbreakerVR
     // nearer than LeastApart to the other on its own side (KeptApart), so the leading foot steps out and the other
     // closes up beside it; such steps are short and quick (SideSwing) and the sideways part of the walk slower
     // (SideSpeed), as short steps only carry so far.
+    // Only below HoldSpeed against the surface do the boots take hold (Raik, 2026-12-10: 3.5 m/s, a safe speed; the
+    // HUD's speed bar is green up to it while the boots are on, VrHudBars).
+    // From plate to plate (Raik, the same day: walking the hull's large plates, over their edges "the physics freaks out
+    // and the legs do not know where to go"; his log had the feet 3.5 m apart): the feet were kept in the space of the
+    // collider stood on, and every plate is a collider of its own, so each change threw them about. They are kept in
+    // the space of what carries the surface now (its rigidbody, the ship) and taken over when that changes. The surface
+    // under the feet is followed smoothly (SurfaceTime) and only up or down a step (StepHeight): a lower deck found
+    // beside an edge no longer pulls the body down to it. A planted foot stays where it was set down, not on the
+    // plane followed.
     // A straight leg reaches only some 12 cm ahead of its hip, so walking, the model's hips sag a few centimeters
     // (HipShift, applied by VrTorso to the model only: the view never moves for it), more the faster; the knees then
     // bend as the hip passes over the foot and stretch at each end of the stride, and a stride is never longer than
@@ -51,6 +60,9 @@ namespace ShipbreakerVR
         private const float AheadForEdge = 0.35f;
         private const float FootOutward = 0.015f;
         private const float LeastApart = 0.17f;
+        private const float StepHeight = 0.3f;
+        // m/s against the surface, as the HUD shows speed (not by the world's scale): faster, the boots do not take hold.
+        public const float HoldSpeed = 3.5f;
         private const float MinHip = 0.12f;
         private const float CrouchFull = 0.45f;
         private const float SagSlow = 0.03f;
@@ -81,6 +93,7 @@ namespace ShipbreakerVR
         private const float SwingFast = 0.36f;
         private const float SideSwing = 0.3f;
         private const float SagTime = 0.25f;
+        private const float SurfaceTime = 0.2f;
         private const float StepRest = 0.1f;
         private const float CloseFor = 2f;
         // m/s, kg.
@@ -97,6 +110,10 @@ namespace ShipbreakerVR
 
         private static Collider surface;
         private static Rigidbody surfaceBody;
+        // What carries the surface: the feet are kept in its space.
+        private static Transform frame;
+        private static Vector3 lastSet;
+        private static float nextTold;
         private static Vector3 surfaceNormal = Vector3.up;
         private static Vector3 surfacePoint;
         // The tracked head from the body, and how far below standing tall it is (world units).
@@ -271,7 +288,7 @@ namespace ShipbreakerVR
             On = on;
             if (!on) Detach("switched off");
             VrInput.Left.Buzz(on ? 0.35f : 0.2f, on ? 0.06f : 0.04f);
-            if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: {(on ? "on" : "off")} ({why}), standing height {standHeight:0.00}{(heightKnown ? "" : " (a guess until the legs are found)")}, soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0} cm below the ankles" : "not yet measured")}");
+            if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: {(on ? "on" : "off")} ({why}), standing height {standHeight:0.00}{(heightKnown ? "" : " (a guess until the legs are found)")}, soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0} cm below the ankles" : "not yet measured")}");
         }
 
         private static void Detach(string why)
@@ -280,11 +297,12 @@ namespace ShipbreakerVR
             Attached = false;
             surface = null;
             surfaceBody = null;
+            frame = null;
             walk = wanted = Vector3.zero;
             starting = false;
             FootAt[0].Placed = FootAt[1].Placed = false;
             FootAt[0].Stepping = FootAt[1].Stepping = false;
-            if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
+            if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: let go ({why})");
         }
 
         // From VrFrame, each physics step.
@@ -308,9 +326,20 @@ namespace ShipbreakerVR
                 // Flying, the legs hang straight below the hips: the soles the standing height below the head as it is.
                 if (Seek(player, eye, up, scale, out var hit, out var sole))
                 {
+                    // Only below a safe speed against the surface.
+                    var against = (player.velocity - (hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero)).magnitude;
+                    if (against > HoldSpeed)
+                    {
+                        if (Time.time >= nextTold && logs++ < 200)
+                        {
+                            nextTold = Time.time + 2f;
+                            Plugin.Log.LogInfo($"Magnetic boots: a surface in reach, but {against:0.0} m/s against it is too fast to take hold (up to {HoldSpeed:0.0})");
+                        }
+                        return;
+                    }
                     Attached = true;
-                    surface = hit.collider;
-                    surfaceBody = hit.rigidbody;
+                    SetSurface(hit.collider, hit.rigidbody);
+                    lastSet = player.velocity;
                     surfaceNormal = hit.normal;
                     surfacePoint = hit.point;
                     walk = wanted = Vector3.zero;
@@ -318,7 +347,7 @@ namespace ShipbreakerVR
                     edgeTold = false;
                     VrInput.Left.Buzz(0.7f, 0.08f);
                     VrInput.Right.Buzz(0.7f, 0.08f);
-                    if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: hold to '{VrUtil.Path(hit.collider.transform)}' ({(hit.rigidbody != null ? $"{hit.rigidbody.mass:0} kg" : "fixed")}), soles {sole * 100f:0} cm off, surface {Vector3.Angle(hit.normal, up):0}° off the body's up, the head {crouch / scale * 100f:0} cm below standing tall; {SeenAgainst(hit)}");
+                    if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: hold to '{VrUtil.Path(hit.collider.transform)}' ({(hit.rigidbody != null ? $"{hit.rigidbody.mass:0} kg" : "fixed")}), soles {sole * 100f:0} cm off, surface {Vector3.Angle(hit.normal, up):0}° off the body's up, the head {crouch / scale * 100f:0} cm below standing tall; {SeenAgainst(hit)}");
                 }
                 return;
             }
@@ -327,15 +356,24 @@ namespace ShipbreakerVR
                 Detach("its surface is gone");
                 return;
             }
-            // The surface under the feet again; followed while it turns no more than Follow.
+            // Something in the way pushed the body off what the boots set: told, to find what does that.
+            var pushed = (player.velocity - lastSet).magnitude;
+            if (pushed > 0.5f * scale && Time.time >= nextTold && logs++ < 200)
+            {
+                nextTold = Time.time + 2f;
+                Plugin.Log.LogInfo($"Magnetic boots: the body was pushed {pushed / scale:0.0} m/s off what the boots set, standing on '{surface.name}'");
+            }
+            // The surface under the feet again; followed, smoothly, while it turns no more than Follow and is no more
+            // than a step up or down.
             if (Under(player, eye, surfaceNormal, scale, out var under) && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
             {
-                surfaceNormal = under.normal;
-                surfacePoint = under.point;
-                if (under.collider != surface)
+                var jump = Vector3.Dot(under.point - surfacePoint, surfaceNormal);
+                if (Mathf.Abs(jump) <= StepHeight * scale)
                 {
-                    surface = under.collider;
-                    surfaceBody = under.rigidbody;
+                    var share = 1f - Mathf.Exp(-Time.fixedDeltaTime / SurfaceTime);
+                    surfaceNormal = Vector3.Slerp(surfaceNormal, under.normal, share).normalized;
+                    surfacePoint = under.point - surfaceNormal * (jump * (1f - share));
+                    if (under.collider != surface) SetSurface(under.collider, under.rigidbody);
                 }
             }
             // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one.
@@ -344,7 +382,37 @@ namespace ShipbreakerVR
             var ground = surfaceBody != null ? surfaceBody.GetPointVelocity(surfacePoint) : Vector3.zero;
             var height = Vector3.Dot(eye - surfacePoint, surfaceNormal);
             var pull = Mathf.Clamp((standHeight - held - height) / HoldTime, -MostPull * scale, MostPull * scale);
-            player.velocity = ground + surfaceNormal * pull + walk;
+            lastSet = ground + surfaceNormal * pull + walk;
+            player.velocity = lastSet;
+        }
+
+        // The surface stood on. The feet are kept in the space of what carries it (its rigidbody: the ship's plates are
+        // colliders of their own on one body), and taken over when that changes.
+        private static void SetSurface(Collider collider, Rigidbody body)
+        {
+            surface = collider;
+            surfaceBody = body;
+            var carrier = body != null ? body.transform : collider.transform;
+            if (carrier == frame) return;
+            var old = frame;
+            var lost = !ReferenceEquals(old, null) && old == null;
+            for (var i = 0; i < 2; i++)
+            {
+                ref var foot = ref FootAt[i];
+                if (!foot.Placed) continue;
+                if (lost)
+                {
+                    foot.Placed = foot.Stepping = false;
+                    continue;
+                }
+                var at = World(foot.Local);
+                var from = World(foot.FromLocal);
+                frame = carrier;
+                foot.Local = Local(at);
+                foot.FromLocal = Local(from);
+                frame = old;
+            }
+            frame = carrier;
         }
 
         // How far down the crouch is, 0 standing to 1 at CrouchFull.
@@ -379,7 +447,7 @@ namespace ShipbreakerVR
             // An edge ahead: no surface under where the feet would go.
             var ahead = standing + walk.normalized * (AheadForEdge * scale);
             if (Nearest(player, ahead, -surfaceNormal, standHeight + LookFurther * scale, out var hit) && Fixed(hit.rigidbody)
-                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow && Vector3.Dot(standing - hit.point, surfaceNormal) < standHeight + Reach * scale)
+                && Vector3.Angle(hit.normal, surfaceNormal) <= Follow && Mathf.Abs(Vector3.Dot(standing - hit.point, surfaceNormal) - standHeight) <= StepHeight * scale)
             {
                 edgeTold = false;
                 return;
@@ -390,7 +458,7 @@ namespace ShipbreakerVR
             {
                 edgeTold = true;
                 VrInput.Left.Buzz(0.3f, 0.05f);
-                if (logs++ < 120) Plugin.Log.LogInfo("Magnetic boots: an edge ahead, the walk stops there");
+                if (logs++ < 200) Plugin.Log.LogInfo("Magnetic boots: an edge ahead, the walk stops there");
             }
         }
 
@@ -498,7 +566,7 @@ namespace ShipbreakerVR
                 if (Attached) Plant(i, up, scale, dt, moving);
                 Leg(i, up, scale);
             }
-            if (Attached && Time.unscaledTime >= nextLog && logs < 120)
+            if (Attached && Time.unscaledTime >= nextLog && logs < 200)
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
@@ -524,7 +592,7 @@ namespace ShipbreakerVR
             var sole = Sole(unit);
             var height = head + legLength * Straight + sole;
             if (height < 0.8f * scale || height > 2.6f * scale) return;
-            if (!heightKnown && logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: standing height {height / scale:0.00} (the tracked head {head / scale:0.00} above the hips, legs {legLength / scale:0.00}, soles {sole / scale * 100f:0} cm)");
+            if (!heightKnown && logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: standing height {height / scale:0.00} (the tracked head {head / scale:0.00} above the hips, legs {legLength / scale:0.00}, soles {sole / scale * 100f:0} cm)");
             standHeight = heightKnown ? Mathf.Lerp(standHeight, height, 1f - Mathf.Exp(-dt * 2f)) : height;
             heightKnown = true;
         }
@@ -559,8 +627,8 @@ namespace ShipbreakerVR
         // Where a foot points: the feet's heading, the toes a little outwards.
         private static Vector3 Pointing(int i, Vector3 up) => Quaternion.AngleAxis(i == 0 ? -ToeOut : ToeOut, up) * feetForward;
 
-        private static Vector3 World(Vector3 local) => surface != null ? surface.transform.TransformPoint(local) : local;
-        private static Vector3 Local(Vector3 world) => surface != null ? surface.transform.InverseTransformPoint(world) : world;
+        private static Vector3 World(Vector3 local) => frame != null ? frame.TransformPoint(local) : local;
+        private static Vector3 Local(Vector3 world) => frame != null ? frame.InverseTransformPoint(world) : world;
         private static Vector3 Flat(Vector3 point, Vector3 up) => point - up * Vector3.Dot(point - surfacePoint, up);
 
         // A planted foot stays. Walking, it lifts once it is half a stride behind its hip and lands half a stride ahead of
@@ -573,7 +641,7 @@ namespace ShipbreakerVR
             {
                 foot.Placed = true;
                 foot.Stepping = false;
-                foot.Local = Local(home);
+                foot.Local = Local(OnSurface(home, up, scale));
                 foot.Forward = Pointing(i, up);
                 return;
             }
@@ -600,8 +668,8 @@ namespace ShipbreakerVR
             var going = wanted.sqrMagnitude > 1e-6f ? wanted : walk;
             var sideways = going.sqrMagnitude > 1e-8f ? Mathf.Abs(Vector3.Dot(going.normalized, Vector3.Cross(up, feetForward))) : 0f;
             var swing = Mathf.Lerp(SwingTime(speed / scale), SideSwing, sideways) + 0.1f * Crouched;
-            var offset = Flat(World(foot.Local), up) - home;
-            var otherOffset = other.Placed ? Flat(World(other.Local), up) - Home(1 - i, up, scale) : Vector3.zero;
+            var offset = Vector3.ProjectOnPlane(World(foot.Local) - home, up);
+            var otherOffset = other.Placed ? Vector3.ProjectOnPlane(World(other.Local) - Home(1 - i, up, scale), up) : Vector3.zero;
             float need, otherNeed;
             bool go;
             if (moving)
@@ -651,7 +719,7 @@ namespace ShipbreakerVR
             if (!other.Placed) return to;
             var right = Vector3.Cross(up, feetForward);
             if (right.sqrMagnitude < 1e-6f) return to;
-            var at = other.Stepping ? other.To : Flat(World(other.Local), up);
+            var at = other.Stepping ? other.To : World(other.Local);
             return KeptApart(to, at, right.normalized, i == 0 ? -1f : 1f, LeastApart * scale);
         }
 
@@ -705,7 +773,8 @@ namespace ShipbreakerVR
             }
             else
             {
-                sole = Flat(World(foot.Local), up);
+                // Where it was set down, not on the plane followed: on a step or the plate before a bend it stays there.
+                sole = World(foot.Local);
                 forward = foot.Forward;
             }
             forward = Vector3.ProjectOnPlane(forward, up);
@@ -788,7 +857,7 @@ namespace ShipbreakerVR
                         lowest = Mathf.Min(lowest, down);
                     }
                     if (counted > 0 && -lowest > 0f && -lowest < 0.3f) soleDrop = -lowest;
-                    if (logs++ < 120) Plugin.Log.LogInfo($"Magnetic boots: soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0}" : "?")} (mesh units·100, ×{unit:0.00}) below the ankles, from {counted} vertices of '{mesh.name}' around the left ankle");
+                    if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: soles {(soleDrop >= 0f ? $"{soleDrop * 100f:0}" : "?")} (mesh units·100, ×{unit:0.00}) below the ankles, from {counted} vertices of '{mesh.name}' around the left ankle");
                 }
             }
             return soleDrop >= 0f ? soleDrop * unit : SoleGuess * VrCamera.WorldScale;
@@ -866,6 +935,7 @@ namespace ShipbreakerVR
             On = Attached = false;
             surface = null;
             surfaceBody = null;
+            frame = null;
             animator = null;
             skin = null;
             bindBones = null;

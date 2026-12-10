@@ -2849,3 +2849,17 @@ trailing leg went through the leading one. A foot now never lands nearer than 17
 (`KeptApart`, measured along the feet's right, against where the other stands or is about to land): the leading foot
 steps out, the other closes up. Sideways the steps are short and quick (0.3 s swing) and that part of the walk goes at
 55 % (`SlowedSideways`): short steps carry no further.
+
+Fourth round (2026-12-10): Raik: gameplay-wise pretty cool. (1) The boots should only take hold below a safe speed,
+3.5 m/s, and the speed bar be green where they do: `HoldSpeed` against the surface's own speed at the hit; the bar
+(VrHudBars.BarColor) is green with the boots on up to it. (2) Walking the hull's large plates, over their edges "the
+physics freaks out and the legs do not know where to go". His log had the feet 100, 278 and 349 cm apart: the feet
+were kept in the space of the collider stood on and every plate (SM_Panel_...) is a collider of its own under one body
+(HierarchyParent(Clone), 48847 kg), so each change of plate read them in another plate's space. They are kept in the
+carrier's space now (the rigidbody's transform, `frame`) and converted when it changes (`SetSurface`). The surface
+followed is also smoothed (0.2 s, normal and height) and only accepted within a step (30 cm) of the plane stood on:
+before, a deck found lower beside an edge became the surface at once and the body was pulled down to it at 3 m/s. A
+planted foot stays where it was set down. A push of more than 0.5 m/s off what the boots set is logged. Edges steeper
+than 20 degrees still stop the walk; walking round them is not built. (3) Leaning: with body tracking the model
+already bends as the real spine does (VrTorso, VrBodyTracking.Lean, any direction, beyond 8 degrees), on boots too,
+the legs reaching from the moved hips to the planted feet; leaning never rolls on boots (VrControls).
