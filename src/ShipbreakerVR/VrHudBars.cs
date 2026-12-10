@@ -126,7 +126,7 @@ namespace ShipbreakerVR
             var speed = body != null ? body.velocity.magnitude : 0f;
             shownSpeed = Mathf.MoveTowards(shownSpeed, Mathf.Clamp01(speed / Mathf.Max(JetpackTop, ThrustersTop)), dt * 4f);
             speedFill.anchorMax = new Vector2(1f, shownSpeed);
-            var color = BarColor(speed, hurts, VrMagBoots.On);
+            var color = BarColor(speed, hurts, VrMagBoots.On, VrMagBoots.HoldsUpTo * VrCamera.WorldScale);
             if (color != shownColor)
             {
                 shownColor = color;
@@ -145,8 +145,8 @@ namespace ShipbreakerVR
 
         // The speed bar's color: 1 red from the speed at which a crash hurts, 2 green with the magnetic boots on at a speed
         // they take hold at, else 0 yellow.
-        internal static int BarColor(float speed, float hurts, bool boots) =>
-            speed >= hurts ? 1 : boots && speed <= VrMagBoots.HoldSpeed ? 2 : 0;
+        internal static int BarColor(float speed, float hurts, bool boots, float holds) =>
+            speed >= hurts ? 1 : boots && speed <= holds ? 2 : 0;
 
         private static readonly AccessTools.FieldRef<VelocityUIController, Rigidbody> BodyOf =
             AccessTools.FieldRefAccess<VelocityUIController, Rigidbody>("m_PlayerRigidBodyReference");

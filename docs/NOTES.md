@@ -2945,3 +2945,15 @@ and bending forward should go down to the floor, "in the game as for real". And 
   above the sole along that up. Not built: walking round an edge steeper than that. Untested in the headset; to
   watch: a bend falling away (the ray from the head finds the old plane again while the up turns, so the up should
   settle with the head arcing over the bend) and whether the feet keep up where the slope rises.
+- Round 9 in the headset (Raik, 2026-12-10): "such a cool feature, real fun; unbelievable how the perspective
+  changes standing on the ship with a horizon and looking at the universe". Two extensions asked for:
+  - "Coming in a little too low while I stand in the real room, the body has to straighten up all the way." Read
+    as: with the hanging soles more than half a standing height below the surface the boots took nothing
+    (`Seek`). Now down to 0.85 standing heights (`DeepestHold`); the hold then lifts the body to standing as before
+    (3 m/s at most). If he meant the model staying crouched while he stands, that is not this: ask for the picture.
+  - "Switched on and hitting the floor shortly after, they should still work, a second at most; or the button
+    held, so they are prepared and catch me." For 1 s after X switched them on, and as long as X stays held from
+    then, they take hold up to 8 m/s instead of 3.5 and from 35 cm instead of 20 (`Catching`, `HoldLimit`,
+    `HoldReach`); the speed bar's green reaches as far meanwhile (`HoldsUpTo`). The hold sets the body's speed, so
+    a catch is a stop without the crash. 8 m/s is my pick, not his: the timing is rewarded, the game's crash speeds
+    above stay deadly. The log tells "caught at ... m/s".

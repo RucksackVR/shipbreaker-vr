@@ -239,6 +239,17 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void JustSwitchedOnOrWithTheButtonHeldTheBootsCatchFasterAndFromFurther()
+        {
+            Assert.True(VrMagBoots.Catching(0.5f, false));
+            Assert.False(VrMagBoots.Catching(1.5f, false));
+            Assert.True(VrMagBoots.Catching(30f, true));
+            Assert.Equal(VrMagBoots.HoldSpeed, VrMagBoots.HoldLimit(false));
+            Assert.Equal(VrMagBoots.CatchSpeed, VrMagBoots.HoldLimit(true));
+            Assert.True(VrMagBoots.HoldReach(true) > VrMagBoots.HoldReach(false));
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));

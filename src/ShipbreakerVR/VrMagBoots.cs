@@ -101,6 +101,17 @@ namespace ShipbreakerVR
         private const float StepHeight = 0.3f;
         // m/s against the surface, as the HUD shows speed (not by the world's scale): faster, the boots do not take hold.
         public const float HoldSpeed = 3.5f;
+        // Caught (Raik, 2026-12-10: "switched on and hitting the floor shortly after, they should still work, a second
+        // at most; or the button held, so they are prepared and catch me when I touch the floor"): for CatchTime after
+        // X switched them on, and as long as X stays held from then, they take hold up to CatchSpeed and from
+        // CatchReach away instead of Reach.
+        public const float CatchSpeed = 8f;
+        private const float CatchTime = 1f;
+        private const float CatchReach = 0.35f;
+        // How deep below the surface the hanging soles may be for it to be taken, in standing heights (Raik, same day:
+        // "coming in a little too low while I stand in the real room, the body has to straighten up all the way":
+        // below half a standing height the boots took nothing).
+        private const float DeepestHold = 0.85f;
         private const float MinHip = 0.12f;
         private const float HipFloor = 0.24f;
         private const float StandBand = 0.12f;
@@ -200,6 +211,9 @@ namespace ShipbreakerVR
         private static int kneeDown = -1;
         private static float kneel;
         private static float thighLength;
+        // When X switched the boots on, and whether X has been held since.
+        private static float switchedOn = -100f;
+        private static bool heldSince;
         private static float fellShort;
         private static float reachedBy;
         private static Vector3 walk;
@@ -360,6 +374,18 @@ namespace ShipbreakerVR
         // How much lower or higher than a step the surface `ahead` may be found where a slope of `angle` degrees begins.
         internal static float SlopeRise(float angle, float ahead) => ahead * Mathf.Tan(Mathf.Min(angle, Follow) * Mathf.Deg2Rad);
 
+        // Prepared to catch: just switched on, or the button held since.
+        internal static bool Catching(float sinceOn, bool held) => held || sinceOn <= CatchTime;
+
+        // Up to which speed against a surface the boots take hold, and from how far (meters at world scale 1).
+        internal static float HoldLimit(bool catching) => catching ? CatchSpeed : HoldSpeed;
+        internal static float HoldReach(bool catching) => catching ? CatchReach : Reach;
+
+        // For the speed bar: the speed the boots take hold up to right now.
+        public static float HoldsUpTo => HoldLimit(Prepared);
+
+        private static bool Prepared => On && !Attached && Catching(Time.time - switchedOn, heldSince);
+
         // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
         // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
         // would hang short of the floor (Raik, 2026-12-10: "the feet do not always sit on the surface").
@@ -416,8 +442,16 @@ namespace ShipbreakerVR
             }
             // In a menu (pause) they stay as they are.
             if (!VrAim.Active) return;
+            if (!VrInput.Left.Primary.Down) heldSince = false;
             if (VrInput.Left.Primary.Pressed && VrHand.Left.State == HandState.Empty && !VrClimb.TryGetHold(VrInput.Left, out _) && !VrHandDisplay.Open && !VrChargeDisarm.Ringing)
+            {
                 Switch(!On, "X");
+                if (On)
+                {
+                    switchedOn = Time.time;
+                    heldSince = true;
+                }
+            }
         }
 
         private static void Switch(bool on, string why)
@@ -464,19 +498,22 @@ namespace ShipbreakerVR
             if (!Attached)
             {
                 // Flying, the legs hang straight below the hips: the soles the standing height below the head as it is.
-                if (Seek(player, eye, up, scale, out var hit, out var sole))
+                var catching = Prepared;
+                if (Seek(player, eye, up, scale, HoldReach(catching) * scale, out var hit, out var sole))
                 {
-                    // Only below a safe speed against the surface.
+                    // Only below a safe speed against the surface; prepared to catch, a higher one.
                     var against = (player.velocity - (hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero)).magnitude;
-                    if (against > HoldSpeed)
+                    if (against > HoldLimit(catching) * scale)
                     {
                         if (Time.time >= nextTold && logs++ < 200)
                         {
                             nextTold = Time.time + 2f;
-                            Plugin.Log.LogInfo($"Magnetic boots: a surface in reach, but {against:0.0} m/s against it is too fast to take hold (up to {HoldSpeed:0.0})");
+                            Plugin.Log.LogInfo($"Magnetic boots: a surface in reach, but {against / scale:0.0} m/s against it is too fast to take hold (up to {HoldLimit(catching):0.0}{(catching ? ", prepared to catch" : "")})");
                         }
                         return;
                     }
+                    if (against > HoldSpeed * scale && logs++ < 200)
+                        Plugin.Log.LogInfo($"Magnetic boots: caught at {against / scale:0.0} m/s ({(heldSince ? "X held" : $"{Time.time - switchedOn:0.0} s after switching on")})");
                     Attached = true;
                     SetSurface(hit.collider, hit.rigidbody);
                     lastSet = player.velocity;
@@ -652,7 +689,7 @@ namespace ShipbreakerVR
             return $"drawn by '{drawn.name}', whose box reaches {top * 100f:0} cm above the hit along its normal";
         }
 
-        private static bool Seek(Rigidbody player, Vector3 head, Vector3 up, float scale, out RaycastHit best, out float bestSole)
+        private static bool Seek(Rigidbody player, Vector3 head, Vector3 up, float scale, float reach, out RaycastHit best, out float bestSole)
         {
             best = default;
             bestSole = 0f;
@@ -672,8 +709,8 @@ namespace ShipbreakerVR
                     if (!Nearest(player, head, dir, length / Mathf.Cos(tilt * Mathf.Deg2Rad), out var hit)) continue;
                     if (!Faces(hit.normal, up) || !Fixed(hit.rigidbody)) continue;
                     var distance = Vector3.Dot(sole - hit.point, hit.normal);
-                    if (distance > Reach * scale || distance < -0.5f * standHeight) continue;
-                    var score = Score(hit.normal, up, distance, Reach * scale);
+                    if (distance > reach || distance < -DeepestHold * standHeight) continue;
+                    var score = Score(hit.normal, up, distance, reach);
                     if (score <= bestScore) continue;
                     bestScore = score;
                     best = hit;
