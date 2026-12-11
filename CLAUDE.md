@@ -119,8 +119,7 @@ whoever asks.
     `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrShipLight` (the helmet lamp narrower, brighter and further; darker base light inside ships),
     `VrMagBoots` (experimental magnetic boots: X, stand upright on a floor or wall),
     `VrHandDisplay` (experimental: a hologram
-    over the left palm opening a window of the suit's settings), `VrGrappleTug` (experimental:
-    a part fixed to the ship loosens only while the grapple is pulled back), `VrGrappleLoosen` (in
+    over the left palm opening a window of the suit's settings), `VrGrappleLoosen` (in
     `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
     `VrHudMarkers` (the game's markers on the HUD placed on the visor).
   - Demo charges: `VrChargeByHand` (charges as things of their own, put on by hand or with preview and trigger; the

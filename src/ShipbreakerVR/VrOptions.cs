@@ -332,7 +332,6 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Walk in the station", "Frei gehen in der Station"), Entry = VrSettings.FreeWalking },
                 Sub(L("Experimental", "Experimentell")),
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
-                new BoolRow { Label = L("Loosen by pulling (grapple)", "Lösen durch Ziehen (Grappler)"), Entry = VrSettings.GrappleTug },
                 new BoolRow { Label = L("Hand display", "Hand-Display"), Entry = VrSettings.HandDisplay },
                 new BoolRow { Label = L("Magnetic boots", "Magnetstiefel"), Entry = VrSettings.MagBoots },
                 Header(L("Physics", "Physik")),
