@@ -2990,3 +2990,20 @@ and bending forward should go down to the floor, "in the game as for real". And 
   the player's height and even if he did not stand tall when it was taken. Steuerung/Koerpergroesse is only the
   fallback for a runtime without the floor; its row in the options is gray while the floor is tracked. The 10 s
   line says "as tracked" or "by the height set". Untested in the headset.
+- The suit's body for 0.35.0 is "Spiel 7" (handed over from the models chat, 2026-12-11; Raik: "pass it on to the
+  release too"). Raik, the day before: with crouching to the floor and kneeling the suit's textures were "stretched
+  massively and out of shape". Only `Anzug-Koerper.suit` is new (md5 07dbb871...; helmet, visor and the three
+  textures as before): the same points, triangles and UVs, new weights between belt and shin, and 18 joints the
+  game lacks, in the file's own format: steps at the hips (a third, two thirds of the hip's turn) and the knees (a
+  quarter, half, three quarters), and four sliders a leg that keep the thigh's direction but sit on a half-turned
+  step joint, so the cloth slides along the thigh. No code changed: `VrSuitLocal.OwnJoints` already takes a joint
+  that sits on another of the file's joints if that stands before it (Update goes in the file's order). New is
+  only that this now happens; to check in the log: "Local suit: 6 joints of its own ...; 19 the game lacks" and no
+  "joint '...' left out" (a slider left out hangs on the chest and tears the thigh's cloth out). Measured in a
+  Blender copy of the mod's logic, not in the game: cloth below the belt stretched over threefold in a deep crouch
+  10.2 % to 0.7 %. Left: about twofold above the knee pad in the deepest crouch, a little more cloth squeezed in
+  the hollow of the knee and the groin. From the game the file holds the bones' names and, new, where the two hip
+  joints lie (six numbers, a measure for the fit; Raik, as relayed: "we leave it like that for now"; the mod could
+  read them off the bones at run time instead). For the release `SUIT_DIR` of tools/build-release.sh is the folder
+  `3d Modelle\Neuer Anzug mit Armen\Rumpf mit Originalarmen\Spiel 7`. Installed locally 2026-12-11, not yet seen
+  in the headset.
