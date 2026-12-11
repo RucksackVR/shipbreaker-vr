@@ -32,9 +32,12 @@ namespace ShipbreakerVR
         private const float FingerOnTrigger = 0.05f;
         // 0.8 s since Raik's word of 2026-12-05: "lying on is the default, held out is what takes a little effort". The
         // sensor only tells touch or none, not how far off the finger is, so the effort is in the time it is held off.
-        private const float FingerOffAfter = 0.8f;
-        // The thumb counts as off sooner (Raik, 2026-12-06: 0.4 s to try, then he decides for good).
-        private const float ThumbOffAfter = 0.4f;
+        // 0.4 s since 2026-12-11 (Raik: thumbs up works very well by now, "the hand gestures can react a good deal
+        // quicker"); the gaps his trigger sensor left with the finger lying on it were 0.24 s.
+        private const float FingerOffAfter = 0.4f;
+        // The thumb counts as off sooner (Raik, 2026-12-06: 0.4 s to try, then he decides for good; 0.25 s since
+        // 2026-12-11, quicker as the index finger).
+        private const float ThumbOffAfter = 0.25f;
         // The grip's button closes the empty hand (VrHands.Curl) from SqueezeFrom of its travel (a finger resting on it)
         // to SqueezeFull.
         private const float SqueezeFrom = 0.03f;
