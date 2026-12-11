@@ -121,6 +121,17 @@ namespace ShipbreakerVR
             }
         }
 
+        // For what else builds on the arms (VrSuitLocal: the suit's bones, the caps' mesh): the mesh and the bones the
+        // renderer has without ours, so nothing of ours gets into what is built from them.
+        public static void Own(SkinnedMeshRenderer renderer, out Mesh mesh, out Transform[] bones)
+        {
+            mesh = renderer.sharedMesh;
+            bones = renderer.bones;
+            if (mesh != null && Sources.TryGetValue(mesh, out var own)) mesh = own;
+            var d = Worn.Find(w => w.Renderer == renderer);
+            if (d != null) bones = d.OwnBones;
+        }
+
         // From VrFrame, after the hands (VrHands.Twist turned the twist bones): each joint of ours its share of its twist
         // bone's turn about the forearm.
         public static void LateUpdate()

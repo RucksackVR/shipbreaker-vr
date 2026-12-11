@@ -1291,10 +1291,16 @@ namespace ShipbreakerVR
             for (var i = 0; i < bones.Count; i++)
                 if (bones[i] != null) names[bones[i].name] = i;
             var arms = FindArms(target);
+            // The arms as the game has them: VrForearmSkin may already have put joints of its own after their bones and
+            // a mesh with bind poses for those on them. Built on those, the suit's bones had its joints among them, and
+            // the caps' mesh their bind poses: shown again after VR was off and on (the joints gone, new ones not yet
+            // there), the arms had more bind poses than bones.
+            Mesh armMesh = null;
+            Transform[] armBones = null;
+            if (arms != null) VrForearmSkin.Own(arms, out armMesh, out armBones);
             if (arms != null)
             {
-                var armBones = arms.bones;
-                var armBinds = arms.sharedMesh.bindposes;
+                var armBinds = armMesh.bindposes;
                 for (var i = 0; i < armBones.Length && i < armBinds.Length; i++)
                     if (armBones[i] != null && !names.ContainsKey(armBones[i].name))
                     {
@@ -1326,7 +1332,7 @@ namespace ShipbreakerVR
             if (ArmsAsTheyAre)
             {
                 Plugin.Log.LogInfo("Local suit: the body stays rigid at the shoulders, the game's arms as they are");
-                if (arms != null) capsMesh = PlainCaps(arms.sharedMesh, arms.bones);
+                if (arms != null) capsMesh = PlainCaps(armMesh, armBones);
             }
             var helmetFile = Path.Combine(Folder, "Anzug-Helm.suit");
             if (File.Exists(helmetFile)) helmetMesh = Read(helmetFile, names, bindposes);
