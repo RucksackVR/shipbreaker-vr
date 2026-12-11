@@ -159,9 +159,14 @@ namespace ShipbreakerVR.Tests
             var straight = VrMagBoots.StrideReach(0.78f, 0.77f);
             var sagging = VrMagBoots.StrideReach(0.78f, 0.77f - VrMagBoots.Sag(0.8f));
             Assert.InRange(straight, 0.05f, 0.15f);
-            Assert.True(sagging > 0.28f);
-            // Enough for the stride of that speed.
-            Assert.True(sagging >= 0.8f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(0.8f)));
+            Assert.True(sagging > straight + 0.08f);
+            // Enough for the stride of that speed, with the foot left behind on its ball: ahead as far as a flat foot
+            // reaches, behind as far as one on its ball does.
+            var behind = VrMagBoots.TrailReach(0.78f, 0.77f - VrMagBoots.Sag(0.8f), 0.16f, 0.16f);
+            Assert.True(sagging + behind >= 2f * 0.8f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(0.8f)));
+            // And at the fastest walk.
+            var fast = VrMagBoots.StrideReach(0.78f, 0.77f - VrMagBoots.Sag(1.4f)) + VrMagBoots.TrailReach(0.78f, 0.77f - VrMagBoots.Sag(1.4f), 0.16f, 0.16f);
+            Assert.True(fast >= 2f * 1.4f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(1.4f)) * 0.9f);
         }
 
         [Fact]
@@ -389,6 +394,23 @@ namespace ShipbreakerVR.Tests
             standing = VrMagBoots.StandingTall(standing, 1.65f, 0.1f, 0f, ref airborne);
             Assert.Equal(1.65f, standing, 4);
             Assert.True(airborne < 0f);
+        }
+
+        // A foot left behind its hip comes onto its ball, as far as its leg needs; one below or ahead of the hip stays flat.
+        [Fact]
+        public void AFootLeftBehindRollsOntoItsBall()
+        {
+            // Below the hip, the leg long enough: flat.
+            Assert.Equal(0f, VrMagBoots.HeelFor(-0.16f, 0f, 0.9f, 0.78f, 0.16f, 0.16f, 30f), 3);
+            // Ahead of the hip: flat, whatever the leg.
+            Assert.Equal(0f, VrMagBoots.HeelFor(-0.5f, 0f, 0.9f, 0.78f, 0.16f, 0.16f, 30f), 3);
+            // The hip 0.3 ahead of the ankle, too far for a flat foot: the heel comes up, and the leg just reaches.
+            var heel = VrMagBoots.HeelFor(0.14f, 0f, 0.9f, 0.78f, 0.16f, 0.16f, 30f);
+            Assert.InRange(heel, 1f, 29f);
+            VrMagBoots.HeelAnkle(heel, 0.16f, 0.16f, out var back, out var up);
+            Assert.Equal(0.78f, Mathf.Sqrt((0.14f + back) * (0.14f + back) + (0.9f - up) * (0.9f - up)), 2);
+            // Much too far: no more than the most.
+            Assert.Equal(30f, VrMagBoots.HeelFor(0.6f, 0f, 0.9f, 0.78f, 0.16f, 0.16f, 30f), 3);
         }
     }
 }
