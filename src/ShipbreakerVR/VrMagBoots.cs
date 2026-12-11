@@ -88,6 +88,17 @@ namespace ShipbreakerVR
         private const float KneelAnkleLift = 0.1f;
         private const float KneelFootPitch = 175f;
         private const float HipFloorKneeling = 0.19f;
+        // Kneeling upright, no hand down at the floor, the hips sit lower (on the heel), so the upper body stays
+        // upright: the suit is taller than the player (its eyes 1.83 m up, Raik's 1.67), and with its hips at 0.19 its
+        // upper body did not fit below his eyes when he knelt upright (his head 1.05 to 1.08 up) and bent some 35
+        // degrees (Raik, 2026-12-11, at the mirror: "while I do not yet go down to the floor with my hand, the avatar's
+        // upper body bends forward a little too early"). The hips come up to 0.19 as the lower hand comes down from
+        // ReachFrom to ReachBy above the real floor (where the bend was asked for, the same day), over ReachTime.
+        // Without a tracked floor or hand they stay at 0.19.
+        private const float HipFloorKneelingUpright = 0.12f;
+        private const float ReachFrom = 0.4f;
+        private const float ReachBy = 0.2f;
+        private const float ReachTime = 0.4f;
         // The other leg kneeling, the one set up (Raik, 2026-12-11, pictures at the mirror: "its thigh should be level
         // so the knee points ahead, the foot then only on its ball, the heel lifting; now the foot tries to be right
         // under me and the leg twists; the foot should be a good way further out; and the figure's behind is a little
@@ -109,7 +120,19 @@ namespace ShipbreakerVR
         private const float KneelSpeed = 0.15f;
         private const float StepLift = 0.08f;
         private const float MinHalfStride = 0.05f;
-        private const float StepFromStanding = 0.2f;
+        // Standing, a foot steps once the hips are this far from over it (Raik, 2026-12-11, of his two pictures leaning
+        // to the side: "the feet should follow a little earlier, so that I do not get so far from where I stand with
+        // the hips"; 0.2 before). Crouched fully it stays 0.2: reaching about down there does not shuffle the feet.
+        private const float StepFromStanding = 0.12f;
+        private const float StepFromCrouched = 0.2f;
+        // Walking, a foot this far off to the side of its hip steps.
+        private const float AsideWalking = 0.12f;
+        // Such a step of a standing body is quicker than a slow walk's, so the second foot follows soon.
+        private const float StandSwing = 0.45f;
+        // Of two feet as far off, the one on the side the hips went to goes first (a side step, not a crossing one):
+        // it counts as this much further off, once the hips are LeadFrom to a side.
+        private const float LeadFirst = 0.03f;
+        private const float LeadFrom = 0.04f;
         private const float CloseStep = 0.06f;
         private const float AheadForEdge = 0.35f;
         private const float FootOutward = 0.015f;
@@ -200,7 +223,13 @@ namespace ShipbreakerVR
         // For VrTorso: how far the model bends forward at the neck, in degrees, so that its hips stay HipFloor above the
         // surface with the neck where it is and the spine as long as it is.
         public static float BendFor(Vector3 neck, float spine) =>
-            Attached ? BendAngle(Vector3.Dot(neck - surfacePoint, surfaceNormal), spine, soleWorld + Mathf.Lerp(HipFloor, HipFloorKneeling, kneel) * VrCamera.WorldScale) : 0f;
+            Attached ? BendAngle(Vector3.Dot(neck - surfacePoint, surfaceNormal), spine, soleWorld + Mathf.Lerp(HipFloor, KneelHipFloor(reachingDown), kneel) * VrCamera.WorldScale) : 0f;
+
+        // How low the hips go kneeling, by how far a hand reaches down (0 none, 1 at the floor).
+        internal static float KneelHipFloor(float reaching) => Mathf.Lerp(HipFloorKneelingUpright, HipFloorKneeling, Mathf.SmoothStep(0f, 1f, reaching));
+
+        // How far a hand reaches down, by the lower hand's height above the real floor in meters.
+        internal static float ReachingDown(float lowerHand) => Mathf.InverseLerp(ReachFrom, ReachBy, lowerHand);
 
         internal static float BendAngle(float neckHeight, float spine, float hipFloor)
         {
@@ -238,6 +267,8 @@ namespace ShipbreakerVR
         // Which leg kneels (0 left, 1 right, -1 none) and how far down that knee is, 0 to 1; the thigh's length.
         private static int kneeDown = -1;
         private static float kneel;
+        // How far a hand reaches down to the floor, 0 to 1, smoothed (1 where that is not known).
+        private static float reachingDown = 1f;
         private static float thighLength;
         // When X switched the boots on, and whether X has been held since.
         private static float switchedOn = -100f;
@@ -336,6 +367,13 @@ namespace ShipbreakerVR
             var way = forward * stick.y + right * stick.x;
             return way.sqrMagnitude > 1e-8f ? way.normalized * (most * share) : Vector3.zero;
         }
+
+        // How far the hips of a standing body go from over a foot before it steps, by how far it is crouched (0 to 1).
+        internal static float StandStep(float crouched) => Mathf.Lerp(StepFromStanding, StepFromCrouched, Mathf.Clamp01(crouched));
+
+        // Which foot leads a standing body's step, the hips `toRight` meters to the right of the feet (unscaled): the
+        // right one (1), the left one (0), or neither (-1) while they are about over the middle.
+        internal static int Leader(float toRight) => toRight > LeadFrom ? 1 : toRight < -LeadFrom ? 0 : -1;
 
         // How long a foot is in the air, by the walking speed in m/s: quicker steps when faster.
         internal static float SwingTime(float speed) => Mathf.Lerp(SwingSlow, SwingFast, Mathf.Clamp01(speed / 1.4f));
@@ -964,7 +1002,22 @@ namespace ShipbreakerVR
                 }
             }
             kneel = Mathf.MoveTowards(kneel, down ? 1f : 0f, dt / KneelTime);
+            reachingDown = Mathf.MoveTowards(reachingDown, LowerHandHeight(out var lowerHand) ? ReachingDown(lowerHand) : 1f, dt / ReachTime);
             if (!down && kneel <= 0f) kneeDown = -1;
+        }
+
+        // The lower hand's height above the real floor, in meters; false without a tracked floor or hand.
+        private static bool LowerHandHeight(out float height)
+        {
+            height = 0f;
+            if (!VrXr.FloorTracked) return false;
+            var leftAt = Vector3.zero;
+            var rightAt = Vector3.zero;
+            var left = VrInput.Left.Tracked && VrInput.Left.TryGetPosition(out leftAt);
+            var right = VrInput.Right.Tracked && VrInput.Right.TryGetPosition(out rightAt);
+            if (!left && !right) return false;
+            height = left && right ? Mathf.Min(leftAt.y, rightAt.y) : left ? leftAt.y : rightAt.y;
+            return true;
         }
 
         // The side of the lower hand: 0 left, 1 right; the foot that stepped last without hands.
@@ -1110,7 +1163,7 @@ namespace ShipbreakerVR
                 var half = Mathf.Max(Mathf.Min(speed * HalfStance(swing), Reaching(i, up)), MinHalfStride * scale);
                 // Half a stride behind, or well off to the side (a foot ahead of its hip has just landed there).
                 var aside = offset + way * need;
-                go = need >= half * 0.85f || aside.magnitude > StepFromStanding * 0.6f * scale;
+                go = need >= half * 0.85f || aside.magnitude > AsideWalking * scale;
                 // The first step of a walk at once, with the foot on the side walked to (else the one that rested longer).
                 if (!go && starting)
                 {
@@ -1124,7 +1177,15 @@ namespace ShipbreakerVR
             {
                 need = offset.magnitude;
                 otherNeed = otherOffset.magnitude;
-                go = need > (Time.time - stoppedAt < CloseFor ? CloseStep : StepFromStanding) * scale;
+                var closing = Time.time - stoppedAt < CloseFor;
+                go = need > (closing ? CloseStep : StandStep(Crouched)) * scale;
+                if (!closing)
+                {
+                    swing = Mathf.Min(swing, StandSwing + 0.1f * Crouched);
+                    var leader = Leader(-Vector3.Dot(offset + otherOffset, Vector3.Cross(up, feetForward)) * 0.5f / scale);
+                    if (leader == i) need += LeadFirst * scale;
+                    else if (leader == 1 - i) otherNeed += LeadFirst * scale;
+                }
             }
             if (Vector3.Angle(foot.Forward, Pointing(i, up)) > FeetTurnFrom * 0.8f) go = true;
             // The one further from where it should be goes first.

@@ -313,5 +313,41 @@ namespace ShipbreakerVR.Tests
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));
         }
+
+        // Standing, the feet follow the hips sooner than crouched (Raik, 2026-12-11).
+        [Fact]
+        public void AStandingBodysFeetFollowSoonerThanACrouchedOnes()
+        {
+            Assert.Equal(0.12f, VrMagBoots.StandStep(0f), 4);
+            Assert.Equal(0.2f, VrMagBoots.StandStep(1f), 4);
+            Assert.Equal(0.2f, VrMagBoots.StandStep(3f), 4);
+            Assert.True(VrMagBoots.StandStep(0.5f) > VrMagBoots.StandStep(0f) && VrMagBoots.StandStep(0.5f) < VrMagBoots.StandStep(1f));
+        }
+
+        // A side step: the foot on the side the hips went to goes first, neither while they are over the middle.
+        [Theory]
+        [InlineData(0.12f, 1)]
+        [InlineData(-0.12f, 0)]
+        [InlineData(0.02f, -1)]
+        [InlineData(-0.02f, -1)]
+        [InlineData(0f, -1)]
+        public void TheFootOnTheSideTheHipsWentToLeads(float toRight, int foot)
+        {
+            Assert.Equal(foot, VrMagBoots.Leader(toRight));
+        }
+
+        // Kneeling upright the hips sit lower than with a hand down at the floor, so the upper body stays upright.
+        [Fact]
+        public void KneelingUprightTheHipsSitLowerThanReachingDown()
+        {
+            Assert.Equal(1f, VrMagBoots.ReachingDown(0.1f), 4);
+            Assert.Equal(0f, VrMagBoots.ReachingDown(0.45f), 4);
+            Assert.Equal(0.5f, VrMagBoots.ReachingDown(0.3f), 4);
+            Assert.Equal(0.12f, VrMagBoots.KneelHipFloor(0f), 4);
+            Assert.Equal(0.19f, VrMagBoots.KneelHipFloor(1f), 4);
+            // Upright, a suit whose spine is 0.6 long with its neck 0.75 up bends where it stood upright before.
+            Assert.Equal(0f, VrMagBoots.BendAngle(0.75f, 0.6f, VrMagBoots.KneelHipFloor(0f)), 3);
+            Assert.True(VrMagBoots.BendAngle(0.75f, 0.6f, VrMagBoots.KneelHipFloor(1f)) > 15f);
+        }
     }
 }
