@@ -65,6 +65,7 @@ namespace ShipbreakerVR
             ("radio music", VrRadioMusic.Update),
             ("pickup layer", VrPickupLayer.Update),
             ("thumb skin", VrThumbSkin.Update),
+            ("forearm skin", VrForearmSkin.Update),
             ("grapple holes", VrGrappleHoles.Update),
             ("skipped lines", VrSkipTimelines.Update),
             ("menu prompts", VrMenuPrompts.Update),
@@ -103,6 +104,7 @@ namespace ShipbreakerVR
             ("tool push", VrToolPush.LateUpdate),
             ("crosshair", VrCrosshair.LateUpdate),
             ("local suit joints", VrSuitLocal.LateUpdate),
+            ("forearm joints", VrForearmSkin.LateUpdate),
         };
 
         private static readonly (string Name, System.Action Step)[] PlacedSteps =

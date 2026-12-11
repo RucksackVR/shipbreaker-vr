@@ -2816,7 +2816,10 @@ namespace ShipbreakerVR
         // The forearm's twist bone takes TwistShare of the wrist's turn about the forearm (from the bind pose), so the skin
         // between elbow and wrist turns along instead of twisting at the wrist (Raik: the wrist's skin sometimes looks
         // deformed). Not where the wrist hangs on the twist bone.
-        private const float TwistShare = 0.5f;
+        // All of it since 2026-12-12 (Raik: "the right wrist looks twisted"): with half, half the turn was in the 3 cm
+        // between the hand and the wrist device. The device turns with the hand now, and VrForearmSkin spreads the turn
+        // over the sleeve between the elbow and the device.
+        private const float TwistShare = 1f;
 
         private static void Twist(Arm arm, float weight)
         {
