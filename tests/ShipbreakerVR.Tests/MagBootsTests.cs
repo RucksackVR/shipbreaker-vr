@@ -475,5 +475,48 @@ namespace ShipbreakerVR.Tests
             // The head 45 cm down with the body upright takes the hips of a suit 1.83 tall, worn by eyes at 1.67, that far down.
             Assert.InRange(VrMagBoots.Lowered(0.45f, 1.83f, 1.67f), 0.5f, 0.6f);
         }
+
+        // Bent over, standing tall does not come down to the lower head.
+        [Fact]
+        public void BentOverStandingTallStays()
+        {
+            var standing = 1.65f;
+            for (var i = 0; i < 400; i++) standing = VrMagBoots.StandingTall(standing, 1.57f, 0.01f, true);
+            Assert.Equal(1.65f, standing, 4);
+            var airborne = -1f;
+            Assert.Equal(1.65f, VrMagBoots.StandingTall(1.65f, 1.57f, 0.1f, 0f, ref airborne, true), 4);
+            // Not bent, it eases down as before.
+            Assert.True(VrMagBoots.StandingTall(1.65f, 1.57f, 0.1f, 0f, ref airborne) < 1.65f);
+        }
+
+        // Without body tracking a bend is guessed from the head: ahead of the feet and lower is one, lower over the
+        // feet or ahead at standing height is none.
+        [Fact]
+        public void ABendIsGuessedFromTheHeadAheadAndLower()
+        {
+            // The suit: eyes 1.83 up standing, hips 0.94, so a torso of 0.89.
+            const float hips = 0.94f, torso = 0.89f;
+            // Raik's bends of 24, 40 and 57 degrees: the head 27, 41 and 48 cm ahead, the body 11, 24 and 47 cm down.
+            Assert.InRange(VrMagBoots.GuessLean(0.27f, 1.83f - 0.11f, hips, torso), 20f, 32f);
+            Assert.InRange(VrMagBoots.GuessLean(0.41f, 1.83f - 0.24f, hips, torso), 30f, 45f);
+            Assert.InRange(VrMagBoots.GuessLean(0.48f, 1.83f - 0.47f, hips, torso), 35f, 60f);
+            // A crouch over the feet.
+            Assert.Equal(0f, VrMagBoots.GuessLean(0.03f, 1.3f, hips, torso), 3);
+            // A step forward in the room, the head as high as standing.
+            Assert.Equal(0f, VrMagBoots.GuessLean(0.4f, 1.83f, hips, torso), 3);
+            // The lean never puts the hips above where they stand.
+            var lean = VrMagBoots.GuessLean(0.5f, 1.78f, hips, torso);
+            Assert.True(1.78f - torso * Mathf.Cos(lean * Mathf.Deg2Rad) <= hips + 0.001f);
+        }
+
+        // A gap in the body tracking: the last lean stays half a second and fades over the next half.
+        [Fact]
+        public void TheLastLeanIsKeptOverAGapInTheTracking()
+        {
+            Assert.Equal(1f, VrBodyTracking.Kept(0.2f), 4);
+            Assert.Equal(1f, VrBodyTracking.Kept(0.5f), 4);
+            Assert.Equal(0.5f, VrBodyTracking.Kept(0.75f), 4);
+            Assert.Equal(0f, VrBodyTracking.Kept(1.2f), 4);
+        }
     }
 }

@@ -117,8 +117,10 @@ namespace ShipbreakerVR
                 NeckFromEye = Vector3.Lerp(NeckFromEye, fromEye, 1f - Mathf.Exp(-NeckRate * Time.unscaledDeltaTime));
             }
             var shift = Vector3.zero;
+            var eyeKnown = false;
             if (VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out var eyeRotation))
             {
+                eyeKnown = true;
                 // The neck below the tracked head as it is below the game camera now.
                 var wantedNeck = eye + eyeRotation * camera.transform.InverseTransformPoint(pivot);
                 // Standing on magnetic boots a real crouch takes the hips further down than a lean ever does, and the
@@ -130,6 +132,13 @@ namespace ShipbreakerVR
             // spine's tilt, so the hips stay back where the real ones are while the head goes forward and down; the
             // legs keep the direction they had, they do not swing out behind.
             Lean = VrBodyTracking.Lean();
+            // Without body tracking, standing on magnetic boots: a bend guessed from the head alone (the head ahead of
+            // the standing feet and lower than standing), so the hips stay over the feet as with a tracked bend.
+            if (eyeKnown && !VrBodyTracking.Tells)
+            {
+                var guessed = VrMagBoots.GuessedLean(eye, hips.position, Time.deltaTime);
+                if (guessed != Quaternion.identity) Lean = Quaternion.Inverse(vr.Playspace) * guessed * vr.Playspace;
+            }
             // How much of the lean is the real body's, tracked (the rest is the bend the boots ask for).
             var trackedShare = Lean != Quaternion.identity ? 1f : 0f;
             // Crouched on magnetic boots lower than the folded legs allow, the model bends forward at the neck so its

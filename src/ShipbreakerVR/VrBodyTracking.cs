@@ -199,7 +199,38 @@ namespace ShipbreakerVR
         // what counts as standing straight. Identity without fresh data.
         public static Quaternion Lean()
         {
-            if (!spineKnown || !known || !Wanted || Time.frameCount - frame > 30) return Quaternion.identity;
+            if (!Wanted)
+            {
+                lastLeanAt = -10f;
+                return Quaternion.identity;
+            }
+            if (Fresh)
+            {
+                lastLean = FreshLean();
+                lastLeanAt = Time.unscaledTime;
+                return lastLean;
+            }
+            // The data gone (a gap in the tracking): the last lean stays for LeanHold and then fades over LeanFade,
+            // instead of the body standing upright at once (the hips jumped below the head; bent far forward on the
+            // magnetic boots a knee could go down for a moment).
+            var kept = Kept(Time.unscaledTime - lastLeanAt);
+            return kept <= 0f ? Quaternion.identity : Quaternion.Slerp(Quaternion.identity, lastLean, kept);
+        }
+
+        private const float LeanHold = 0.5f;
+        private const float LeanFade = 0.5f;
+        private static Quaternion lastLean = Quaternion.identity;
+        private static float lastLeanAt = -10f;
+        private static bool Fresh => spineKnown && known && Time.frameCount - frame <= 30;
+
+        // The body tracking tells how the body is bent, now or until a moment ago (then nothing else guesses it).
+        public static bool Tells => Wanted && (Fresh || Time.unscaledTime - lastLeanAt < LeanHold + LeanFade);
+
+        // How much of the last lean is kept this long after the data went, 1 to 0.
+        internal static float Kept(float age) => age <= LeanHold ? 1f : Mathf.Clamp01(1f - (age - LeanHold) / LeanFade);
+
+        private static Quaternion FreshLean()
+        {
             var angle = Vector3.Angle(Vector3.up, spine);
             var towards = spine;
             var bent = LeanAngle(angle);

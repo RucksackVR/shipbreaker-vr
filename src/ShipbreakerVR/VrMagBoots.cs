@@ -156,6 +156,8 @@ namespace ShipbreakerVR
         private const float StandBand = 0.12f;
         // m/s: how fast standing tall comes down to a head a little below it.
         private const float StandRelax = 0.03f;
+        // A body leaned by more than this many degrees (tracked or guessed) is bent over: standing tall does not ease.
+        private const float BentFrom = 3f;
         // A real jump (Raik, 2026-12-11: standing on the boots he jumped, the body stayed on the floor, and after
         // landing he stood there kneeling by the jump's height, as the head's highest point had become standing tall;
         // "the body could really come off the floor with the jump, in spite of the boots, for the fun of it"). A head
@@ -613,15 +615,18 @@ namespace ShipbreakerVR
 
         // Standing tall, in the tracking space's height: up with the head at once; down to it slowly while the head is
         // only a little below (within StandBand), so a real crouch keeps what it is measured from.
-        internal static float StandingTall(float standing, float head, float dt)
+        internal static float StandingTall(float standing, float head, float dt, bool bent = false)
         {
             if (head >= standing) return head;
+            // Bent over, the head is lower without the body standing lower: standing tall stays. (It came down to a
+            // head held a little forward for a few seconds; straightening up quickly then counted as a jump.)
+            if (bent) return standing;
             return standing - head < StandBand ? Mathf.MoveTowards(standing, head, StandRelax * dt) : standing;
         }
 
         // The same with a real jump: `rising` is the head's speed upwards in m/s, `airborne` the seconds the jump has
         // lasted (below 0: none). In a jump standing tall stays as it is.
-        internal static float StandingTall(float standing, float head, float dt, float rising, ref float airborne)
+        internal static float StandingTall(float standing, float head, float dt, float rising, ref float airborne, bool bent = false)
         {
             if (airborne >= 0f)
             {
@@ -639,7 +644,54 @@ namespace ShipbreakerVR
                 airborne = 0f;
                 return standing;
             }
-            return StandingTall(standing, head, dt);
+            return StandingTall(standing, head, dt, bent);
+        }
+
+        // Without body tracking: how far the body is bent over, in degrees, guessed from the head alone. The head
+        // `ahead` of the middle of the standing feet (any way, along the surface) and lower than standing is a bend:
+        // the hips stay over the feet, up to GuessHipsBack behind them. The head lower over the feet is a crouch, no
+        // bend; the head ahead at standing height is a step in the room, no bend either: the lean is never more than
+        // the head's height explains with the hips at standing height. `eyeHeight` above the surface, `hipStand` the
+        // hips' height standing, `torso` from the hips to the eyes, all in meters at world scale 1.
+        // Against Raik's tracked bends of 2026-12-11 (24, 40 and 57 degrees with the head 27, 41 and 48 cm ahead) it
+        // gives about 25, 37 and 42 with the suit's longer torso. What it cannot tell apart: walking in the room crouched.
+        internal static float GuessLean(float ahead, float eyeHeight, float hipStand, float torso)
+        {
+            if (torso <= 0.1f || ahead <= GuessFrom) return 0f;
+            var most = Mathf.Acos(Mathf.Clamp((eyeHeight - hipStand) / torso, -1f, 1f)) * Mathf.Rad2Deg;
+            var counted = ahead * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GuessFrom, GuessFull, ahead));
+            var wanted = Mathf.Asin(Mathf.Clamp01((counted + GuessHipsBack * Mathf.Clamp01(counted / GuessBackBy)) / torso)) * Mathf.Rad2Deg;
+            return Mathf.Min(Mathf.Min(wanted, most), MostGuess);
+        }
+
+        private const float GuessFrom = 0.05f;
+        private const float GuessFull = 0.15f;
+        private const float GuessHipsBack = 0.12f;
+        private const float GuessBackBy = 0.3f;
+        private const float MostGuess = 75f;
+        private const float GuessTime = 0.15f;
+        private static Quaternion guessedLean = Quaternion.identity;
+
+        // For VrTorso, where the body tracking tells nothing: the guessed bend as a turn in the world, eased; none
+        // walking by the stick, kneeling, in a jump or off the boots. `eye` and `hips` (before any lean) in the world.
+        public static Quaternion GuessedLean(Vector3 eye, Vector3 hips, float dt)
+        {
+            var target = Quaternion.identity;
+            if (Attached && heightKnown && kneeDown < 0 && jumpLift <= 0f && !Walking && FootAt[0].Placed && FootAt[1].Placed)
+            {
+                var scale = VrCamera.WorldScale;
+                var up = surfaceNormal;
+                var middle = (World(FootAt[0].Local) + World(FootAt[1].Local)) * 0.5f;
+                var off = Vector3.ProjectOnPlane(eye - middle, up);
+                var ahead = off.magnitude;
+                if (scale > 1e-4f && ahead > 1e-4f)
+                {
+                    var angle = GuessLean(ahead / scale, Vector3.Dot(eye - surfacePoint, up) / scale, (legLength * Straight + soleWorld) / scale, Vector3.Distance(eye, hips) / scale);
+                    if (angle > 0.01f) target = Quaternion.AngleAxis(angle, Vector3.Cross(up, off / ahead));
+                }
+            }
+            guessedLean = Quaternion.Slerp(guessedLean, target, 1f - Mathf.Exp(-dt / GuessTime));
+            return Quaternion.Angle(guessedLean, Quaternion.identity) < 0.05f ? Quaternion.identity : guessedLean;
         }
 
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
@@ -671,7 +723,7 @@ namespace ShipbreakerVR
                 {
                     if (passed > 1e-5f) rising = Mathf.Lerp(rising, (y - lastY) / passed, 0.5f);
                     var before = airborne;
-                    standY = StandingTall(standY, y, passed, rising, ref airborne);
+                    standY = StandingTall(standY, y, passed, rising, ref airborne, Quaternion.Angle(VrTorso.Lean, Quaternion.identity) > BentFrom);
                     if (airborne >= 0f) jumpPeak = Mathf.Max(jumpPeak, y - standY);
                     if (before < 0f && airborne >= 0f) jumpPeak = 0f;
                     else if (before >= 0f && airborne < 0f && logs++ < 200)
