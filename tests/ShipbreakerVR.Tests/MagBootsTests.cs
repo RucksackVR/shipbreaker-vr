@@ -412,5 +412,29 @@ namespace ShipbreakerVR.Tests
             // Much too far: no more than the most.
             Assert.Equal(30f, VrMagBoots.HeelFor(0.6f, 0f, 0.9f, 0.78f, 0.16f, 0.16f, 30f), 3);
         }
+
+        // A standing body's tracked lean leaves the feet below the hips; a bend the boots ask for, or a crouch, does not.
+        [Fact]
+        public void ATrackedLeanStandingLeavesTheFeetBelowTheHips()
+        {
+            Assert.Equal(0f, VrMagBoots.FeetStay(1f, 0f), 4);
+            Assert.Equal(1f, VrMagBoots.FeetStay(0f, 0f), 4);
+            Assert.Equal(1f, VrMagBoots.FeetStay(1f, 1f), 4);
+            Assert.Equal(0.5f, VrMagBoots.FeetStay(0.5f, 0f), 4);
+        }
+
+        // The tracked spine's tilt bends the body by all of it from 12 degrees on, by nothing while standing straight.
+        [Fact]
+        public void TheSpinesTiltCountsInFull()
+        {
+            Assert.Equal(0f, VrBodyTracking.LeanAngle(0f), 4);
+            Assert.Equal(0f, VrBodyTracking.LeanAngle(4f), 4);
+            Assert.True(VrBodyTracking.LeanAngle(5f) < 0.5f);
+            Assert.Equal(19f, VrBodyTracking.LeanAngle(19f), 4);
+            Assert.Equal(33f, VrBodyTracking.LeanAngle(33f), 4);
+            Assert.Equal(75f, VrBodyTracking.LeanAngle(120f), 4);
+            // No jump on the way in.
+            for (var a = 0f; a < 20f; a += 0.5f) Assert.True(VrBodyTracking.LeanAngle(a + 0.5f) - VrBodyTracking.LeanAngle(a) < 1.6f);
+        }
     }
 }

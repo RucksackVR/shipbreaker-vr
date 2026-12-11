@@ -49,9 +49,14 @@ namespace ShipbreakerVR
         // The spine, from the hips up to the neck, in the headset's tracking space (a unit direction), and whether known.
         private static Vector3 spine = Vector3.up;
         private static bool spineKnown;
-        // Standing straight the line from the hips to the neck is not plumb: this much of its tilt is nothing, in degrees,
-        // and what is beyond bends the body; at most LeanMost.
-        private const float LeanFrom = 8f;
+        // Standing straight the line from the hips to the neck is not quite plumb: up to LeanFrom degrees of its tilt
+        // are nothing, from LeanFull on all of it bends the body, in between it comes in smoothly; at most LeanMost.
+        // Until 2026-12-11 the first 8 degrees were taken off every tilt. Raik's pictures of that day, bending on the
+        // magnetic boots: the tracked spine 19, 33 and 35 degrees to the side with the head 22, 33 and 32 cm beside
+        // the tracked hips, which stayed where they were (0.92 to 0.96 m up) - the estimate is good; standing he
+        // measured -5 to 0 degrees. With 8 degrees less the suit's hips went 7 to 12 cm along with the head.
+        private const float LeanFrom = 4f;
+        private const float LeanFull = 12f;
         private const float LeanMost = 75f;
         private static bool known;
         private static int frame = -10;
@@ -191,11 +196,16 @@ namespace ShipbreakerVR
         {
             if (!spineKnown || !known || !Wanted || Time.frameCount - frame > 30) return Quaternion.identity;
             var angle = Vector3.Angle(Vector3.up, spine);
-            if (angle <= LeanFrom) return Quaternion.identity;
+            var bent = LeanAngle(angle);
+            if (bent <= 0f) return Quaternion.identity;
             var axis = Vector3.Cross(Vector3.up, spine);
             if (axis.sqrMagnitude < 1e-8f) return Quaternion.identity;
-            return Quaternion.AngleAxis(Mathf.Min(angle - LeanFrom, LeanMost), axis.normalized);
+            return Quaternion.AngleAxis(bent, axis.normalized);
         }
+
+        // By how many degrees a spine tilted by `angle` bends the body.
+        internal static float LeanAngle(float angle) =>
+            Mathf.Min(angle * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanFrom, LeanFull, angle)), LeanMost);
 
         // A direction, flat: degrees around up. False when it points up or down.
         private static bool Heading(Vector3 forward, out float angle)

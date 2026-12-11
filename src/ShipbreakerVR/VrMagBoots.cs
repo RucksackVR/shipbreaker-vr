@@ -237,6 +237,14 @@ namespace ShipbreakerVR
         // where the hips were before.
         public static Vector3 HipsLeaned;
 
+        // How much of the hips' way by a lean the feet stay out of (1: they stay below where the hips were before it,
+        // 0: they stay below the hips). A bend the boots ask for, crouched lower than the legs fold, takes the hips
+        // back and not the feet. A real, tracked lean of a standing body does the opposite: the hips stay over the feet
+        // and the upper body goes (Raik, 2026-12-11: "when I only bend my upper body over, I want the bend in the game
+        // and the feet to stay; they went under the headset"). Crouched fully it is as before, as he approved it there.
+        internal static float FeetStay(float trackedShare, float crouched) => 1f - Mathf.Clamp01(trackedShare) * (1f - Mathf.Clamp01(crouched));
+        public static float FeetStayNow(float trackedShare) => Attached ? FeetStay(trackedShare, Crouched) : 1f;
+
         // For VrTorso: how far the model bends forward at the neck, in degrees, so that its hips stay HipFloor above the
         // surface with the neck where it is and the spine as long as it is.
         public static float BendFor(Vector3 neck, float spine) =>

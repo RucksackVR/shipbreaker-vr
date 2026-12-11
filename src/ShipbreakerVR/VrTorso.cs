@@ -130,6 +130,8 @@ namespace ShipbreakerVR
             // spine's tilt, so the hips stay back where the real ones are while the head goes forward and down; the
             // legs keep the direction they had, they do not swing out behind.
             Lean = VrBodyTracking.Lean();
+            // How much of the lean is the real body's, tracked (the rest is the bend the boots ask for).
+            var trackedShare = Lean != Quaternion.identity ? 1f : 0f;
             // Crouched on magnetic boots lower than the folded legs allow, the model bends forward at the neck so its
             // hips stay above the surface (VrMagBoots.BendFor); a tracked bend is made as large, in its own direction.
             var bend = VrMagBoots.BendFor(pivot + shift, Vector3.Distance(hips.position, pivot + shift));
@@ -138,7 +140,10 @@ namespace ShipbreakerVR
                 Lean.ToAngleAxis(out var tracked, out var axis);
                 if (tracked > 180f) tracked = 360f - tracked;
                 if (tracked < bend)
+                {
                     Lean = tracked > 10f ? Quaternion.AngleAxis(bend, axis) : Quaternion.AngleAxis(bend, Quaternion.AngleAxis(heading, Vector3.up) * Vector3.right);
+                    trackedShare = tracked > 10f ? tracked / bend : 0f;
+                }
             }
             LeanWorld = Quaternion.identity;
             RestoreLegs();
@@ -150,7 +155,8 @@ namespace ShipbreakerVR
                 var at = pivot + shift;
                 var before = hips.position;
                 hips.SetPositionAndRotation(at + LeanWorld * (hips.position - at), LeanWorld * hips.rotation);
-                VrMagBoots.HipsLeaned = hips.position - before;
+                // What of it the feet stay out of: a standing body's tracked lean leaves the hips over the feet.
+                VrMagBoots.HipsLeaned = (hips.position - before) * VrMagBoots.FeetStayNow(trackedShare);
                 for (var i = 0; i < 2; i++)
                 {
                     var leg = legs[i];
