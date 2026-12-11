@@ -416,7 +416,7 @@ interacting, the grapple and the "entity of interest".
   stays down and a little in) the elbow turns about shoulder to wrist by half the hand's turn from thumb up
   (`Pronation`: palm down +90°, palm up -90°), at most 70° out and 35° in, at 400°/s. The forearm itself turns only
   some 50 to 80° either way and the shoulder takes the rest (a study with splinted forearms: the shoulder made up
-  the turn). The forearm's twist bone (`rig_*_lowerarm_twist`, `VrHands.Twist`) takes half the wrist's turn about
+  the turn). The forearm's twist bone (`rig_*_lowerarm_twist`, `VrHands.Twist`) takes all of the wrist's (half until 2026-12-12, see the forearm's turn spread over the sleeve) turn about
   the forearm from the bind pose, so the skin turns along instead of twisting at the wrist.
 
 - A hand flat on a large fixed surface slides along it when the body turns on with the controls (`VrClimb.Slide`): past 100° of the body's facing since taking hold (a roll about it does not count), the hold moves to under the hand (its position onto the surface's plane, found on the collider by a ray) over 0.35 s, eased. The count starts again from there.
@@ -2855,6 +2855,47 @@ switches were Experimente/HebelNamen (0.35.0, name only), which is removed. Thin
 design until now ("the button collects them too"); now VrLeverPrompt hides it for what a hand takes
 (`TakenByHand`: DestroyOnComplete, not used from the view; mounted always, loose with stowing over the shoulder on).
 With that stowing off the button is how a loose thing is collected, and its prompt stays.
+
+## Magnetic boots: standing, bending, kneeling, jumping (2026-12-11 and 12)
+Raik at the mirror (shoot tools on the test build), in rounds. What it came to:
+- **Feet follow sooner.** Standing, a foot steps once the hips are 12 cm from over it (`StandStep`; 20 before, and
+  still 20 crouched fully), in 0.45 s, the foot on the side the hips went to first (`Leader`).
+- **Kneeling upright stays upright.** The suit is taller than Raik (eyes 1.83 m against 1.67): kneeling upright its
+  upper body did not fit below his eyes and bent some 35 degrees. The hips sit at 0.12 (`HipFloorKneelingUpright`)
+  until the lower hand comes down from 0.4 to 0.2 m above the real floor, then at 0.19 as before (`KneelHipFloor`).
+- **A real jump.** The head's highest point became standing tall, so after landing the body knelt by the jump's
+  height. A head rising past standing tall at 1.2 m/s or faster is a jump (`StandingTall` with `rising`, `airborne`):
+  standing tall stays, body and feet go up with the head (`jumpLift`), toes down, 0.9 s at most.
+- **Walking upright.** The walking sag is 1.5 to 4 cm (3 to 9 before). The stride's reach comes from the planted foot
+  left behind its hip, which rolls onto its ball (`HeelFor`, `MostWalkHeel` 30 degrees, toes flat); a foot lands as
+  far ahead as a flat foot reaches and stays behind the longer for it (`TrailReach`).
+- **Bending over leaves the feet.** Raik's snapshots (20261211-2326xx, local tool) show the headset's body tracking
+  estimates well: bent to the side the spine 19, 33, 35 degrees with the head 22, 33, 32 cm beside the hips, which
+  stayed 0.92 to 0.96 m up; forward 24, 40, 57 degrees; standing -5 to 0. The mod took 8 degrees off every tilt and
+  kept the feet below where the hips were before the lean, that is below the head. Now the tilt counts in full
+  (`VrBodyTracking.Soft`: forward from 4 degrees, whole at 12; to the side from 1, whole at 5), and a standing body's
+  tracked lean leaves the feet below the hips (`FeetStay`); crouched fully it is as before.
+- **By the hips, not by the head.** A knee went down, and "crouched" counted (walking speed, step time and height,
+  when the feet follow, knees turned out, `FeetStay`), by how far the head was down: bending forward was a crouch.
+  Both go by the model's hips now (`KneeGoesDown`, `hipsDown`, `CrouchedBy`, full at 55 cm). The view's height, the
+  floor compensation, standing tall and the jump stay with the head, the only thing measured.
+- **After the model chat's reading of that:** without body tracking the hips hang plumb below the neck, so there a
+  bend is guessed from the head (`GuessLean`: ahead of the standing feet and lower than standing; never more than the
+  head's height explains with the hips up; what it cannot tell apart is walking in the room crouched). A gap in the
+  tracking keeps the last lean 0.5 s and fades it over 0.5 s (`Kept`). Bent over, standing tall does not ease down.
+Raik, 2026-12-12, on all of it together with the arms below: "clearly better, fits, can stay". Not judged by him one
+by one: the jump, the heel roll, the guessed bend with body tracking off.
+
+## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
+From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
+on the elbow or the forearm's twist bone hangs on a chain elbow, two joints of our own, twist bone (5 to 48 % of the
+forearm); the twist bone takes all of the hand's turn now (`VrHands.TwistShare` 1, 0.5 before), so the wrist device
+turns with the hand. `VrThumbSkin` also gives the right elbow's skin the share for
+`rig_right_elbow_stretchtracker` its mirror image has on the left (767 vertices; on the right that bone carried
+nothing, a step at the bent elbow). Both from the game's own mesh at run time, given back when VR stops.
+With the suit: `VrSuitLocal.Build` takes the arms' mesh and bones through `VrForearmSkin.Own`, without our joints;
+built on the extended ones, the caps' mesh had their bind poses and could be shown on arms with fewer bones after VR
+was off and on. Raik's log of 2026-12-12: thumb 388, elbow 767, forearms 1349 vertices, no errors.
 
 ## Helmet lamp and the base light inside ships (VrShipLight, 2026-12-10)
 Raik (his wish of 2026-12-03 for the ghost ship, now for the release): the helmet's lamp a few degrees narrower, a

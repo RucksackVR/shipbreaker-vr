@@ -101,7 +101,7 @@ whoever asks.
   `VrFrame` (the per-frame order: input, tool hands, aim and flying, then the steps on the VR camera's callbacks), `VrCrosshair` (hiding the crosshair while aiming), `GameTools` (the game classes the tool transpilers reach into, with their tool family), `GameRefs` (the player's controllers, found once), `PatchReport` (patch summary, features off when their patches are incomplete), `VrUtil` (small shared helpers: transform paths, canvas group alpha, overlay material), `VrTestScript` / `VrTestXr` / `VrTestRuntime` (test mode: scripted head and controllers, screenshots, the mock
   OpenXR runtime), `VrHelmet`, `VrPostProcess`, `ScreenSizePatch`,
   `HdrpXrPatch`, `Plugin` (entry point, version). And by area:
-  - Hands on things: `VrHandShape` (the hand's collision shape, as drawn), `VrThumbSkin` (the right arm's missing thumb
+  - Hands on things: `VrHandShape` (the hand's collision shape, as drawn), `VrForearmSkin` (the forearm's turn spread over the sleeve), `VrThumbSkin` (the right arm's missing thumb
     weights), `VrArmPush` (the arms knock light parts aside), `VrPullOff` (things pulled off a wall by hand: things to
     collect, posters, a demo charge; devices stripped for spare parts), `VrDevicePunch` (devices stripped by blows of the
     fist), `VrLever` / `VrNacelle` / `VrNacelleSound` / `VrButtons` (levers, the nacelle switch and buttons worked by
