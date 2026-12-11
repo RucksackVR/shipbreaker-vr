@@ -89,6 +89,31 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"VR started with {manager.activeLoader.name}");
         }
 
+        // Whether the tracked heights are measured from the real floor (the tracking's origin mode is Floor: Raik's
+        // log of 2026-12-10 says so for Quest 3 over Virtual Desktop). Asked every few seconds.
+        private static float floorAsked = -100f;
+        private static bool floorTracked;
+        public static bool FloorTracked
+        {
+            get
+            {
+                if (Time.unscaledTime - floorAsked < 5f) return floorTracked;
+                floorAsked = Time.unscaledTime;
+                floorTracked = false;
+                try
+                {
+                    var found = new System.Collections.Generic.List<UnityEngine.XR.XRInputSubsystem>();
+                    SubsystemManager.GetInstances(found);
+                    foreach (var input in found)
+                        if (input.running && input.GetTrackingOriginMode() == UnityEngine.XR.TrackingOriginModeFlags.Floor) floorTracked = true;
+                }
+                catch (Exception)
+                {
+                }
+                return floorTracked;
+            }
+        }
+
         // For the log: what the head's height is measured from (the floor, or the place the view was reset at) and
         // whether the runtime tells of a play area. Asked for the magnetic boots' floor (Raik, 2026-12-10: "the height
         // is off again, it probably needs a calibration"): the mod never sets the tracking's origin.

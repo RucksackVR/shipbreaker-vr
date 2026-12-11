@@ -404,9 +404,18 @@ namespace ShipbreakerVR
         internal static float ReachSag(float height, float aside, float leg) =>
             Mathf.Max(height - Mathf.Sqrt(Mathf.Max(leg * leg - aside * aside, 0f)), 0f);
 
-        // The player's eyes above the real floor, at this world scale.
+        // The player's eyes above the real floor standing, at this world scale. With the tracking measured from the
+        // floor that is simply how high the head stood (standY): then, crouched far enough, the head is as high above
+        // the game's floor as above the real one whatever the player's height (Raik, 2026-12-10: "the height is off
+        // again, it needs a calibration"; the setting stood at 175 cm, and his log names the origin mode Floor).
+        // Otherwise from the height set (Steuerung/Koerpergroesse).
         private static float RealEyes(float scale) =>
-            VrSettings.BodyHeight != null ? (VrSettings.BodyHeight.Value * 0.01f - EyesBelowCrown) * scale : 0f;
+            FloorKnown ? standY * scale : VrSettings.BodyHeight != null ? (VrSettings.BodyHeight.Value * 0.01f - EyesBelowCrown) * scale : 0f;
+
+        // The real floor is known: the tracking is measured from it and the head stands at a height a player has.
+        public static bool FloorKnown => VrXr.FloorTracked && standKnown && PlausibleEyes(standY);
+
+        internal static bool PlausibleEyes(float height) => height >= 1.1f && height <= 2.2f;
 
         // Standing tall, in the tracking space's height: up with the head at once; down to it slowly while the head is
         // only a little below (within StandBand), so a real crouch keeps what it is measured from.
@@ -856,7 +865,7 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, for a player of {(VrSettings.BodyHeight != null ? VrSettings.BodyHeight.Value : 0f):0} cm; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, the real eyes {RealEyes(scale) / scale:0.00} above the floor {(FloorKnown ? "as tracked" : "by the height set")}; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
                 fellShort = reachedBy = 0f;
             }
         }

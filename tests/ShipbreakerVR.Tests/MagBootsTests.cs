@@ -257,6 +257,16 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void WithTheEyesHeightAsTrackedTheHeadIsAsHighAboveTheGamesFloorAsAboveTheRealOne()
+        {
+            // Standing with the eyes at 1.58 in a suit with them at 1.82; kneeling, the head 0.70 above the real floor.
+            var lowered = VrMagBoots.Lowered(1.58f - 0.70f, 1.82f, 1.58f);
+            Assert.Equal(0.70f, 1.82f - lowered, 3);
+            Assert.True(VrMagBoots.PlausibleEyes(1.58f));
+            Assert.False(VrMagBoots.PlausibleEyes(0.3f));
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));

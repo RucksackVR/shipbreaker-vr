@@ -2981,3 +2981,12 @@ and bending forward should go down to the floor, "in the game as for real". And 
   floor, none built: the runtime's floor (origin mode Floor, or a stage space located beside the view's own, as
   VrBodyTrackingFeature calls the runtime), a hand laid on the floor once, or the arms' span (see the memory
   note on the height calibration). With the floor known the setting is not needed.
+- The floor as tracked (2026-12-11). Raik's log of the evening before has, from the local view-jump trace, "the
+  runtime's tracking origin (mode Floor)": on his Quest 3 over Virtual Desktop the tracked heights are measured
+  from the real floor after all (the note above said otherwise; the mod never sets the mode, the runtime or the
+  game does). So the player's standing eye height is simply how high the head stood with the boots on (`standY`),
+  and `RealEyes` takes that while `VrXr.FloorTracked` (asked every 5 s) and the height is a player's (1.1 to 2.2 m).
+  Crouched past the ramp the head is then exactly as high above the game's floor as above the real one, whatever
+  the player's height and even if he did not stand tall when it was taken. Steuerung/Koerpergroesse is only the
+  fallback for a runtime without the floor; its row in the options is gray while the floor is tracked. The 10 s
+  line says "as tracked" or "by the height set". Untested in the headset.

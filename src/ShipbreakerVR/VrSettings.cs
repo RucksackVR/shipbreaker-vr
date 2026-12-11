@@ -484,8 +484,8 @@ namespace ShipbreakerVR
                 range: Between(0.4f, 1.4f));
             // Raik (2026-12-10): crouching on the boots, the game's floor was lower than the real one (VrMagBoots.Lowered).
             BodyHeight = Bind("Steuerung", "Koerpergroesse", 175f,
-                ("Your real height in centimeters. The suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor exactly when your hands reach the real one.",
-                    "Deine echte Körpergröße in Zentimetern. Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln genau dann am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
+                ("Only used if your headset does not report where the floor is. Your real height in centimeters: the suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor when your hands reach the real one.",
+                    "Wird nur gebraucht, wenn dein Headset den Boden nicht meldet. Deine echte Körpergröße in Zentimetern: Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
                 range: Between(140f, 210f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
