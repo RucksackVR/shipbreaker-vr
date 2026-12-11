@@ -349,5 +349,46 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(0f, VrMagBoots.BendAngle(0.75f, 0.6f, VrMagBoots.KneelHipFloor(0f)), 3);
             Assert.True(VrMagBoots.BendAngle(0.75f, 0.6f, VrMagBoots.KneelHipFloor(1f)) > 15f);
         }
+
+        // A real jump leaves standing tall where it was: after landing the body stands, it does not kneel.
+        [Fact]
+        public void ARealJumpDoesNotRaiseStandingTall()
+        {
+            var airborne = -1f;
+            var standing = 1.65f;
+            // Up past standing tall at 2 m/s, 30 cm high, down again within half a second.
+            foreach (var head in new[] { 1.70f, 1.85f, 1.95f, 1.85f, 1.70f })
+            {
+                standing = VrMagBoots.StandingTall(standing, head, 0.1f, 2f, ref airborne);
+                Assert.Equal(1.65f, standing, 4);
+                Assert.True(airborne >= 0f);
+            }
+            // Landed, the knees giving a little: standing tall as before (it only eases down as it always does).
+            standing = VrMagBoots.StandingTall(standing, 1.60f, 0.1f, -2f, ref airborne);
+            Assert.InRange(standing, 1.64f, 1.65f);
+            Assert.True(airborne < 0f);
+        }
+
+        // Standing up or stretching, slower than a jump, raises standing tall at once as before.
+        [Fact]
+        public void StandingUpSlowlyRaisesStandingTall()
+        {
+            var airborne = -1f;
+            Assert.Equal(1.7f, VrMagBoots.StandingTall(1.65f, 1.7f, 0.1f, 0.5f, ref airborne), 4);
+            Assert.True(airborne < 0f);
+        }
+
+        // A head that stays up after what began as a jump stands that tall after all.
+        [Fact]
+        public void AHeadThatStaysUpStandsThatTall()
+        {
+            var airborne = -1f;
+            var standing = 1.2f;
+            for (var i = 0; i < 9; i++) standing = VrMagBoots.StandingTall(standing, 1.65f, 0.1f, i == 0 ? 2f : 0f, ref airborne);
+            Assert.Equal(1.2f, standing, 4);
+            standing = VrMagBoots.StandingTall(standing, 1.65f, 0.1f, 0f, ref airborne);
+            Assert.Equal(1.65f, standing, 4);
+            Assert.True(airborne < 0f);
+        }
     }
 }

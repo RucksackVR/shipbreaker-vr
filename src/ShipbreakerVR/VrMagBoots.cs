@@ -156,6 +156,18 @@ namespace ShipbreakerVR
         private const float StandBand = 0.12f;
         // m/s: how fast standing tall comes down to a head a little below it.
         private const float StandRelax = 0.03f;
+        // A real jump (Raik, 2026-12-11: standing on the boots he jumped, the body stayed on the floor, and after
+        // landing he stood there kneeling by the jump's height, as the head's highest point had become standing tall;
+        // "the body could really come off the floor with the jump, in spite of the boots, for the fun of it"). A head
+        // rising past standing tall at JumpSpeed (m/s) or faster is one: standing tall stays, and body and feet go up
+        // with the head until it is back down. A jump of 10 cm leaves the floor at 1.4 m/s; standing up or on tiptoe is
+        // slower, and a hop below that leaves standing tall within StandBand, which comes down by itself. A head still
+        // up there after JumpTime (a jump of 40 cm is in the air for 0.6 s) stands that tall after all.
+        private const float JumpSpeed = 1.2f;
+        private const float JumpTime = 0.9f;
+        // The toes point down in the air, in degrees, fully from this high (m).
+        private const float JumpToes = 20f;
+        private const float JumpToesBy = 0.08f;
         private const float ReseatFurther = 1.2f;
         private const float MostBend = 85f;
         private const float CrouchFull = 0.45f;
@@ -254,6 +266,13 @@ namespace ShipbreakerVR
         private static Vector3 eyeOffset;
         private static bool eyeKnown;
         private static float standY;
+        // A real jump: its seconds so far (below 0: none), the head's speed upwards and last height in the tracking
+        // space, how far body and feet are off the floor with it (world), and its highest point for the log.
+        private static float airborne = -1f;
+        private static float rising;
+        private static float lastY;
+        private static float jumpLift;
+        private static float jumpPeak;
         private static bool standKnown;
         private static float crouch;
         private static float standHeight = 1.75f;
@@ -534,6 +553,29 @@ namespace ShipbreakerVR
             return standing - head < StandBand ? Mathf.MoveTowards(standing, head, StandRelax * dt) : standing;
         }
 
+        // The same with a real jump: `rising` is the head's speed upwards in m/s, `airborne` the seconds the jump has
+        // lasted (below 0: none). In a jump standing tall stays as it is.
+        internal static float StandingTall(float standing, float head, float dt, float rising, ref float airborne)
+        {
+            if (airborne >= 0f)
+            {
+                airborne += dt;
+                if (head <= standing) airborne = -1f;
+                else if (airborne > JumpTime)
+                {
+                    airborne = -1f;
+                    return head;
+                }
+                else return standing;
+            }
+            else if (head > standing && rising >= JumpSpeed)
+            {
+                airborne = 0f;
+                return standing;
+            }
+            return StandingTall(standing, head, dt);
+        }
+
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
@@ -551,13 +593,27 @@ namespace ShipbreakerVR
                 eyeOffset = eye - player.position;
                 eyeKnown = true;
                 var y = vr.transform.localPosition.y;
+                var passed = Time.unscaledDeltaTime;
                 if (!standKnown || !On)
                 {
                     standY = y;
                     standKnown = true;
+                    airborne = -1f;
+                    rising = 0f;
                 }
-                else standY = StandingTall(standY, y, Time.unscaledDeltaTime);
+                else
+                {
+                    if (passed > 1e-5f) rising = Mathf.Lerp(rising, (y - lastY) / passed, 0.5f);
+                    var before = airborne;
+                    standY = StandingTall(standY, y, passed, rising, ref airborne);
+                    if (airborne >= 0f) jumpPeak = Mathf.Max(jumpPeak, y - standY);
+                    if (before < 0f && airborne >= 0f) jumpPeak = 0f;
+                    else if (before >= 0f && airborne < 0f && logs++ < 200)
+                        Plugin.Log.LogInfo($"Magnetic boots: a real jump, the head {jumpPeak * 100f:0} cm above standing tall at most, {before:0.00} s long{(y > standY - 1e-4f && y >= standY ? "; the head stayed up, it stands that tall now" : "")}");
+                }
+                lastY = y;
                 crouch = Mathf.Max(standY - y, 0f) * VrCamera.WorldScale;
+                jumpLift = airborne >= 0f ? Mathf.Max(y - standY, 0f) * VrCamera.WorldScale : 0f;
             }
             if (!VrXr.IsRunning || !VrSettings.MagBoots.Value || player == null)
             {
@@ -725,7 +781,8 @@ namespace ShipbreakerVR
             // Where the head would be standing tall: that point is held at standing height, so a real crouch stays one,
             // all the way down: the body never gives way upwards (the model bends instead, BendFor).
             // The body goes down a little more than the head, so the real floor is the game's (Lowered).
-            var held = Lowered(crouch, standHeight, RealEyes(scale));
+            // In a real jump the body goes up with the head (jumpLift).
+            var held = Lowered(crouch, standHeight, RealEyes(scale)) - jumpLift;
             Walk(player, eye + surfaceNormal * held, scale, Time.fixedDeltaTime);
             var ground = surfaceBody != null ? surfaceBody.GetPointVelocity(surfacePoint) : Vector3.zero;
             var height = Vector3.Dot(eye - surfacePoint, surfaceNormal);
@@ -1049,7 +1106,7 @@ namespace ShipbreakerVR
             if (kneeDown >= 0 && kneel > 0f) return 0f;
             if (!foot.Placed || foot.Stepping || !Joint(Upper[i], out _, out var hip)) return 0f;
             // The hips as they are without the sag they have now.
-            var from = hip + up * sag - (World(foot.Local) + up * soleWorld);
+            var from = hip + up * sag - (World(foot.Local) + up * (soleWorld + jumpLift));
             var height = Vector3.Dot(from, up);
             return ReachSag(height, (from - up * height).magnitude, legLength * ReachStraight);
         }
@@ -1266,7 +1323,7 @@ namespace ShipbreakerVR
             }
             else if (foot.Stepping)
             {
-                sole = StepPoint(World(foot.FromLocal), foot.To, up, foot.Lift, foot.T);
+                sole = StepPoint(World(foot.FromLocal), foot.To, up, foot.Lift, foot.T) + up * jumpLift;
                 forward = Vector3.Slerp(foot.FromForward, foot.ToForward, Mathf.Clamp01(foot.T));
                 footUp = Vector3.Slerp(Known(foot.FromUp, up), Known(foot.ToUp, up), Mathf.Clamp01(foot.T)).normalized;
                 // The toes down as the foot leaves, up as it comes down heel first.
@@ -1275,9 +1332,11 @@ namespace ShipbreakerVR
             else
             {
                 // Where it was set down, not on the plane followed: on a step or the plate before a bend it stays there.
-                sole = World(foot.Local);
+                // In a real jump off the floor with the body, the toes down.
+                sole = World(foot.Local) + up * jumpLift;
                 forward = foot.Forward;
                 footUp = Known(foot.Up, up);
+                pitch = JumpToes * Mathf.Clamp01(jumpLift / (JumpToesBy * scale));
             }
             forward = Vector3.ProjectOnPlane(forward, up);
             if (forward.sqrMagnitude < 1e-6f) forward = feetForward;
