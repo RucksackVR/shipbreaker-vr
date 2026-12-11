@@ -171,6 +171,7 @@ namespace ShipbreakerVR
         private const float ReseatFurther = 1.2f;
         private const float MostBend = 85f;
         private const float CrouchFull = 0.45f;
+        private const float CrouchFullHips = 0.55f;
         // 3 and 9 cm until 2026-12-11 (Raik, watching the walk at the mirror: "as soon as he starts to walk he goes
         // down a little in the knees and the hips, that looks a little unnatural; see that he stays more upright
         // walking"). The stride's reach comes from the foot left behind instead, which rolls onto its ball (HeelFor).
@@ -304,6 +305,10 @@ namespace ShipbreakerVR
         // Which leg kneels (0 left, 1 right, -1 none) and how far down that knee is, 0 to 1; the thigh's length.
         private static int kneeDown = -1;
         private static float kneel;
+        // How far the model's hips are below where they stand with straight legs, in the world, without the walking
+        // sag; and whether known this frame (LateUpdate).
+        private static float hipsDown;
+        private static bool hipsDownKnown;
         // How far a hand reaches down to the floor, 0 to 1, smoothed (1 where that is not known).
         private static float reachingDown = 1f;
         private static float thighLength;
@@ -894,8 +899,17 @@ namespace ShipbreakerVR
             frame = carrier;
         }
 
-        // How far down the crouch is, 0 standing to 1 at CrouchFull.
-        private static float Crouched => Mathf.Clamp01(crouch / (CrouchFull * VrCamera.WorldScale));
+        // How far down the crouch is, 0 standing to 1: by how far the model's hips are below where they stand (hipsDown),
+        // not by the head. Until 2026-12-11 it went by the head, as the knee going down did: bending forward, the head
+        // down and the hips up, counted as crouching, so the walk slowed, the steps got slow and low, the knees turned
+        // out, and the feet no longer stayed below the hips of a body bent over (FeetStay). Raik that day: "see whether
+        // anything hangs on the head that should hang on the hips". Without the hips known, by the head as before.
+        private static float Crouched => hipsDownKnown && Attached ? CrouchedBy(hipsDown / VrCamera.WorldScale) : Mathf.Clamp01(crouch / (CrouchFull * VrCamera.WorldScale));
+
+        // The crouch from 0 to 1 by how far the hips are down, in meters: full at CrouchFullHips, which is how far the
+        // hips are down with the head CrouchFull down and the body upright (the body goes down more than the head,
+        // Lowered).
+        internal static float CrouchedBy(float hipsDown) => Mathf.Clamp01(hipsDown / CrouchFullHips);
 
         // The left stick walks: along where the head looks, flattened onto the surface; up to speed and down again over
         // half a second or so, slower crouched.
@@ -1067,6 +1081,12 @@ namespace ShipbreakerVR
             VrSuitLocal.UpdateJoints();
             var scale = VrCamera.WorldScale;
             Measure(vr, up, cam, scale, dt);
+            hipsDownKnown = false;
+            if (Attached && heightKnown && Joint(Upper[0], out _, out var hipLeft) && Joint(Upper[1], out _, out var hipRight))
+            {
+                hipsDown = Mathf.Max(legLength * Straight + soleWorld - (Vector3.Dot((hipLeft + hipRight) * 0.5f - surfacePoint, up) + sag), 0f);
+                hipsDownKnown = true;
+            }
             var moving = Attached && (wanted.sqrMagnitude > 1e-6f || walk.magnitude > 0.05f * scale);
             if (wasMoving && !moving) stoppedAt = Time.time;
             wasMoving = moving;
@@ -1097,7 +1117,7 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, the real eyes {RealEyes(scale) / scale:0.00} above the floor {(FloorKnown ? "as tracked" : "by the height set")}; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, the real eyes {RealEyes(scale) / scale:0.00} above the floor {(FloorKnown ? "as tracked" : "by the height set")}; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}, the hips {(hipsDownKnown ? (hipsDown / scale * 100f).ToString("0") : "-")} cm down), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
                 fellShort = reachedBy = 0f;
             }
         }

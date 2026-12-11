@@ -463,5 +463,17 @@ namespace ShipbreakerVR.Tests
             // Forward, the same 3 degrees are nothing.
             Assert.Equal(0f, VrBodyTracking.Soft(3f, 4f, 12f), 4);
         }
+
+        // How far crouched goes by the hips: bent forward with the hips up is not crouched at all.
+        [Fact]
+        public void CrouchedGoesByTheHips()
+        {
+            Assert.Equal(0f, VrMagBoots.CrouchedBy(0f), 4);
+            Assert.Equal(1f, VrMagBoots.CrouchedBy(0.55f), 4);
+            Assert.Equal(1f, VrMagBoots.CrouchedBy(0.9f), 4);
+            Assert.InRange(VrMagBoots.CrouchedBy(0.25f), 0.4f, 0.5f);
+            // The head 45 cm down with the body upright takes the hips of a suit 1.83 tall, worn by eyes at 1.67, that far down.
+            Assert.InRange(VrMagBoots.Lowered(0.45f, 1.83f, 1.67f), 0.5f, 0.6f);
+        }
     }
 }
