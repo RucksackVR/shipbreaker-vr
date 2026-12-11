@@ -157,16 +157,30 @@ namespace ShipbreakerVR.Tests
         public void AStraightLegReachesLittleAndASaggingHipMore()
         {
             var straight = VrMagBoots.StrideReach(0.78f, 0.77f);
-            var sagging = VrMagBoots.StrideReach(0.78f, 0.77f - VrMagBoots.Sag(0.8f));
+            var sagging = VrMagBoots.StrideReach(0.78f, 0.77f - 0.04f);
             Assert.InRange(straight, 0.05f, 0.15f);
             Assert.True(sagging > straight + 0.08f);
-            // Enough for the stride of that speed, with the foot left behind on its ball: ahead as far as a flat foot
-            // reaches, behind as far as one on its ball does.
-            var behind = VrMagBoots.TrailReach(0.78f, 0.77f - VrMagBoots.Sag(0.8f), 0.16f, 0.16f);
-            Assert.True(sagging + behind >= 2f * 0.8f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(0.8f)));
-            // And at the fastest walk.
-            var fast = VrMagBoots.StrideReach(0.78f, 0.77f - VrMagBoots.Sag(1.4f)) + VrMagBoots.TrailReach(0.78f, 0.77f - VrMagBoots.Sag(1.4f), 0.16f, 0.16f);
-            Assert.True(fast >= 2f * 1.4f * VrMagBoots.HalfStance(VrMagBoots.SwingTime(1.4f)) * 0.9f);
+        }
+
+        // Walking, the hips stay up: where the stride of a natural step would be longer than the legs reach, the
+        // steps get quicker instead, and only what the quickest step does not cover takes the hips down.
+        [Fact]
+        public void WalkingFastTheStepsGetQuickerNotTheHipsLower()
+        {
+            // The suit: 0.787 from hip to ankle, standing with the hips 0.775 above the ankle, ankle and ball 0.16.
+            const float leg = 0.787f, hips = 0.775f, ankle = 0.162f, ball = 0.16f;
+            var reach = VrMagBoots.StrideReach(leg, hips) + VrMagBoots.TrailReach(leg, hips, ankle, ball);
+            // A slow walk keeps its natural step.
+            Assert.Equal(VrMagBoots.SwingTime(0.5f), VrMagBoots.SwingFor(0.5f, reach), 4);
+            // A fast one steps quicker, and its stride is within the legs' reach.
+            var swing = VrMagBoots.SwingFor(1.25f, reach);
+            Assert.True(swing < VrMagBoots.SwingTime(1.25f));
+            Assert.True(swing >= 0.24f);
+            Assert.True(2f * 1.25f * VrMagBoots.HalfStance(swing) <= reach || swing <= 0.2401f);
+            // The hips come down no more than 3 cm even at the fastest walk, and not at all at a slow one.
+            Assert.Equal(0f, VrMagBoots.WalkSag(0.5f, leg, hips, ankle, ball), 4);
+            Assert.InRange(VrMagBoots.WalkSag(1.4f, leg, hips, ankle, ball), 0f, 0.03f);
+            Assert.True(VrMagBoots.Sag(1.4f) <= 0.0151f);
         }
 
         [Fact]

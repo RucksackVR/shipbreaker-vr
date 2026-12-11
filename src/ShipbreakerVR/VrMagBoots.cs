@@ -177,10 +177,21 @@ namespace ShipbreakerVR
         // 3 and 9 cm until 2026-12-11 (Raik, watching the walk at the mirror: "as soon as he starts to walk he goes
         // down a little in the knees and the hips, that looks a little unnatural; see that he stays more upright
         // walking"). The stride's reach comes from the foot left behind instead, which rolls onto its ball (HeelFor).
-        private const float SagSlow = 0.015f;
-        private const float SagFast = 0.04f;
+        // 1.5 to 4 cm after that, and Raik again, 2026-12-12: "walking, he still sags a few centimeters now and then; it
+        // looks odd from outside, and in first person too the body goes down 3, 4 centimeters again and again". That was
+        // this sag coming and going with each walk, and the hips coming down further whenever a leg did not reach its
+        // foot (ReachSag). The suit's legs are short (0.79 m from hip to ankle): at 1.25 m/s a stride of a natural
+        // step time needs the hips 4 to 5 cm down. Now the hips stay up (at most 1.5 cm, at the fastest walk) and the
+        // steps get shorter and quicker instead, as far as the legs reach (SwingFor); what even the quickest step does
+        // not cover is the only sag left (WalkSag).
+        private const float SagSlow = 0f;
+        private const float SagFast = 0.015f;
         // How far a planted foot's heel comes up at most, in degrees, for its leg to reach it from a hip gone ahead.
-        private const float MostWalkHeel = 30f;
+        private const float MostWalkHeel = 40f;
+        // A stride is planned this much shorter than the legs reach, and a foot is no quicker in the air than MinSwing.
+        private const float StrideMargin = 1.1f;
+        private const float MinSwing = 0.24f;
+        private const float MostWalkSag = 0.07f;
         // m/s².
         private const float WalkSpeedUp = 1.3f;
         private const float WalkSlowDown = 1.8f;
@@ -323,6 +334,9 @@ namespace ShipbreakerVR
         private static float stepToldNext;
         private static float fellShort;
         private static float reachedBy;
+        private static int dips;
+        private static bool dipping;
+        private static float dipMost;
         private static Vector3 walk;
         private static Vector3 wanted;
         private static bool starting;
@@ -489,6 +503,34 @@ namespace ShipbreakerVR
         {
             HeelAnkle(MostWalkHeel, ankle, ball, out var back, out var up);
             return Mathf.Sqrt(Mathf.Max(leg * leg - (height - (up - ankle)) * (height - (up - ankle)), 0f)) * 0.95f + (ball - back);
+        }
+
+        // How long a foot is in the air walking at `speed` (m/s) with legs that reach `reach` meters in all, ahead of
+        // the hip and behind it: the natural time for the speed, or less where the stride of that time would be longer
+        // than the legs reach (a foot stands for the other's swing and two rests, so ahead and behind together are the
+        // speed times the swing and two rests).
+        internal static float SwingFor(float speed, float reach)
+        {
+            var natural = SwingTime(speed);
+            if (speed <= 0.02f) return natural;
+            return Mathf.Clamp(reach / (StrideMargin * speed) - 2f * StepRest, MinSwing, natural);
+        }
+
+        // How far the hips have to come down walking at `speed` so that even the quickest step is covered: 0 where the
+        // legs reach as they are. `hipHeight` above the flat ankle, all in meters at world scale 1.
+        internal static float WalkSag(float speed, float leg, float hipHeight, float ankle, float ball)
+        {
+            if (speed <= 0.02f) return 0f;
+            var need = StrideMargin * speed * (MinSwing + 2f * StepRest);
+            if (StrideReach(leg, hipHeight) + TrailReach(leg, hipHeight, ankle, ball) >= need) return 0f;
+            float low = 0f, high = MostWalkSag;
+            for (var n = 0; n < 10; n++)
+            {
+                var mid = (low + high) * 0.5f;
+                if (StrideReach(leg, hipHeight - mid) + TrailReach(leg, hipHeight - mid, ankle, ball) >= need) high = mid;
+                else low = mid;
+            }
+            return high;
         }
 
         // How far the hips sag walking at this speed (m/s), in meters at world scale 1.
@@ -1143,10 +1185,19 @@ namespace ShipbreakerVR
             if (wasMoving && !moving) stoppedAt = Time.time;
             wasMoving = moving;
             // The sag for the speed asked for, so the first stride already has its reach.
-            var sagFor = moving ? Sag(Mathf.Max(walk.magnitude, wanted.magnitude) / scale) * scale : 0f;
+            var pace = Mathf.Max(walk.magnitude, wanted.magnitude) / scale;
+            var sagFor = moving ? Mathf.Max(Sag(pace), WalkSag(pace, legLength / scale, (legLength * Straight - (hipsDownKnown ? hipsDown : 0f)) / scale, soleWorld / scale, (BallOf[0] > 0f ? BallOf[0] : BallGuess * scale) / scale)) * scale : 0f;
             // And never less than the legs need to reach both feet where they stand: quickly down, slowly up.
             var reach = Attached ? Mathf.Min(Mathf.Max(HipsDownFor(0, up), HipsDownFor(1, up)), MostReachSag * scale) : 0f;
             reachedBy = Mathf.Max(reachedBy, reach);
+            // For the log: how often and how far the hips dipped below the walking sag while walking.
+            if (moving && reach > sagFor + 0.01f * scale)
+            {
+                if (!dipping) dips++;
+                dipping = true;
+                dipMost = Mathf.Max(dipMost, reach - sagFor);
+            }
+            else dipping = false;
             if (!Attached) sag = 0f;
             else if (reach > sag && reach > sagFor) sag = Mathf.MoveTowards(sag, reach, ReachSagSpeed * scale * dt);
             else sag = Mathf.MoveTowards(sag, Mathf.Max(sagFor, reach), SagFast * scale * dt / SagTime);
@@ -1169,8 +1220,9 @@ namespace ShipbreakerVR
             {
                 nextLog = Time.unscaledTime + 10f;
                 logs++;
-                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, the real eyes {RealEyes(scale) / scale:0.00} above the floor {(FloorKnown ? "as tracked" : "by the height set")}; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}, the hips {(hipsDownKnown ? (hipsDown / scale * 100f).ToString("0") : "-")} cm down), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach");
-                fellShort = reachedBy = 0f;
+                Plugin.Log.LogInfo($"Magnetic boots: standing height {standHeight / scale:0.00}, the head {crouch / scale * 100f:0} cm below standing tall (the body {Lowered(crouch, standHeight, RealEyes(scale)) / scale * 100f:0}, the real eyes {RealEyes(scale) / scale:0.00} above the floor {(FloorKnown ? "as tracked" : "by the height set")}; the legs take {MostCrouch(legLength, MinHip * scale) / scale * 100f:0}, the hips {(hipsDownKnown ? (hipsDown / scale * 100f).ToString("0") : "-")} cm down), walking {walk.magnitude / scale:0.00} of {wanted.magnitude / scale:0.00} m/s, feet {Vector3.Distance(World(FootAt[0].Local), World(FootAt[1].Local)) / scale * 100f:0} cm apart; tracked heights: head {vr.transform.localPosition.y:0.00} (standing tall {standY:0.00}), {TrackedHands()}; since the last line a leg fell at most {fellShort / scale * 100f:0.0} cm short of its foot and the hips came down {reachedBy / scale * 100f:0.0} cm for the legs to reach; walking they dipped {dips} times, at most {dipMost / scale * 100f:0.0} cm");
+                fellShort = reachedBy = dipMost = 0f;
+                dips = 0;
             }
         }
 
@@ -1360,7 +1412,9 @@ namespace ShipbreakerVR
             // Sideways the steps are short and quick.
             var going = wanted.sqrMagnitude > 1e-6f ? wanted : walk;
             var sideways = going.sqrMagnitude > 1e-8f ? Mathf.Abs(Vector3.Dot(going.normalized, Vector3.Cross(up, feetForward))) : 0f;
-            var swing = Mathf.Lerp(SwingTime(speed / scale), SideSwing, sideways) + 0.1f * Crouched;
+            // No longer in the air than the legs' reach allows at this speed (SwingFor): shorter, quicker steps
+            // instead of the hips coming down.
+            var swing = Mathf.Lerp(SwingFor(speed / scale, (Reaching(i, up) + Trailing(i, up, scale)) / scale), SideSwing, sideways) + 0.1f * Crouched;
             var offset = Vector3.ProjectOnPlane(World(foot.Local) - home, up);
             var otherOffset = other.Placed ? Vector3.ProjectOnPlane(World(other.Local) - Home(1 - i, up, scale), up) : Vector3.zero;
             float need, otherNeed;
@@ -1376,6 +1430,12 @@ namespace ShipbreakerVR
                 // Half a stride behind, or well off to the side (a foot ahead of its hip has just landed there).
                 var aside = offset + way * need;
                 go = need >= half * 0.85f || aside.magnitude > AsideWalking * scale;
+                // A foot its leg no longer reaches, even on its ball, lifts at once (the hips would come down for it).
+                if (!go && need > 0f && HipsDownFor(i, up) > sag + 0.005f * scale)
+                {
+                    go = true;
+                    otherNeed = float.MinValue;
+                }
                 // The first step of a walk at once, with the foot on the side walked to (else the one that rested longer).
                 if (!go && starting)
                 {
