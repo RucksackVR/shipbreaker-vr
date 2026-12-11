@@ -290,7 +290,9 @@ namespace ShipbreakerVR.Tests
             var knee = hipHeight + thigh * Mathf.Sin(rise * Mathf.Deg2Rad);
             var ankleHeight = ankle * Mathf.Cos(heel * Mathf.Deg2Rad) + ball * Mathf.Sin(heel * Mathf.Deg2Rad);
             Assert.Equal(knee, ankleHeight + shin * Mathf.Cos(lean * Mathf.Deg2Rad), 2);
-            Assert.InRange(heel, 0f, 45f);
+            Assert.InRange(heel, 0f, 35f);
+            // The knee is never bent more than 160 degrees: the shin at most 70 forward of a level thigh.
+            Assert.InRange(lean, 0f, 70.01f);
         }
 
         [Fact]

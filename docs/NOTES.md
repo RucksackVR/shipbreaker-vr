@@ -3028,3 +3028,10 @@ and bending forward should go down to the floor, "in the game as for real". And 
     or pushed against the way walked (`WalkRate`), so in 0.13 s and 5 cm; the feet finish their steps.
   Untested in the headset. If the hip's turning outwards (32 degrees) and the set-up pose stay, tell the models
   chat: its binding search has spreading up to 22 and turning up to 20 degrees so far.
+- The models chat on the set-up pose (2026-12-11, measured in its Blender copy): the suit's binding "Spiel 7" holds
+  well up to a knee bent 160 degrees, at 170 cloth stretched over threefold goes from 1.2 % to 5.1 %; a binding
+  searched anew with the pose's angles lies ready as a draft ("Spiel 8 Entwurf", not handed over, not to be
+  installed until Raik has seen the pose and it stays). Above 160 the stretch over the knee pad rises steeply and
+  the binding can do little; foot and ankle are not part of its search. So the heel lifts at most 35 degrees
+  instead of 45 (`MostHeelLift`): the knee stays at 160, and at the lowest the hips go kneeling (35 cm) the knee
+  comes up 6 degrees instead. In the code since this note; the build installed at 19:06 still has 45.

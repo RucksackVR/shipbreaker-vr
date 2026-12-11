@@ -99,7 +99,10 @@ namespace ShipbreakerVR
         private const float KneelOut = 32f;
         private const float KneelToeOut = 15f;
         private const float FlatLean = 35f;
-        private const float MostHeelLift = 45f;
+        // 35, not 45: with the shin 80 degrees forward the knee is bent 170 degrees, and the models chat measured
+        // (2026-12-11) that the suit's cloth above the knee pad stretches steeply beyond 160; at 35 the knee stays at
+        // 160 and comes up 6 degrees at the lowest the hips go kneeling.
+        private const float MostHeelLift = 35f;
         private const float BallGuess = 0.16f;
         private const float KneelBand = 0.03f;
         private const float KneelTime = 0.45f;
