@@ -1102,6 +1102,10 @@ namespace ShipbreakerVR
             }
         }
 
+        // A knee goes down once the hips are low enough for it to reach the floor, and stays down a little higher.
+        internal static bool KneeGoesDown(float hipHeight, float thigh, float kneeLift, float band, bool isDown) =>
+            hipHeight < thigh + kneeLift + (isDown ? band : -band);
+
         // The second crouch stage: once the body is low enough for a knee to reach the floor, the knee on the side of
         // the lower hand (the arm reaching down) goes down, over KneelTime, and comes up again a little higher than it
         // went down.
@@ -1110,13 +1114,18 @@ namespace ShipbreakerVR
             var down = false;
             if (Attached && heightKnown && thighLength > 0f)
             {
-                var from = KneelFrom(legLength * Straight + soleWorld, thighLength, KneeLift * scale);
+                // By how high the model's hips are, not by how far the head is down: bending forward takes the head down
+                // and leaves the hips up (Raik, 2026-12-11: "bending forward or kneeling down a little, the first knee
+                // folds all the way, too early; my hips have to be a good deal lower for that to make sense").
                 var held = Lowered(crouch, standHeight, RealEyes(scale));
-                down = held > from + (kneeDown >= 0 ? -KneelBand : KneelBand) * scale;
+                var hipHeight = legLength * Straight + soleWorld - held;
+                if (Joint(Upper[0], out _, out var hipLeft) && Joint(Upper[1], out _, out var hipRight))
+                    hipHeight = Vector3.Dot((hipLeft + hipRight) * 0.5f - surfacePoint, surfaceNormal);
+                down = KneeGoesDown(hipHeight, thighLength, KneeLift * scale, KneelBand * scale, kneeDown >= 0);
                 if (down && kneeDown < 0)
                 {
                     kneeDown = LowerHand();
-                    if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: down on the {(kneeDown == 0 ? "left" : "right")} knee, the body {held / scale * 100f:0} cm below standing (a knee reaches the floor from {from / scale * 100f:0})");
+                    if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: down on the {(kneeDown == 0 ? "left" : "right")} knee, the hips {hipHeight / scale * 100f:0} cm above the surface (a knee reaches it from {(thighLength + KneeLift * scale) / scale * 100f:0}), the body {held / scale * 100f:0} cm below standing");
                 }
             }
             kneel = Mathf.MoveTowards(kneel, down ? 1f : 0f, dt / KneelTime);

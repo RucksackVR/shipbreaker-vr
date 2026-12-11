@@ -57,6 +57,11 @@ namespace ShipbreakerVR
         // measured -5 to 0 degrees. With 8 degrees less the suit's hips went 7 to 12 cm along with the head.
         private const float LeanFrom = 4f;
         private const float LeanFull = 12f;
+        // To the chest's side the tilt counts sooner (Raik, 2026-12-11, after the first try: "the bend to the side can
+        // begin a few degrees earlier, really at a few degrees, if the sensors manage"): standing straight the spine
+        // was 0 to 3 degrees to a side in his pictures, where forward it was -5 to 0.
+        private const float SideFrom = 1f;
+        private const float SideFull = 5f;
         private const float LeanMost = 75f;
         private static bool known;
         private static int frame = -10;
@@ -196,12 +201,28 @@ namespace ShipbreakerVR
         {
             if (!spineKnown || !known || !Wanted || Time.frameCount - frame > 30) return Quaternion.identity;
             var angle = Vector3.Angle(Vector3.up, spine);
+            var towards = spine;
             var bent = LeanAngle(angle);
-            if (bent <= 0f) return Quaternion.identity;
-            var axis = Vector3.Cross(Vector3.up, spine);
+            // Forward and to the chest's side each with its own way in (not bent past level: then as one).
+            if (spine.y > 0.2f)
+            {
+                var turn = Quaternion.AngleAxis(body, Vector3.up);
+                var ahead = turn * Vector3.forward;
+                var right = turn * Vector3.right;
+                var forward = Soft(Mathf.Atan2(Vector3.Dot(spine, ahead), spine.y) * Mathf.Rad2Deg, LeanFrom, LeanFull);
+                var side = Soft(Mathf.Atan2(Vector3.Dot(spine, right), spine.y) * Mathf.Rad2Deg, SideFrom, SideFull);
+                towards = Vector3.up + ahead * Mathf.Tan(forward * Mathf.Deg2Rad) + right * Mathf.Tan(side * Mathf.Deg2Rad);
+                bent = Mathf.Min(Vector3.Angle(Vector3.up, towards), LeanMost);
+            }
+            if (bent <= 0.01f) return Quaternion.identity;
+            var axis = Vector3.Cross(Vector3.up, towards);
             if (axis.sqrMagnitude < 1e-8f) return Quaternion.identity;
             return Quaternion.AngleAxis(bent, axis.normalized);
         }
+
+        // A tilt of `angle` degrees (either way) as it counts: nothing up to `from`, all of it from `full` on.
+        internal static float Soft(float angle, float from, float full) =>
+            angle * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, full, Mathf.Abs(angle)));
 
         // By how many degrees a spine tilted by `angle` bends the body.
         internal static float LeanAngle(float angle) =>

@@ -436,5 +436,32 @@ namespace ShipbreakerVR.Tests
             // No jump on the way in.
             for (var a = 0f; a < 20f; a += 0.5f) Assert.True(VrBodyTracking.LeanAngle(a + 0.5f) - VrBodyTracking.LeanAngle(a) < 1.6f);
         }
+
+        // A knee goes down by the hips' height: bent forward with the hips up it stays up.
+        [Fact]
+        public void AKneeGoesDownOnlyWithTheHipsLow()
+        {
+            // Bent forward, the head far down, the hips at 0.95: no knee.
+            Assert.False(VrMagBoots.KneeGoesDown(0.95f, 0.32f, 0.165f, 0.03f, false));
+            // The hips at the height a knee reaches the floor from, less the band: down.
+            Assert.False(VrMagBoots.KneeGoesDown(0.47f, 0.32f, 0.165f, 0.03f, false));
+            Assert.True(VrMagBoots.KneeGoesDown(0.45f, 0.32f, 0.165f, 0.03f, false));
+            // Down, it stays down a little higher.
+            Assert.True(VrMagBoots.KneeGoesDown(0.5f, 0.32f, 0.165f, 0.03f, true));
+            Assert.False(VrMagBoots.KneeGoesDown(0.53f, 0.32f, 0.165f, 0.03f, true));
+        }
+
+        // To the side the spine's tilt counts from a few degrees on, either way; forward later.
+        [Fact]
+        public void ATiltToTheSideCountsFromAFewDegrees()
+        {
+            Assert.Equal(0f, VrBodyTracking.Soft(1f, 1f, 5f), 4);
+            Assert.Equal(5f, VrBodyTracking.Soft(5f, 1f, 5f), 4);
+            Assert.Equal(-5f, VrBodyTracking.Soft(-5f, 1f, 5f), 4);
+            Assert.InRange(VrBodyTracking.Soft(3f, 1f, 5f), 1f, 2f);
+            Assert.Equal(19f, VrBodyTracking.Soft(19f, 1f, 5f), 4);
+            // Forward, the same 3 degrees are nothing.
+            Assert.Equal(0f, VrBodyTracking.Soft(3f, 4f, 12f), 4);
+        }
     }
 }
