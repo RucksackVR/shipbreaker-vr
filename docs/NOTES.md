@@ -3007,3 +3007,24 @@ and bending forward should go down to the floor, "in the game as for real". And 
   read them off the bones at run time instead). For the release `SUIT_DIR` of tools/build-release.sh is the folder
   `3d Modelle\Neuer Anzug mit Armen\Rumpf mit Originalarmen\Spiel 7`. Installed locally 2026-12-11, not yet seen
   in the headset.
+- Round 12 in the headset (Raik, 2026-12-11, dictated in the models chat and passed on, with pictures at the
+  kiosk's mirror). The log: "tracking origin Floor (supported: 3), no boundary", the head 1.67 to 1.69 standing
+  (the setting had assumed 1.64), the boots took hold with the soles 112 cm deep. The suit's new binding runs (19
+  joints the game lacks, none left out). His points, all about kneeling and walking:
+  - The set-up leg kneeling: "its thigh should be level so the knee points ahead, the foot then only on its ball,
+    the heel lifting; now the foot tries to be right under me and going lower the leg twists; the foot should be
+    a good way further out; the behind is a little too low, more bending forward." It was the crouch's leg: the
+    foot planted below the hip, so with the hips at 30 to 50 cm the knee stood up before the face. Now it has a
+    pose of its own (`SetUpLeg`, blended in with the knee going down): the thigh level and 32 degrees outwards, the
+    shin leaning forward up to 35 degrees with the foot flat, then the heel lifting up to 45 degrees with the shin
+    leaning on, the foot on its ball (the toes' bone stays flat); only with the hips below some 31 cm does the knee
+    come up. This suit's thigh is short (32 cm) and its shin long (47), so at the height the knee goes down (hips
+    49 cm) a level thigh already takes the shin 50 degrees forward and the heel 15 up: just what he describes.
+    The shin comes straight back from the knee, so the foot stands some 17 cm further out than the hip, about
+    under it lengthways. Kneeling neither foot steps; walking, both slide (15 % of the speed). The hips' floor
+    kneeling is 19 cm instead of 12, so the model bends forward sooner.
+  - "Going one way and then pushing the other, the body swings on far past the feet." The walk took 0.6 s to stop
+    from full speed (1.3 m/s²) and 0.44 s with the stick let go. Now it stops at 6 m/s² when the stick is let go
+    or pushed against the way walked (`WalkRate`), so in 0.13 s and 5 cm; the feet finish their steps.
+  Untested in the headset. If the hip's turning outwards (32 degrees) and the set-up pose stay, tell the models
+  chat: its binding search has spreading up to 22 and turning up to 20 degrees so far.

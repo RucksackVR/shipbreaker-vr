@@ -267,6 +267,46 @@ namespace ShipbreakerVR.Tests
         }
 
         [Fact]
+        public void LettingGoOrPushingBackStopsTheWalkAtOnce()
+        {
+            var ahead = new Vector3(0f, 0f, 0.8f);
+            Assert.True(VrMagBoots.WalkRate(ahead, Vector3.zero) >= 5f);
+            Assert.True(VrMagBoots.WalkRate(ahead, -ahead) >= 5f);
+            Assert.True(VrMagBoots.WalkRate(ahead * 0.5f, ahead) < 2f);
+            Assert.True(VrMagBoots.WalkRate(ahead, ahead * 0.5f) < 2f);
+        }
+
+        [Theory]
+        [InlineData(0.70f)]
+        [InlineData(0.58f)]
+        [InlineData(0.49f)]
+        [InlineData(0.40f)]
+        [InlineData(0.30f)]
+        [InlineData(0.20f)]
+        public void TheSetUpLegReachesFromItsHipToItsFoot(float hipHeight)
+        {
+            const float thigh = 0.32f, shin = 0.467f, ankle = 0.162f, ball = 0.16f;
+            VrMagBoots.SetUpLeg(hipHeight, thigh, shin, ankle, ball, out var rise, out var lean, out var heel);
+            var knee = hipHeight + thigh * Mathf.Sin(rise * Mathf.Deg2Rad);
+            var ankleHeight = ankle * Mathf.Cos(heel * Mathf.Deg2Rad) + ball * Mathf.Sin(heel * Mathf.Deg2Rad);
+            Assert.Equal(knee, ankleHeight + shin * Mathf.Cos(lean * Mathf.Deg2Rad), 2);
+            Assert.InRange(heel, 0f, 45f);
+        }
+
+        [Fact]
+        public void KneelingTheSetUpThighIsLevelAndTheHeelLifts()
+        {
+            VrMagBoots.SetUpLeg(0.49f, 0.32f, 0.467f, 0.162f, 0.16f, out var rise, out var lean, out var heel);
+            Assert.Equal(0f, rise, 3);
+            Assert.InRange(heel, 8f, 25f);
+            Assert.InRange(lean, 43f, 60f);
+            // Standing over it, the foot stays flat.
+            VrMagBoots.SetUpLeg(0.58f, 0.32f, 0.467f, 0.162f, 0.16f, out rise, out lean, out heel);
+            Assert.Equal(0f, heel, 3);
+            Assert.Equal(0f, rise, 3);
+        }
+
+        [Fact]
         public void BetweenAlikeSurfacesTheNearerWins()
         {
             Assert.True(VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f) > VrMagBoots.Score(Vector3.up, Vector3.up, 0.15f, 0.2f));

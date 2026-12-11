@@ -87,7 +87,20 @@ namespace ShipbreakerVR
         private const float KneeLift = 0.165f;
         private const float KneelAnkleLift = 0.1f;
         private const float KneelFootPitch = 175f;
-        private const float HipFloorKneeling = 0.12f;
+        private const float HipFloorKneeling = 0.19f;
+        // The other leg kneeling, the one set up (Raik, 2026-12-11, pictures at the mirror: "its thigh should be level
+        // so the knee points ahead, the foot then only on its ball, the heel lifting; now the foot tries to be right
+        // under me and the leg twists; the foot should be a good way further out; and the figure's behind is a little
+        // too low, more bending forward"). The thigh level, turned outwards by KneelOut; the shin leaning forward as
+        // far as the foot takes flat (FlatLean), then the heel lifts (to MostHeelLift) and the shin leans on with it;
+        // only below that the knee comes up. The shin comes straight back from the knee, so the foot stands outwards
+        // by as much as the knee does. The toes point outwards by KneelToeOut and stay flat. With that the hips'
+        // floor kneeling is 19 cm (12 before): the model bends forward sooner.
+        private const float KneelOut = 32f;
+        private const float KneelToeOut = 15f;
+        private const float FlatLean = 35f;
+        private const float MostHeelLift = 45f;
+        private const float BallGuess = 0.16f;
         private const float KneelBand = 0.03f;
         private const float KneelTime = 0.45f;
         private const float KneelSpeed = 0.15f;
@@ -125,6 +138,10 @@ namespace ShipbreakerVR
         // m/s².
         private const float WalkSpeedUp = 1.3f;
         private const float WalkSlowDown = 1.8f;
+        // The stick let go or pushed the other way: the body stops at once (Raik, 2026-12-11: "going one way and then
+        // pushing the other, the body swings on far past the feet; walking is so slow and the body's tension enough
+        // that it stands almost at once and only the feet finish their steps").
+        private const float WalkStop = 6f;
         private const float StickDeadzone = 0.2f;
         // The share of the walking speed left fully crouched, and of its sideways part.
         private const float CrouchedSpeed = 0.4f;
@@ -397,6 +414,57 @@ namespace ShipbreakerVR
         // Whether a surface found further on lies as the one stood on: turned no more than SameAs from it and no more
         // than `step` above or below.
         internal static bool LevelAgain(float angle, float heightOff, float step) => angle <= SameAs && Mathf.Abs(heightOff) <= step;
+
+        // How fast the walk changes, in m/s²: up to speed and down again as before, but to a stop at once when the
+        // stick is let go or pushed against the way walked.
+        internal static float WalkRate(Vector3 walk, Vector3 wanted)
+        {
+            if (wanted.sqrMagnitude < 1e-6f || Vector3.Dot(walk, wanted) < 0f) return WalkStop;
+            return wanted.sqrMagnitude >= walk.sqrMagnitude ? WalkSpeedUp : WalkSlowDown;
+        }
+
+        // The set-up leg kneeling, the hips `hipHeight` above the surface: how far the knee is above the hips (`rise`,
+        // degrees of the thigh's slope, 0 for a level thigh), how far the shin leans forward from upright (`lean`) and
+        // how far the heel is lifted (`heel`). `ankle`: the ankle above the sole; `ball`: the ball of the foot ahead of
+        // the ankle. The foot stands on its ball, so with the heel lifted the ankle is ankle·cos + ball·sin high.
+        internal static void SetUpLeg(float hipHeight, float thigh, float shin, float ankle, float ball, out float rise, out float lean, out float heel)
+        {
+            rise = heel = 0f;
+            if (hipHeight >= ankle + shin)
+            {
+                // The hips above the knee of an upright shin: the thigh slopes down to it.
+                lean = 0f;
+                rise = -Mathf.Asin(Mathf.Clamp01((hipHeight - ankle - shin) / Mathf.Max(thigh, 1e-4f))) * Mathf.Rad2Deg;
+                return;
+            }
+            if (hipHeight >= ankle + shin * Mathf.Cos(FlatLean * Mathf.Deg2Rad))
+            {
+                lean = Mathf.Acos(Mathf.Clamp((hipHeight - ankle) / shin, -1f, 1f)) * Mathf.Rad2Deg;
+                return;
+            }
+            // How high the knee is with the heel lifted this far and the shin leaning on with it: lower the further.
+            float Knee(float lift) =>
+                ankle * Mathf.Cos(lift * Mathf.Deg2Rad) + ball * Mathf.Sin(lift * Mathf.Deg2Rad) + shin * Mathf.Cos((FlatLean + lift) * Mathf.Deg2Rad);
+            var lowest = Knee(MostHeelLift);
+            if (hipHeight <= lowest)
+            {
+                heel = MostHeelLift;
+                rise = Mathf.Asin(Mathf.Clamp01((lowest - hipHeight) / Mathf.Max(thigh, 1e-4f))) * Mathf.Rad2Deg;
+            }
+            else
+            {
+                var from = 0f;
+                var to = MostHeelLift;
+                for (var k = 0; k < 14; k++)
+                {
+                    var mid = (from + to) * 0.5f;
+                    if (Knee(mid) > hipHeight) from = mid;
+                    else to = mid;
+                }
+                heel = (from + to) * 0.5f;
+            }
+            lean = FlatLean + heel;
+        }
 
         // How far the hips have to come down for a leg of this length to reach its ankle, the hips `height` above it
         // and `aside` beside it. Standing, the legs are all but straight, so a foot the hips have moved away from
@@ -692,7 +760,7 @@ namespace ShipbreakerVR
             // Pushed from a stand: the first step goes at once (Plant), the body after it.
             if (wanted.sqrMagnitude > 1e-6f && before.sqrMagnitude <= 1e-6f && walk.magnitude < 0.15f * scale) starting = true;
             if (wanted.sqrMagnitude <= 1e-6f) starting = false;
-            var rate = (wanted.sqrMagnitude >= walk.sqrMagnitude ? WalkSpeedUp : WalkSlowDown) * scale * dt;
+            var rate = WalkRate(walk, wanted) * scale * dt;
             walk = Vector3.MoveTowards(walk, wanted, rate);
             walk = Vector3.ProjectOnPlane(walk, surfaceNormal);
             if (walk.sqrMagnitude < 1e-6f) return;
@@ -856,7 +924,12 @@ namespace ShipbreakerVR
             {
                 if (Attached)
                 {
-                    if (i == kneeDown && kneel > 0.5f) KeepBelowHip(i, up, scale);
+                    // Kneeling, the knee's foot is kept below its hip and the set-up leg stands where its pose puts
+                    // it (Leg): neither steps.
+                    if (kneeDown >= 0 && kneel > 0.5f)
+                    {
+                        if (i == kneeDown) KeepBelowHip(i, up, scale);
+                    }
                     else Plant(i, up, scale, dt, moving);
                 }
                 Leg(i, up, scale);
@@ -917,7 +990,7 @@ namespace ShipbreakerVR
         private static float HipsDownFor(int i, Vector3 up)
         {
             ref var foot = ref FootAt[i];
-            if (i == kneeDown && kneel > 0f) return 0f;
+            if (kneeDown >= 0 && kneel > 0f) return 0f;
             if (!foot.Placed || foot.Stepping || !Joint(Upper[i], out _, out var hip)) return 0f;
             // The hips as they are without the sag they have now.
             var from = hip + up * sag - (World(foot.Local) + up * soleWorld);
@@ -1003,7 +1076,7 @@ namespace ShipbreakerVR
             {
                 foot.T += dt / foot.Swing;
                 var remaining = Mathf.Max(1f - foot.T, 0f) * foot.Swing;
-                var landing = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * remaining);
+                var landing = Vector3.MoveTowards(walk, wanted, WalkRate(walk, wanted) * scale * remaining);
                 foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up))), up, scale), up, scale, out foot.ToUp);
                 foot.ToForward = Pointing(i, up);
                 if (foot.T >= 1f)
@@ -1062,7 +1135,7 @@ namespace ShipbreakerVR
             foot.FromLocal = foot.Local;
             foot.FromForward = foot.Forward;
             foot.FromUp = foot.Up;
-            var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkSpeedUp * scale * swing);
+            var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkRate(walk, wanted) * scale * swing);
             foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), Reaching(i, up))), up, scale), up, scale, out foot.ToUp);
             foot.ToForward = Pointing(i, up);
         }
@@ -1180,10 +1253,45 @@ namespace ShipbreakerVR
                 shinTurn = Quaternion.Slerp(shinTurn, Quaternion.FromToRotation(frame * shinRest, ankleAt - kneeAt) * frame, by);
                 footFrame = Quaternion.Slerp(footFrame, Quaternion.AngleAxis(KneelFootPitch, across) * frame, by);
             }
+            var toeFrame = footFrame;
+            if (Attached && kneeDown >= 0 && i != kneeDown && kneel > 0f)
+            {
+                // The other leg, set up: the thigh level and outwards, the shin leaning forward, the foot on its ball
+                // with the heel lifted as far as that takes, the toes flat.
+                var thigh = thighRest.magnitude;
+                var shin = shinRest.magnitude;
+                var ball = BallGuess * scale;
+                if (Toes[i] != null && Joint(Toes[i], out var toeRest, out _)) ball = Mathf.Max(Vector3.Dot(toeRest - ankleRest, meshFrame * Vector3.forward) * unit, 0.05f * scale);
+                var hipHeight = Vector3.Dot(hip - surfacePoint, up);
+                SetUpLeg(hipHeight, thigh, shin, soleBelow, ball, out var rise, out var lean, out var heel);
+                var ahead = Vector3.ProjectOnPlane(feetForward, up).normalized;
+                var side = i == 0 ? -1f : 1f;
+                var thighWay = Quaternion.AngleAxis(side * KneelOut, up) * ahead;
+                var kneeAt = hip + (thighWay * Mathf.Cos(rise * Mathf.Deg2Rad) + up * Mathf.Sin(rise * Mathf.Deg2Rad)) * thigh;
+                var ankleHeight = soleBelow * Mathf.Cos(heel * Mathf.Deg2Rad) + ball * Mathf.Sin(heel * Mathf.Deg2Rad);
+                var kneeHeight = hipHeight + thigh * Mathf.Sin(rise * Mathf.Deg2Rad);
+                var ankleAt = kneeAt - up * (kneeHeight - ankleHeight) - ahead * (shin * Mathf.Sin(lean * Mathf.Deg2Rad));
+                var toesWay = Quaternion.AngleAxis(side * KneelToeOut, up) * ahead;
+                var flat = Rest(up, toesWay);
+                var by = Mathf.SmoothStep(0f, 1f, kneel);
+                thighTurn = Quaternion.Slerp(thighTurn, Quaternion.FromToRotation(frame * thighRest, kneeAt - hip) * frame, by);
+                shinTurn = Quaternion.Slerp(shinTurn, Quaternion.FromToRotation(frame * shinRest, ankleAt - kneeAt) * frame, by);
+                toeFrame = Quaternion.Slerp(footFrame, flat, by);
+                footFrame = Quaternion.Slerp(footFrame, Quaternion.AngleAxis(heel, Vector3.Cross(up, toesWay)) * flat, by);
+                // Where it stands is where it is planted, to step home from there when the knee comes up.
+                if (kneel > 0.5f)
+                {
+                    foot.Placed = true;
+                    foot.Stepping = false;
+                    foot.Local = Local(Flat(ankleAt, up));
+                    foot.Forward = toesWay;
+                    foot.Up = up;
+                }
+            }
             Set(Upper[i], thighTurn);
             Set(Lower[i], shinTurn);
             Set(Feet[i], footFrame);
-            if (Toes[i] != null) Set(Toes[i], footFrame);
+            if (Toes[i] != null) Set(Toes[i], toeFrame);
         }
 
         // A foot's own up, or the body's while none is known for it.
