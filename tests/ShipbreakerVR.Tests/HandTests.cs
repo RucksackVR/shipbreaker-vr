@@ -128,5 +128,16 @@ namespace ShipbreakerVR.Tests
             VrHand.TakeGameTool(Left, Equipment.GrappleHook);
             Assert.Equal(HandState.GameTool, Left.State);
         }
+
+        // A trigger sensor that tells of the lying finger only in short pulses: after such a pulse the finger counts as
+        // off only much later; after a touch held, a lift counts quickly.
+        [Fact]
+        public void AfterAShortPulseTheIndexFingerStaysInLonger()
+        {
+            Assert.Equal(1.5f, VrInput.OffAfter(0.05f), 4);
+            Assert.Equal(1.5f, VrInput.OffAfter(0.29f), 4);
+            Assert.Equal(0.4f, VrInput.OffAfter(0.3f), 4);
+            Assert.Equal(0.4f, VrInput.OffAfter(5f), 4);
+        }
     }
 }

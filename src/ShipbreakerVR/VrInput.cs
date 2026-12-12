@@ -38,6 +38,17 @@ namespace ShipbreakerVR
         // The thumb counts as off sooner (Raik, 2026-12-06: 0.4 s to try, then he decides for good; 0.25 s since
         // 2026-12-11, quicker as the index finger).
         private const float ThumbOffAfter = 0.25f;
+        // The trigger's sensor tells of a finger lying on it only in short pulses on some controllers (Raik's log of
+        // 2026-12-12 over Virtual Desktop: 72 changes in a session, touches lost after a fraction of a second with the
+        // finger still on; "the index fingers come out quite reliably, but rarely curl in again without pulling the
+        // trigger"): the finger came in at a pulse and was out again 0.4 s later. So after a touch shorter than
+        // SolidTouch the finger counts as off only after FlickerOffAfter; after a touch held that long, a lift is a
+        // lift and counts after FingerOffAfter as before.
+        private const float SolidTouch = 0.3f;
+        private const float FlickerOffAfter = 1.5f;
+
+        // After how long without a touch the index finger counts as off the trigger, by how long its last touch was told.
+        internal static float OffAfter(float touchLength) => touchLength >= SolidTouch ? FingerOffAfter : FlickerOffAfter;
         // The grip's button closes the empty hand (VrHands.Curl) from SqueezeFrom of its travel (a finger resting on it)
         // to SqueezeFull.
         private const float SqueezeFrom = 0.03f;
@@ -90,7 +101,11 @@ namespace ShipbreakerVR
             private float goneSince = -1f;
             public float TouchAtLeastPull = 1f;
             private float untouchedSince = -1f;
-            public bool IndexOff => Valid && IndexSensed && Time.unscaledTime - indexTouchedAt > FingerOffAfter;
+            public bool IndexOff => Valid && IndexSensed && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
+            // How long the sensor's last touch was told, and after how long without one the finger counts as off (OffAfter).
+            public float LastTouchLength;
+            public float IndexOffAfter = FingerOffAfter;
+            private float touchSince = -1f;
             // The thumb is off the controller, as the index finger is off the trigger (VrHands: thumbs up; Raik,
             // 2026-12-06): the touch sensors of the two buttons, the stick and the thumb rest, as many as the controller
             // has, tell of no touch for FingerOffAfter, and no button is pressed nor the stick moved. Without any such
@@ -322,6 +337,12 @@ namespace ShipbreakerVR
                     if (touched != IndexTouchRaw)
                     {
                         TouchChanges++;
+                        if (touched) touchSince = Time.unscaledTime;
+                        else if (touchSince >= 0f)
+                        {
+                            LastTouchLength = Time.unscaledTime - touchSince;
+                            IndexOffAfter = OffAfter(LastTouchLength);
+                        }
                         if (!touched) goneSince = Time.unscaledTime;
                         else if (goneSince >= 0f)
                         {
