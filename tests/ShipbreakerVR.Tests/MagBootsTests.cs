@@ -180,14 +180,15 @@ namespace ShipbreakerVR.Tests
             // The hips come down no more than 3 cm even at the fastest walk, and not at all at a slow one.
             Assert.Equal(0f, VrMagBoots.WalkSag(0.5f, leg, hips, ankle, ball), 4);
             Assert.InRange(VrMagBoots.WalkSag(1.4f, leg, hips, ankle, ball), 0f, 0.03f);
-            Assert.True(VrMagBoots.Sag(1.4f) <= 0.0151f);
         }
 
         [Fact]
         public void StandingStillTheHipsDoNotSag()
         {
-            Assert.Equal(0f, VrMagBoots.Sag(0f));
-            Assert.True(VrMagBoots.Sag(1.4f) > VrMagBoots.Sag(0.5f));
+            Assert.Equal(0f, VrMagBoots.BobDepth(0f, 0.787f, 0.775f, 0.162f, 0.16f, 0f), 4);
+            Assert.Equal(0f, VrMagBoots.WalkSag(0f, 0.787f, 0.775f, 0.162f, 0.16f), 4);
+            // Faster, the bob is deeper.
+            Assert.True(VrMagBoots.BobDepth(1.4f, 0.787f, 0.775f, 0.162f, 0.16f, 0.045f) > VrMagBoots.BobDepth(0.9f, 0.787f, 0.775f, 0.162f, 0.16f, 0.045f));
         }
 
         [Fact]
@@ -531,6 +532,37 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(1f, VrBodyTracking.Kept(0.5f), 4);
             Assert.Equal(0.5f, VrBodyTracking.Kept(0.75f), 4);
             Assert.Equal(0f, VrBodyTracking.Kept(1.2f), 4);
+        }
+
+        // The hips bob with the step: down by what the stride needs while both feet stand, up with a foot half way.
+        [Fact]
+        public void TheHipsBobWithTheStep()
+        {
+            const float leg = 0.787f, hips = 0.775f, ankle = 0.162f, ball = 0.16f;
+            Assert.Equal(1f, VrMagBoots.Bob(-1f), 4);
+            Assert.Equal(1f, VrMagBoots.Bob(0f), 4);
+            Assert.Equal(0f, VrMagBoots.Bob(0.5f), 4);
+            Assert.Equal(1f, VrMagBoots.Bob(1f), 4);
+            // A slow walk needs none; the fastest no more than 3 cm.
+            Assert.Equal(0f, VrMagBoots.BobDepth(0.5f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(0.5f)), 4);
+            var deep = VrMagBoots.BobDepth(1.25f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(1.25f));
+            Assert.InRange(deep, 0.01f, 0.03f);
+            // With it and the heel's strike the step at 1.25 m/s keeps its natural time, or nearly.
+            var reach = VrMagBoots.StrideReach(leg, hips - deep) + VrMagBoots.StrikeReach(1.25f) + VrMagBoots.TrailReach(leg, hips - deep, ankle, ball);
+            Assert.True(VrMagBoots.SwingFor(1.25f, reach) >= VrMagBoots.SwingTime(1.25f) - 0.03f);
+        }
+
+        // The foot ahead comes down on its heel, the toes up, and reaches further for it.
+        [Fact]
+        public void TheFootAheadLandsOnItsHeel()
+        {
+            Assert.Equal(0f, VrMagBoots.ToesUp(0.3f), 4);
+            Assert.Equal(0f, VrMagBoots.ToesUp(0.5f), 3);
+            Assert.Equal(17f, VrMagBoots.ToesUp(1f), 3);
+            Assert.True(VrMagBoots.ToesUp(0.75f) > 5f && VrMagBoots.ToesUp(0.75f) < 17f);
+            Assert.Equal(0f, VrMagBoots.StrikeReach(0f), 4);
+            Assert.Equal(0.045f, VrMagBoots.StrikeReach(1.25f), 4);
+            Assert.True(VrMagBoots.StrikeReach(0.3f) < 0.045f);
         }
     }
 }

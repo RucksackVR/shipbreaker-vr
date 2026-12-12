@@ -184,8 +184,23 @@ namespace ShipbreakerVR
         // step time needs the hips 4 to 5 cm down. Now the hips stay up (at most 1.5 cm, at the fastest walk) and the
         // steps get shorter and quicker instead, as far as the legs reach (SwingFor); what even the quickest step does
         // not cover is the only sag left (WalkSag).
-        private const float SagSlow = 0f;
-        private const float SagFast = 0.015f;
+        // Then, the same night, from the model chat with Raik's word to propose it (he had tried longer legs on the
+        // model and dropped them, the proportions looked wrong): the missing length from the movement instead.
+        // - The hips bob with the step (BobDepth, Bob): up while one leg stands plumb below them, down by what the
+        //   stride needs while both feet are on the floor, which is when the legs need their reach. No steady sag.
+        // - The foot ahead lands on its heel, the toes up (HeelStrike), and rolls flat (StrikeRoll): its heel reaches
+        //   StrikeGain further ahead than a flat foot's, and heel, sole, ball is how a step goes.
+        // With both, the natural step time holds up to about 1.25 m/s (123 steps a minute; 153 with neither). The
+        // pelvis turning with the step, the third proposal, gives under 2 cm (the hip joints are 10 cm from the
+        // middle) and is left out.
+        private const float MostBob = 0.03f;
+        private const float BobRate = 0.3f;
+        private const float BobEase = 0.1f;
+        private const float HeelStrike = 17f;
+        private const float StrikeRoll = 0.12f;
+        private const float StrikeGain = 0.045f;
+        // How far behind the ankle the heel touches the floor, in meters at world scale 1.
+        private const float HeelBack = 0.07f;
         // How far a planted foot's heel comes up at most, in degrees, for its leg to reach it from a hip gone ahead.
         private const float MostWalkHeel = 40f;
         // A stride is planned this much shorter than the legs reach, and a foot is no quicker in the air than MinSwing.
@@ -233,7 +248,6 @@ namespace ShipbreakerVR
         private const float SwingSlow = 0.6f;
         private const float SwingFast = 0.36f;
         private const float SideSwing = 0.3f;
-        private const float SagTime = 0.25f;
         private const float SurfaceTime = 0.2f;
         private const float AdoptAfter = 0.4f;
         private const float StepRest = 0.1f;
@@ -335,6 +349,8 @@ namespace ShipbreakerVR
         private static float fellShort;
         private static float reachedBy;
         private static int dips;
+        // The bob's depth now, eased (world).
+        private static float bobDepth;
         private static bool dipping;
         private static float dipMost;
         private static Vector3 walk;
@@ -375,6 +391,8 @@ namespace ShipbreakerVR
             // The surface's up where the foot stands, left and lands: a foot lies flat on its own plane across a bend.
             public Vector3 Up, FromUp, ToUp;
             public float T, Swing, Lift;
+            // When it last landed, and with its toes how far up (degrees): it rolls flat over StrikeRoll.
+            public float Landed, Strike;
         }
 
         private static readonly Foot[] FootAt = new Foot[2];
@@ -516,6 +534,36 @@ namespace ShipbreakerVR
             return Mathf.Clamp(reach / (StrideMargin * speed) - 2f * StepRest, MinSwing, natural);
         }
 
+        // How far the hips come down at each step's two-footed moment, walking at `speed`: what the stride of the
+        // natural step time needs beyond what the legs reach with the hips up, at most MostBob. `strike`: how much
+        // further ahead the foot landing on its heel reaches. All in meters at world scale 1.
+        internal static float BobDepth(float speed, float leg, float hipHeight, float ankle, float ball, float strike)
+        {
+            if (speed <= 0.02f) return 0f;
+            var need = StrideMargin * speed * (SwingTime(speed) + 2f * StepRest);
+            if (StrideReach(leg, hipHeight) + strike + TrailReach(leg, hipHeight, ankle, ball) >= need) return 0f;
+            float low = 0f, high = MostBob;
+            for (var n = 0; n < 10; n++)
+            {
+                var mid = (low + high) * 0.5f;
+                if (StrideReach(leg, hipHeight - mid) + strike + TrailReach(leg, hipHeight - mid, ankle, ball) >= need) high = mid;
+                else low = mid;
+            }
+            return high;
+        }
+
+        // The share of the bob's depth the hips are down: all of it with both feet on the floor (`swing` below 0),
+        // none with the foot in the air half way (the other leg plumb below the hips).
+        internal static float Bob(float swing) => swing < 0f ? 1f : 1f - Mathf.Sin(Mathf.PI * Mathf.Clamp01(swing));
+
+        // How much further ahead a foot landing on its heel reaches at `speed` (m/s): the roll to the sole takes
+        // StrikeRoll, in which the hips come that much closer; no more than they do.
+        internal static float StrikeReach(float speed) => Mathf.Min(StrikeGain, Mathf.Max(speed, 0f) * StrikeRoll * 0.8f);
+
+        // The toes' lift of a foot in the air, in degrees, by how far its swing is (0 to 1): none in the first half,
+        // all of it as it lands.
+        internal static float ToesUp(float swing) => swing < 0.5f ? 0f : HeelStrike * Mathf.Sin(Mathf.PI * (Mathf.Clamp01(swing) - 0.5f));
+
         // How far the hips have to come down walking at `speed` so that even the quickest step is covered: 0 where the
         // legs reach as they are. `hipHeight` above the flat ankle, all in meters at world scale 1.
         internal static float WalkSag(float speed, float leg, float hipHeight, float ankle, float ball)
@@ -532,9 +580,6 @@ namespace ShipbreakerVR
             }
             return high;
         }
-
-        // How far the hips sag walking at this speed (m/s), in meters at world scale 1.
-        internal static float Sag(float speed) => speed <= 0.02f ? 0f : Mathf.Lerp(SagSlow, SagFast, Mathf.Clamp01(speed / 1.4f));
 
         // How much of a crouch the legs take before the body has to give way: the hips down to `minHip` above the ankles.
         internal static float MostCrouch(float leg, float minHip) => Mathf.Max(leg * Straight - minHip, 0f);
@@ -1186,7 +1231,14 @@ namespace ShipbreakerVR
             wasMoving = moving;
             // The sag for the speed asked for, so the first stride already has its reach.
             var pace = Mathf.Max(walk.magnitude, wanted.magnitude) / scale;
-            var sagFor = moving ? Mathf.Max(Sag(pace), WalkSag(pace, legLength / scale, (legLength * Straight - (hipsDownKnown ? hipsDown : 0f)) / scale, soleWorld / scale, (BallOf[0] > 0f ? BallOf[0] : BallGuess * scale) / scale)) * scale : 0f;
+            var hipsUp = (legLength * Straight - (hipsDownKnown ? hipsDown : 0f)) / scale;
+            var ballNow = (BallOf[0] > 0f ? BallOf[0] : BallGuess * scale) / scale;
+            // The hips bob with the step instead of staying down: as deep as the stride needs, all of it while both feet
+            // stand, none with a foot half way through the air.
+            var depth = moving ? BobDepth(pace, legLength / scale, hipsUp, soleWorld / scale, ballNow, StrikeReach(pace)) * scale : 0f;
+            bobDepth = Attached ? Mathf.MoveTowards(bobDepth, depth, BobEase * scale * dt) : 0f;
+            var swinging = FootAt[0].Stepping ? FootAt[0].T : FootAt[1].Stepping ? FootAt[1].T : -1f;
+            var sagFor = bobDepth * Bob(swinging) + (moving ? WalkSag(pace, legLength / scale, hipsUp - bobDepth / scale, soleWorld / scale, ballNow) * scale : 0f);
             // And never less than the legs need to reach both feet where they stand: quickly down, slowly up.
             var reach = Attached ? Mathf.Min(Mathf.Max(HipsDownFor(0, up), HipsDownFor(1, up)), MostReachSag * scale) : 0f;
             reachedBy = Mathf.Max(reachedBy, reach);
@@ -1200,7 +1252,7 @@ namespace ShipbreakerVR
             else dipping = false;
             if (!Attached) sag = 0f;
             else if (reach > sag && reach > sagFor) sag = Mathf.MoveTowards(sag, reach, ReachSagSpeed * scale * dt);
-            else sag = Mathf.MoveTowards(sag, Mathf.Max(sagFor, reach), SagFast * scale * dt / SagTime);
+            else sag = Mathf.MoveTowards(sag, Mathf.Max(sagFor, reach), BobRate * scale * dt);
             Kneel(scale, dt);
             for (var i = 0; i < 2; i++)
             {
@@ -1404,6 +1456,8 @@ namespace ShipbreakerVR
                     foot.Forward = foot.ToForward;
                     foot.Up = foot.ToUp;
                     stepEnded = Time.time;
+                    foot.Landed = Time.time;
+                    foot.Strike = HeelStrike * Mathf.Clamp01(walk.magnitude / (0.5f * scale));
                 }
                 return;
             }
@@ -1487,12 +1541,13 @@ namespace ShipbreakerVR
             return KeptApart(to, at, right.normalized, i == 0 ? -1f : 1f, LeastApart * scale);
         }
 
-        // How far from below its hip this foot reaches now, the hip as high above the ankle as it is.
+        // How far ahead of its hip this foot reaches landing: the hips as high as they are at the step's two-footed
+        // moment (down by the bob, whatever they are down now), the foot coming down on its heel.
         private static float Reaching(int i, Vector3 up)
         {
             Joint(Upper[i], out _, out var hip);
             var unit = MeshToWorld(Upper[i]);
-            return StrideReach(legLength, Vector3.Dot(hip - surfacePoint, up) - Sole(unit));
+            return StrideReach(legLength, Vector3.Dot(hip - surfacePoint, up) + sag - bobDepth - Sole(unit)) + StrikeReach(walk.magnitude / VrCamera.WorldScale) * VrCamera.WorldScale;
         }
 
         // How far behind its hip this foot reaches on its ball.
@@ -1500,7 +1555,7 @@ namespace ShipbreakerVR
         {
             Joint(Upper[i], out _, out var hip);
             var unit = MeshToWorld(Upper[i]);
-            return TrailReach(legLength, Vector3.Dot(hip - surfacePoint, up) - Sole(unit), Sole(unit), BallOf[i] > 0f ? BallOf[i] : BallGuess * scale);
+            return TrailReach(legLength, Vector3.Dot(hip - surfacePoint, up) + sag - bobDepth - Sole(unit), Sole(unit), BallOf[i] > 0f ? BallOf[i] : BallGuess * scale);
         }
 
         // Where a foot stands at rest: below its hip, a little outwards, on the surface.
@@ -1536,6 +1591,7 @@ namespace ShipbreakerVR
             Vector3 sole;
             Vector3 forward;
             var pitch = 0f;
+            var toesUp = 0f;
             var footUp = up;
             ref var foot = ref FootAt[i];
             if (!Attached || !foot.Placed)
@@ -1549,8 +1605,10 @@ namespace ShipbreakerVR
                 sole = StepPoint(World(foot.FromLocal), foot.To, up, foot.Lift, foot.T) + up * jumpLift;
                 forward = Vector3.Slerp(foot.FromForward, foot.ToForward, Mathf.Clamp01(foot.T));
                 footUp = Vector3.Slerp(Known(foot.FromUp, up), Known(foot.ToUp, up), Mathf.Clamp01(foot.T)).normalized;
-                // The toes down as the foot leaves, up as it comes down heel first.
-                pitch = FootPitch * Mathf.Sin(Mathf.Clamp01(foot.T) * 2f * Mathf.PI) * Mathf.Clamp01(walk.magnitude / (0.5f * scale));
+                // The toes down as the foot leaves; up as it comes down, heel first (toesUp, about the heel).
+                var walking = Mathf.Clamp01(walk.magnitude / (0.5f * scale));
+                pitch = foot.T < 0.5f ? FootPitch * Mathf.Sin(Mathf.Clamp01(foot.T) * 2f * Mathf.PI) * walking : 0f;
+                toesUp = ToesUp(foot.T) * walking;
             }
             else
             {
@@ -1560,6 +1618,9 @@ namespace ShipbreakerVR
                 forward = foot.Forward;
                 footUp = Known(foot.Up, up);
                 pitch = JumpToes * Mathf.Clamp01(jumpLift / (JumpToesBy * scale));
+                // Just landed on its heel: rolling flat.
+                if (foot.Strike > 0f && Time.time - foot.Landed < StrikeRoll && jumpLift <= 0f)
+                    toesUp = foot.Strike * (1f - Mathf.SmoothStep(0f, 1f, (Time.time - foot.Landed) / StrikeRoll));
             }
             forward = Vector3.ProjectOnPlane(forward, up);
             if (forward.sqrMagnitude < 1e-6f) forward = feetForward;
@@ -1573,6 +1634,13 @@ namespace ShipbreakerVR
             if (footForward.sqrMagnitude < 1e-6f) footForward = forward;
             footForward.Normalize();
             var ankle = sole + footUp * soleBelow;
+            // Landing and just landed, the foot stands on its heel, the toes up: turned about where the heel touches.
+            if (toesUp > 0f && Attached && kneeDown < 0)
+            {
+                var heelAt = sole - footForward * (HeelBack * scale);
+                ankle = heelAt + Quaternion.AngleAxis(-toesUp, Vector3.Cross(footUp, footForward)) * (ankle - heelAt);
+                pitch -= toesUp;
+            }
             // Planted and left behind its hip, the foot rolls onto its ball, the heel up as far as the leg needs to
             // reach it, the toes flat: the hips stay up walking (Raik, 2026-12-11).
             var ballLength = BallGuess * scale;
