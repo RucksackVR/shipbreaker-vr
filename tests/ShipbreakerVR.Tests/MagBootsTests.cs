@@ -564,5 +564,16 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(0.045f, VrMagBoots.StrikeReach(1.25f), 4);
             Assert.True(VrMagBoots.StrikeReach(0.3f) < 0.045f);
         }
+
+        // A step is louder the faster the walk, and never silent.
+        [Fact]
+        public void AStepIsLouderTheFasterTheWalk()
+        {
+            Assert.Equal(0.45f, VrBootSteps.Share(0f), 4);
+            Assert.Equal(1f, VrBootSteps.Share(1.2f), 4);
+            Assert.Equal(1f, VrBootSteps.Share(3f), 4);
+            Assert.True(VrBootSteps.Share(0.6f) > VrBootSteps.Share(0.2f));
+            Assert.Contains(VrBootSteps.Default, VrBootSteps.Candidates);
+        }
     }
 }

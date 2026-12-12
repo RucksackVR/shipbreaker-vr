@@ -813,7 +813,8 @@ namespace ShipbreakerVR
                     standY = StandingTall(standY, y, passed, rising, ref airborne, Quaternion.Angle(VrTorso.Lean, Quaternion.identity) > BentFrom);
                     if (airborne >= 0f) jumpPeak = Mathf.Max(jumpPeak, y - standY);
                     if (before < 0f && airborne >= 0f) jumpPeak = 0f;
-                    else if (before >= 0f && airborne < 0f && logs++ < 200)
+                    if (before >= 0f && airborne < 0f && y <= standY && Attached) VrBootSteps.Clamp(surfacePoint, "landing from a jump");
+                    if (before >= 0f && airborne < 0f && logs++ < 200)
                         Plugin.Log.LogInfo($"Magnetic boots: a real jump, the head {jumpPeak * 100f:0} cm above standing tall at most, {before:0.00} s long{(y > standY - 1e-4f && y >= standY ? "; the head stayed up, it stands that tall now" : "")}");
                 }
                 lastY = y;
@@ -919,6 +920,7 @@ namespace ShipbreakerVR
                     if (catching && sole > Reach && logs++ < 200)
                         Plugin.Log.LogInfo($"Magnetic boots: caught from {sole * 100f:0} cm ({(heldSince ? "X held" : $"{Time.time - switchedOn:0.0} s after switching on")})");
                     Attached = true;
+                    VrBootSteps.Clamp(hit.point, "taking hold");
                     SetSurface(hit.collider, hit.rigidbody);
                     lastSet = player.velocity;
                     surfaceNormal = hit.normal;
@@ -1458,6 +1460,7 @@ namespace ShipbreakerVR
                     stepEnded = Time.time;
                     foot.Landed = Time.time;
                     foot.Strike = HeelStrike * Mathf.Clamp01(walk.magnitude / (0.5f * scale));
+                    VrBootSteps.Step(i, foot.To, walk.magnitude / scale);
                 }
                 return;
             }
