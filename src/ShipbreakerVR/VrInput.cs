@@ -101,7 +101,10 @@ namespace ShipbreakerVR
             private float goneSince = -1f;
             public float TouchAtLeastPull = 1f;
             private float untouchedSince = -1f;
-            public bool IndexOff => Valid && IndexSensed && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
+            // With body tracking that tells of the finger itself (VrBodyTracking.TryIndexOut): by how far it is curled.
+            public bool IndexOff => Valid && (VrBodyTracking.TryIndexOut(Node == XRNode.LeftHand ? 0 : 1, out var isOut)
+                ? isOut && TriggerValue <= FingerOnTrigger
+                : IndexSensed && Time.unscaledTime - indexTouchedAt > IndexOffAfter);
             // How long the sensor's last touch was told, and after how long without one the finger counts as off (OffAfter).
             public float LastTouchLength;
             public float IndexOffAfter = FingerOffAfter;

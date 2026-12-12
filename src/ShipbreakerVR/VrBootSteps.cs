@@ -15,7 +15,11 @@ namespace ShipbreakerVR
     {
         static VrBootSteps() => VrSession.OnUnload("boot steps", Release);
 
-        internal const string Default = "sfx_player_impact_generic_medium_soft";
+        // Raik's choice of 2026-12-13, stepping through the candidates in the headset: "the sound I have now sounds
+        // really good ... a few percent quieter, it will be a little tiring in the long run" (the game's sound of its
+        // mechanical hands taking hold; Trim is the few percent). The right foot plays its right-hand twin.
+        internal const string Default = "sfx_mech_hands_grab_L";
+        private const float Trim = 0.85f;
         internal static readonly string[] Candidates =
         {
             "sfx_player_impact_generic_medium_soft", "sfx_player_impact_padding", "sfx_player_impact_metal_heavy",
@@ -50,6 +54,10 @@ namespace ShipbreakerVR
                 "How loud a step on the magnetic boots is at a fast walk, 1 as loud as the game plays the sound.");
         }
 
+        // A sound named for the left ("..._L") as its twin for the right, for the right foot.
+        internal static string ForFoot(string name, int foot) =>
+            (foot & 1) == 1 && name.EndsWith("_L") ? name.Substring(0, name.Length - 1) + "R" : name;
+
         // How loud a step is at this walking speed (m/s at world scale 1), against a step at a fast walk.
         internal static float Share(float speed) => Mathf.Lerp(Quietest, 1f, Mathf.InverseLerp(0f, Full, speed));
 
@@ -64,6 +72,7 @@ namespace ShipbreakerVR
             Bind();
             var name = Sound != null ? Sound.Value : null;
             if (string.IsNullOrEmpty(name) || Time.unscaledTime - lastAt < Apart) return;
+            name = ForFoot(name, foot);
             lastAt = Time.unscaledTime;
             try
             {
@@ -77,7 +86,7 @@ namespace ShipbreakerVR
                 emitter.transform.position = at;
                 var listener = VrRadioMusic.Listener();
                 if (listener != null)
-                    AkSoundEngine.SetGameObjectOutputBusVolume(emitter, listener, Mathf.Clamp(loudness != null ? loudness.Value : 0.7f, 0f, 4f) * share);
+                    AkSoundEngine.SetGameObjectOutputBusVolume(emitter, listener, Mathf.Clamp(loudness != null ? loudness.Value : 0.7f, 0f, 4f) * share * Trim);
                 var playing = AkSoundEngine.PostEvent(name, emitter);
                 if (logs++ < 12)
                     Plugin.Log.LogInfo(playing != 0

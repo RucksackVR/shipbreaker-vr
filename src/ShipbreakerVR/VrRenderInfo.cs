@@ -55,6 +55,9 @@ namespace ShipbreakerVR
                 $"fixed step {Time.fixedDeltaTime * 1000f:0.0} ms, max step {Time.maximumDeltaTime * 1000f:0} ms, physics auto sync {Physics.autoSyncTransforms}, " +
                 $"incremental GC {GarbageCollector.isIncremental}, GC mode {GarbageCollector.GCMode}, quality level {QualitySettings.GetQualityLevel()} ({QualitySettings.names[QualitySettings.GetQualityLevel()]}), " +
                 $"LOD bias {QualitySettings.lodBias}, run in background {Application.runInBackground}");
+            // How textures are filtered (Raik, 2026-12-13: flying up to a wall, textures go from mushy to sharp as along an edge).
+            Plugin.Log.LogInfo($"Render info: textures: anisotropic filtering {QualitySettings.anisotropicFiltering}, mip streaming {QualitySettings.streamingMipmapsActive} " +
+                $"(budget {QualitySettings.streamingMipmapsMemoryBudget:0} MB, at most {QualitySettings.streamingMipmapsMaxLevelReduction} levels off), texture limit {QualitySettings.masterTextureLimit}");
             if (GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset asset)
                 Plugin.Log.LogInfo($"Render info: HDRP asset '{asset.name}' settings {JsonUtility.ToJson(asset.currentPlatformRenderPipelineSettings)}");
         }

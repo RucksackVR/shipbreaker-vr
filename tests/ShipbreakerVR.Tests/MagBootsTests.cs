@@ -546,7 +546,7 @@ namespace ShipbreakerVR.Tests
             // A slow walk needs none; the fastest no more than 3 cm.
             Assert.Equal(0f, VrMagBoots.BobDepth(0.5f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(0.5f)), 4);
             var deep = VrMagBoots.BobDepth(1.25f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(1.25f));
-            Assert.InRange(deep, 0.01f, 0.03f);
+            Assert.InRange(deep, 0.01f, 0.045f);
             // With it and the heel's strike the step at 1.25 m/s keeps its natural time, or nearly.
             var reach = VrMagBoots.StrideReach(leg, hips - deep) + VrMagBoots.StrikeReach(1.25f) + VrMagBoots.TrailReach(leg, hips - deep, ankle, ball);
             Assert.True(VrMagBoots.SwingFor(1.25f, reach) >= VrMagBoots.SwingTime(1.25f) - 0.03f);
@@ -574,6 +574,10 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(1f, VrBootSteps.Share(3f), 4);
             Assert.True(VrBootSteps.Share(0.6f) > VrBootSteps.Share(0.2f));
             Assert.Contains(VrBootSteps.Default, VrBootSteps.Candidates);
+            // The right foot plays the right-hand twin of a sound named for the left.
+            Assert.Equal("sfx_mech_hands_grab_R", VrBootSteps.ForFoot("sfx_mech_hands_grab_L", 1));
+            Assert.Equal("sfx_mech_hands_grab_L", VrBootSteps.ForFoot("sfx_mech_hands_grab_L", 0));
+            Assert.Equal("sfx_player_impact_padding", VrBootSteps.ForFoot("sfx_player_impact_padding", 1));
         }
     }
 }

@@ -34,8 +34,12 @@ namespace ShipbreakerVR
         private const int LeftTwist = 12;
         private const int RightLower = 16;
         private const int RightTwist = 17;
-        // What is asked of the runtime: up to the right wrist's twist joint.
-        private const int Asked = 18;
+        // The index fingers' joints, from the knuckle's base to the tip (metacarpal, proximal, intermediate, distal, tip):
+        // the body's joints go on into the hands, as the headset shows them on the controllers.
+        private const int LeftIndex = 24;
+        private const int RightIndex = 50;
+        // What is read of the runtime's joints: all of them (the hands' are the last).
+        private const int Asked = 70;
         // The chest's own heading is followed over this time, in seconds (it jitters a little, and the chest turns
         // slowly); how the joints' space lies against the headset's is followed far more slowly.
         private const float Smooth = 0.15f;
@@ -120,6 +124,8 @@ namespace ShipbreakerVR
             Arm(1, RightArm, RightLower, RightTwist, dt);
             known = true;
             frame = Time.frameCount;
+            Index(0, LeftIndex, VrInput.Left.TriggerValue);
+            Index(1, RightIndex, VrInput.Right.TriggerValue);
             if (logs < 80 && Time.unscaledTime >= logAt)
             {
                 logs++;
@@ -258,6 +264,66 @@ namespace ShipbreakerVR
         // By how many degrees a spine tilted by `angle` bends the body.
         internal static float LeanAngle(float angle) =>
             Mathf.Min(angle * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanFrom, LeanFull, angle)), LeanMost);
+
+        // The index finger held out, from the body tracking's finger joints (Raik, 2026-12-13: "in the Quest's own menu I
+        // see the finger shown as it is measured; that works, but it is not carried into the game: it takes the finger
+        // out but does not take it back without the trigger pulled. Perhaps only a finger stretched very far out is
+        // the index finger, and everything below that is the curled one"). The trigger's touch sensor, all the mod had,
+        // tells of a lying finger only for a fraction of a second over Virtual Desktop (his logs of 2026-12-12: touches
+        // 0.1 to 0.7 s long with the finger staying on). The body's joints carry the finger as the headset poses it.
+        // How far it is curled is the sum of the bends between its four segments (Curl). What "out" and "lying" are in
+        // degrees is learned: the least curl seen, and the most seen without the trigger pulled; once they are CurlSpan
+        // apart, the finger is out below OutShare of the way from least to most and in again above InShare.
+        private const float CurlSpan = 25f;
+        private const float OutShare = 0.3f;
+        private const float InShare = 0.5f;
+        private static readonly float[] IndexCurl = new float[2];
+        private static readonly float[] CurlLeast = { 999f, 999f };
+        private static readonly float[] CurlMost = { -1f, -1f };
+        private static readonly bool[] IndexIsOut = new bool[2];
+        private static readonly int[] IndexFrame = { -100, -100 };
+
+        private static void Index(int hand, int first, float trigger)
+        {
+            for (var j = 0; j < 5; j++)
+                if (!Valid[first + j]) return;
+            var curl = Curl(Place[first], Place[first + 1], Place[first + 2], Place[first + 3], Place[first + 4]);
+            IndexCurl[hand] = IndexFrame[hand] < 0 ? curl : Mathf.Lerp(IndexCurl[hand], curl, 0.5f);
+            IndexFrame[hand] = Time.frameCount;
+            CurlLeast[hand] = Mathf.Min(CurlLeast[hand], IndexCurl[hand]);
+            if (trigger < 0.05f) CurlMost[hand] = Mathf.Max(CurlMost[hand], IndexCurl[hand]);
+            IndexIsOut[hand] = IndexOutBy(IndexCurl[hand], CurlLeast[hand], CurlMost[hand], IndexIsOut[hand]);
+        }
+
+        // How far a finger is curled, in degrees: the bends between its segments from the knuckle's base to the tip.
+        internal static float Curl(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 e) =>
+            Vector3.Angle(b - a, c - b) + Vector3.Angle(c - b, d - c) + Vector3.Angle(d - c, e - d);
+
+        // Whether a finger curled by `curl` is held out, by the least and the most curl seen of it and whether it was out.
+        internal static bool IndexOutBy(float curl, float least, float most, bool wasOut)
+        {
+            if (most - least < CurlSpan) return false;
+            return curl < least + (most - least) * (wasOut ? InShare : OutShare);
+        }
+
+        // For VrInput: whether the body tracking tells of this hand's index finger (0 left, 1 right) just now, with
+        // enough seen of it to tell out from lying, and whether it is held out.
+        public static bool TryIndexOut(int hand, out bool isOut)
+        {
+            isOut = false;
+            if (!Wanted || !known || Time.frameCount - IndexFrame[hand] > 30 || CurlMost[hand] - CurlLeast[hand] < CurlSpan) return false;
+            isOut = IndexIsOut[hand];
+            return true;
+        }
+
+        // For the hands' log.
+        public static string IndexText(int hand)
+        {
+            if (!Wanted) return "body tracking off";
+            if (Time.frameCount - IndexFrame[hand] > 30) return "no finger joints from the body tracking";
+            var span = CurlMost[hand] - CurlLeast[hand];
+            return $"body tracking: finger curled {IndexCurl[hand]:0} degrees (seen {CurlLeast[hand]:0} to {CurlMost[hand]:0}{(span < CurlSpan ? ", too little to tell out from lying, the sensor decides" : $", out below {CurlLeast[hand] + span * OutShare:0}, in above {CurlLeast[hand] + span * InShare:0}")})";
+        }
 
         // A direction, flat: degrees around up. False when it points up or down.
         private static bool Heading(Vector3 forward, out float angle)

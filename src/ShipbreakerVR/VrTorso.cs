@@ -134,10 +134,24 @@ namespace ShipbreakerVR
             Lean = VrBodyTracking.Lean();
             // Without body tracking, standing on magnetic boots: a bend guessed from the head alone (the head ahead of
             // the standing feet and lower than standing), so the hips stay over the feet as with a tracked bend.
-            if (eyeKnown && !VrBodyTracking.Tells)
+            // With body tracking, on the boots: its lean no further than that guess explains, and a little (LeanBeyond).
+            // Raik's log of 2026-12-12: walking by the stick, and standing, the tracked spine's tilt came and went (he
+            // looks down at his feet; the headset guesses the hips), the model's hips swung up to 56 cm away from the
+            // feet, the legs fell short by up to 28 cm, the hips came down 25 cm for them and the feet chased the hips
+            // in short, quick steps. A body whose head is over its feet cannot have its hips that far behind them.
+            if (eyeKnown && VrMagBoots.Attached)
             {
                 var guessed = VrMagBoots.GuessedLean(eye, hips.position, Time.deltaTime);
-                if (guessed != Quaternion.identity) Lean = Quaternion.Inverse(vr.Playspace) * guessed * vr.Playspace;
+                if (!VrBodyTracking.Tells)
+                {
+                    if (guessed != Quaternion.identity) Lean = Quaternion.Inverse(vr.Playspace) * guessed * vr.Playspace;
+                }
+                else if (Lean != Quaternion.identity)
+                {
+                    Lean.ToAngleAxis(out var leaned, out var about);
+                    var most = VrMagBoots.LeanWithin(Quaternion.Angle(guessed, Quaternion.identity));
+                    if (leaned > most) Lean = Quaternion.AngleAxis(most, about);
+                }
             }
             // How much of the lean is the real body's, tracked (the rest is the bend the boots ask for).
             var trackedShare = Lean != Quaternion.identity ? 1f : 0f;

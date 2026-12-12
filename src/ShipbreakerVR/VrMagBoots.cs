@@ -193,7 +193,7 @@ namespace ShipbreakerVR
         // With both, the natural step time holds up to about 1.25 m/s (123 steps a minute; 153 with neither). The
         // pelvis turning with the step, the third proposal, gives under 2 cm (the hip joints are 10 cm from the
         // middle) and is left out.
-        private const float MostBob = 0.03f;
+        private const float MostBob = 0.045f;
         private const float BobRate = 0.3f;
         private const float BobEase = 0.1f;
         private const float HeelStrike = 17f;
@@ -246,7 +246,10 @@ namespace ShipbreakerVR
         private const float HoldTime = 0.12f;
         private const float LegsTime = 0.3f;
         private const float SwingSlow = 0.6f;
-        private const float SwingFast = 0.36f;
+        // 0.36 until 2026-12-13 (Raik, with the step sound chosen: "if we could join that with a slower beat of the
+        // steps, we would be really good"): about 111 steps a minute at 1.25 m/s instead of 123, for which the hips bob
+        // up to 4.5 cm there (MostBob, 3 before).
+        private const float SwingFast = 0.42f;
         private const float SideSwing = 0.3f;
         private const float SurfaceTime = 0.2f;
         private const float AdoptAfter = 0.4f;
@@ -758,6 +761,11 @@ namespace ShipbreakerVR
         private const float MostGuess = 75f;
         private const float GuessTime = 0.15f;
         private static Quaternion guessedLean = Quaternion.identity;
+        // A tracked lean counts up to this many degrees more than the head's place over the feet explains.
+        private const float LeanBeyond = 6f;
+
+        // The most a tracked lean counts, the lean guessed from the head's place over the standing feet being `guessed`.
+        public static float LeanWithin(float guessed) => Mathf.Min(guessed + LeanBeyond, MostGuess);
 
         // For VrTorso, where the body tracking tells nothing: the guessed bend as a turn in the world, eased; none
         // walking by the stick, kneeling, in a jump or off the boots. `eye` and `hips` (before any lean) in the world.
@@ -1353,6 +1361,8 @@ namespace ShipbreakerVR
             ref var foot = ref FootAt[i];
             if (kneeDown >= 0 && kneel > 0f) return 0f;
             if (!foot.Placed || foot.Stepping || !Joint(Upper[i], out _, out var hip)) return 0f;
+            // Just landed on its heel, its ankle is back by the toes' lift until it has rolled flat: not out of reach.
+            if (foot.Strike > 0f && Time.time - foot.Landed < StrikeRoll) return 0f;
             // The hips as they are without the sag they have now.
             var from = hip + up * sag - (World(foot.Local) + up * (soleWorld + jumpLift));
             var height = Vector3.Dot(from, up);
@@ -1488,7 +1498,7 @@ namespace ShipbreakerVR
                 var aside = offset + way * need;
                 go = need >= half * 0.85f || aside.magnitude > AsideWalking * scale;
                 // A foot its leg no longer reaches, even on its ball, lifts at once (the hips would come down for it).
-                if (!go && need > 0f && HipsDownFor(i, up) > sag + 0.005f * scale)
+                if (!go && need > 0f && HipsDownFor(i, up) > sag + 0.02f * scale)
                 {
                     go = true;
                     otherNeed = float.MinValue;
