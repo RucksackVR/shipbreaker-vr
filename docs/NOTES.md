@@ -2886,6 +2886,27 @@ Raik at the mirror (shoot tools on the test build), in rounds. What it came to:
 Raik, 2026-12-12, on all of it together with the arms below: "clearly better, fits, can stay". Not judged by him one
 by one: the jump, the heel roll, the guessed bend with body tracking off.
 
+## Magnetic boots: the walk without sagging, and its sound (2026-12-12)
+Raik after "can stay": walking, the body still went down 3, 4 cm again and again. The suit's legs are short (0.79 m
+from hip to ankle, a body that tall has about 0.90): a stride of a natural step time at 1.25 m/s needs the hips 4 to
+5 cm down, and a straight leg reaches hardly further for being longer (1.10 m would be needed). Raik tried longer
+legs on the model with the model chat and dropped them. What it is now:
+- No steady sag. The hips bob with the step (`BobDepth`, `Bob`): up while one leg stands plumb below them, down by
+  what the stride needs (3 cm at most) while both feet stand.
+- The foot ahead lands on its heel, toes up 17 degrees, and rolls flat in 0.12 s (`ToesUp`, `StrikeReach`, 4.5 cm
+  more reach); the foot behind rolls onto its ball up to 40 degrees (`HeelFor`).
+- Where that still is not enough the step gets quicker, never below 0.24 s in the air (`SwingFor`), and only what
+  even that does not cover takes the hips down (`WalkSag`). A foot out of its leg's reach lifts at once.
+- The 10 s log line counts how often and how far the hips still dipped walking.
+- The model chat's third proposal, the pelvis turning with the step, gives under 2 cm and is left out.
+Steps are heard (`VrBootSteps`): one of the game's own in-suit impact sounds (a Wwise event by name,
+`Experimente/SchrittTon`, default `sfx_player_impact_generic_medium_soft`) at each foot that comes down, louder the
+faster the walk, heavier taking hold and landing from a jump. Which event is the "very dull and deep" one Raik means
+has to be heard; the test build steps through `Candidates` with Ctrl+F2 and Ctrl+F1 (local tool).
+The index finger (`VrInput.OffAfter`): Raik's trigger sensor tells of a lying finger only in short pulses, so the
+finger came in and was out again 0.4 s later; after a touch told for less than 0.3 s it now stays in for 1.5 s.
+Untested in the headset as of this entry.
+
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
 on the elbow or the forearm's twist bone hangs on a chain elbow, two joints of our own, twist bone (5 to 48 % of the

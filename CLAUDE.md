@@ -117,7 +117,7 @@ whoever asks.
     the second hand on a tool), `VrToolMirror` (the cutter's right side), `VrCutterModel` and `CutterBuild` (the new cutter, built from the game's at load), `VrCutterIdle` (the cutter does not sway),
     `VrGrappleSize` (the grapple's size in the hand), `VrBeltGrapple` (grapple and detonator hang at the hips),
     `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrShipLight` (the helmet lamp narrower, brighter and further; darker base light inside ships),
-    `VrMagBoots` (experimental magnetic boots: X, stand upright on a floor or wall),
+    `VrMagBoots` (experimental magnetic boots: X, stand upright on a floor or wall), `VrBootSteps` (their steps' sound),
     `VrHandDisplay` (experimental: a hologram
     over the left palm opening a window of the suit's settings), `VrGrappleLoosen` (in
     `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
