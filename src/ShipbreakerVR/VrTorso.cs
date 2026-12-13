@@ -40,6 +40,10 @@ namespace ShipbreakerVR
         private static Animator animator;
         private static Transform hips;
         private static Transform neck;
+        // The first bone of the spine above the hips: it keeps its direction when the pelvis turns with a step.
+        private static Transform spine;
+        private static Quaternion spineAnimated, spineSet;
+        private static bool spineIsSet;
         private static bool found;
         private static float weight;
         private static float heading;
@@ -190,6 +194,18 @@ namespace ShipbreakerVR
                     legIsSet[i] = true;
                 }
             }
+            // On magnetic boots the pelvis turns a few degrees with each step, the hip of the foot ahead going ahead
+            // (VrMagBoots.PelvisTurn); the body above it stays as it is.
+            var pelvis = VrMagBoots.PelvisTurn * weight;
+            if (spine != null && Mathf.Abs(pelvis) > 0.01f)
+            {
+                spineAnimated = spine.localRotation;
+                var above = spine.rotation;
+                hips.rotation = Quaternion.AngleAxis(pelvis, VrMagBoots.SurfaceUp) * hips.rotation;
+                spine.rotation = above;
+                spineSet = spine.localRotation;
+                spineIsSet = true;
+            }
             // The neck and the head on it stay as the game had them, at the eye: only the body below turns.
             neck.rotation = neckRotation;
             setPosition = hips.localPosition;
@@ -291,6 +307,9 @@ namespace ShipbreakerVR
 
         private static void Restore()
         {
+            // The spine first, as it was before the pelvis' turn (it hangs on the hips).
+            if (spineIsSet && spine != null && spine.localRotation == spineSet) spine.localRotation = spineAnimated;
+            spineIsSet = false;
             if (set && hips != null && hips.localPosition == setPosition && hips.localRotation == setRotation)
             {
                 hips.localPosition = animatedPosition;
@@ -309,10 +328,11 @@ namespace ShipbreakerVR
             if (animator == null) return false;
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             neck = animator.GetBoneTransform(HumanBodyBones.Neck) ?? animator.GetBoneTransform(HumanBodyBones.Head);
+            spine = animator.GetBoneTransform(HumanBodyBones.Spine);
             legs[0] = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             legs[1] = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
             found = true;
-            Plugin.Log.LogInfo($"Torso: hips {(hips != null ? $"'{hips.name}'" : "missing")}, neck {(neck != null ? $"'{neck.name}'" : "missing")}");
+            Plugin.Log.LogInfo($"Torso: hips {(hips != null ? $"'{hips.name}'" : "missing")}, spine {(spine != null ? $"'{spine.name}'" : "missing")}, neck {(neck != null ? $"'{neck.name}'" : "missing")}");
             return true;
         }
 
@@ -321,7 +341,8 @@ namespace ShipbreakerVR
         {
             Restore();
             animator = null;
-            hips = neck = null;
+            hips = neck = spine = null;
+            spineIsSet = false;
             found = false;
             weight = 0f;
             headingKnown = false;

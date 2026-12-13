@@ -2928,6 +2928,32 @@ was out 0.4 s after each pull. What it is now (`VrInput.IndexOff`):
 a texture asks for it and streams no mips; the edge from soft to sharp Raik sees flying closer is the step between
 two mip levels. Forcing anisotropic and trilinear filtering would smooth it; not built.
 
+## Magnetic boots: the steps lead, backwards, longer steps, the pelvis turns (2026-12-13, evening)
+Raik after the test of the hand joints build: the index finger as before, in only with the trigger pulled; the walk
+"clearly better", but, above all backwards, "first the upper body goes that way and then the steps come after; the
+steps are what moves, the upper body stays in the middle of them"; the steps a little longer; the hips turning a few
+degrees with the step.
+- The index finger: Virtual Desktop gives hand joints with a controller held, but "from the controller", and the index
+  finger in them is the trigger's pull and nothing else (13 degrees let go, lying or lifted, 76 at half a pull). They
+  do not count (`VrHandJoints.Counts`, only the cameras'), so the sensor rule of that build runs for the first time.
+  The sensors told of no touch at every pull of 0.2 and more in the log (9 of 9): the finger leaving counts only with
+  the trigger let go (`leftAt > pulledAt`). The first 40 changes of each sensor are logged with the pull they came at.
+- The first step of a walk takes 0.3 s (`StartSwing`, 0.6 before at a stand's speed), and a foot lands as far ahead
+  as the hip goes on in half its stance at the speed it has by then, so further while the walk picks up speed.
+- Backwards the forward walk is turned round (`AheadReach`, `BehindReach`, `Toeward`): the foot lands behind the body
+  on its ball, the heel up from the second half of the swing, and is left ahead flat; no heel strike. Before, the
+  plan counted on the ball's reach for the foot left ahead, which a hip going away from the toes does not have: it
+  stood too long and the hips came down for it.
+- Longer steps: `SwingSlow` 0.66, `SwingFast` 0.46, `MostBob` 5.5 cm; at 1 m/s (Raik's setting) some 62 cm and 97
+  a minute instead of 57 and 105.
+- The pelvis turns with the step (`PelvisFor`, 16 degrees per meter the right foot is ahead, 8 at most), applied by
+  `VrTorso` to the hips about the surface's up; the first spine bone keeps its direction.
+- His log had the hips dip 15 to 25 cm walking, 4 to 12 times in 10 s, on 'SO_MasterJax_Antenna1'. Not explained by
+  the flat-ground geometry (some 5 cm backwards at most); probably feet set down lower on a curved or narrow part.
+  The 10 s line now tells for the deepest dip where the foot stood (behind, aside, below the surface followed) and
+  the way walked, and the average landing ahead and lifting behind. Not built: steps that shorten for lower ground.
+Untested in the headset as of this entry.
+
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
 on the elbow or the forearm's twist bone hangs on a chain elbow, two joints of our own, twist bone (5 to 48 % of the

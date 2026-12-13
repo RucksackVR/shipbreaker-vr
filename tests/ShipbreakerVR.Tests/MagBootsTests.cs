@@ -543,10 +543,10 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(1f, VrMagBoots.Bob(0f), 4);
             Assert.Equal(0f, VrMagBoots.Bob(0.5f), 4);
             Assert.Equal(1f, VrMagBoots.Bob(1f), 4);
-            // A slow walk needs none; the fastest no more than 3 cm.
+            // A slow walk needs none; the fastest no more than 5.5 cm (4.5 until the steps got longer, 2026-12-13).
             Assert.Equal(0f, VrMagBoots.BobDepth(0.5f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(0.5f)), 4);
             var deep = VrMagBoots.BobDepth(1.25f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(1.25f));
-            Assert.InRange(deep, 0.01f, 0.045f);
+            Assert.InRange(deep, 0.01f, 0.0551f);
             // With it and the heel's strike the step at 1.25 m/s keeps its natural time, or nearly.
             var reach = VrMagBoots.StrideReach(leg, hips - deep) + VrMagBoots.StrikeReach(1.25f) + VrMagBoots.TrailReach(leg, hips - deep, ankle, ball);
             Assert.True(VrMagBoots.SwingFor(1.25f, reach) >= VrMagBoots.SwingTime(1.25f) - 0.03f);
@@ -578,6 +578,67 @@ namespace ShipbreakerVR.Tests
             Assert.Equal("sfx_mech_hands_grab_R", VrBootSteps.ForFoot("sfx_mech_hands_grab_L", 1));
             Assert.Equal("sfx_mech_hands_grab_L", VrBootSteps.ForFoot("sfx_mech_hands_grab_L", 0));
             Assert.Equal("sfx_player_impact_padding", VrBootSteps.ForFoot("sfx_player_impact_padding", 1));
+        }
+
+        // The pelvis turns with the step: the hip of the foot ahead goes ahead, a few degrees at most.
+        [Fact]
+        public void ThePelvisTurnsWithTheStep()
+        {
+            Assert.Equal(0f, VrMagBoots.PelvisFor(0f), 4);
+            // The right foot ahead: turned to the left (negative about up), the right hip forward.
+            Assert.True(VrMagBoots.PelvisFor(0.3f) < 0f);
+            Assert.Equal(-VrMagBoots.PelvisFor(0.3f), VrMagBoots.PelvisFor(-0.3f), 4);
+            Assert.Equal(-8f, VrMagBoots.PelvisFor(2f), 4);
+            Assert.Equal(8f, VrMagBoots.PelvisFor(-2f), 4);
+            Assert.InRange(Mathf.Abs(VrMagBoots.PelvisFor(0.3f)), 3f, 8f);
+        }
+
+        // Walking backwards is the forward walk the other way round: the foot lands behind the body on its ball and is
+        // left ahead flat; sideways it is flat both ways.
+        [Fact]
+        public void BackwardsTheFootLandsOnItsBall()
+        {
+            const float flat = 0.28f, onBall = 0.52f, strike = 0.045f;
+            Assert.Equal(flat + strike, VrMagBoots.AheadReach(flat, onBall, strike, 1f), 4);
+            Assert.Equal(onBall, VrMagBoots.BehindReach(flat, onBall, 1f), 4);
+            Assert.Equal(flat, VrMagBoots.AheadReach(flat, onBall, strike, 0f), 4);
+            Assert.Equal(flat, VrMagBoots.BehindReach(flat, onBall, 0f), 4);
+            var back = VrMagBoots.AheadReach(flat, onBall, strike, -1f);
+            Assert.True(back > flat + strike && back < onBall);
+            Assert.Equal(flat, VrMagBoots.BehindReach(flat, onBall, -1f), 4);
+            // Which way a walk goes by the feet; forwards while standing.
+            Assert.Equal(1f, VrMagBoots.Toeward(Vector3.forward * 0.8f, Vector3.forward), 4);
+            Assert.Equal(-1f, VrMagBoots.Toeward(Vector3.back * 0.3f, Vector3.forward), 4);
+            Assert.Equal(0f, VrMagBoots.Toeward(Vector3.right, Vector3.forward), 4);
+            Assert.Equal(1f, VrMagBoots.Toeward(Vector3.zero, Vector3.forward), 4);
+        }
+
+        // At 1 m/s, the speed Raik walks at, the legs reach the stride of the natural step with the hips' bob, also
+        // walking backwards nearly.
+        [Fact]
+        public void TheLongerStepIsWithinTheLegsReach()
+        {
+            const float leg = 0.787f, hips = 0.775f, ankle = 0.162f, ball = 0.16f;
+            var deep = VrMagBoots.BobDepth(1f, leg, hips, ankle, ball, VrMagBoots.StrikeReach(1f));
+            Assert.InRange(deep, 0.01f, 0.055f);
+            var flat = VrMagBoots.StrideReach(leg, hips - deep);
+            var onBall = VrMagBoots.TrailReach(leg, hips - deep, ankle, ball);
+            var forwards = VrMagBoots.AheadReach(flat, onBall, VrMagBoots.StrikeReach(1f), 1f) + VrMagBoots.BehindReach(flat, onBall, 1f);
+            Assert.Equal(VrMagBoots.SwingTime(1f), VrMagBoots.SwingFor(1f, forwards), 3);
+            // A step of 60 cm and more.
+            Assert.True(1f * (VrMagBoots.SwingTime(1f) + 0.1f) >= 0.6f);
+            var backwards = VrMagBoots.AheadReach(flat, onBall, 0f, -1f) + VrMagBoots.BehindReach(flat, onBall, -1f);
+            Assert.True(VrMagBoots.SwingFor(1f, backwards) >= 0.35f);
+        }
+
+        // The runtime's hand joints count only where the cameras see the hand: made up from a controller they are
+        // the trigger's pull and nothing else.
+        [Fact]
+        public void HandJointsFromTheControllerDoNotCount()
+        {
+            Assert.True(VrHandJoints.Counts(1));
+            Assert.False(VrHandJoints.Counts(2));
+            Assert.False(VrHandJoints.Counts(0));
         }
     }
 }

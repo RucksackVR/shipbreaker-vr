@@ -65,17 +65,24 @@ namespace ShipbreakerVR
         private static string Text(int hand)
         {
             if (!Active[hand]) return "none from the runtime just now";
-            var source = Source[hand] == 2 ? "from the controller" : Source[hand] == 1 ? "from the cameras" : "source not told";
+            var source = Source[hand] == 2 ? "from the controller (made up from the trigger, does not count)" : Source[hand] == 1 ? "from the cameras" : "source not told (does not count)";
             if (Time.frameCount - Frame[hand] > 30) return $"active ({source}), but the index finger's joints are not valid";
             var span = Most[hand] - Least[hand];
             return $"{source}, index finger curled {Curl[hand]:0} degrees (seen {Least[hand]:0} to {Most[hand]:0}{(VrBodyTracking.IndexOutBy(Least[hand], Least[hand], Most[hand], false) ? $", out below {Least[hand] + span * 0.3f:0}, in above {Least[hand] + span * 0.5f:0}" : ", too little to tell out from lying")})";
         }
 
-        // For VrInput: whether the runtime tells of this hand's index finger (0 left, 1 right) just now, with enough seen
-        // of it to tell out from lying, and whether it is held out.
+        // Only joints the cameras see count. Raik's run of 2026-12-13 over Virtual Desktop: with a controller in the
+        // hand the joints come "from the controller", and the index finger in them is nothing but the trigger's pull
+        // (13 degrees with the trigger let go, whether the finger lay on it or not, 76 at half a pull): the finger was
+        // out whenever the trigger was not pulled.
+        internal static bool Counts(int source) => source == 1;
+
+        // For VrInput: whether the runtime tells of this hand's index finger (0 left, 1 right) just now, seen by the
+        // cameras, with enough seen of it to tell out from lying, and whether it is held out.
         public static bool TryIndexOut(int hand, out bool isOut)
         {
             isOut = false;
+            if (!Counts(Source[hand])) return false;
             if (!VrBodyTracking.Wanted || Time.frameCount - Frame[hand] > 30 || !VrBodyTracking.IndexOutBy(Least[hand], Least[hand], Most[hand], false)) return false;
             isOut = IsOut[hand];
             return true;

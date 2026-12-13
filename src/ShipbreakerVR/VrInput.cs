@@ -105,7 +105,8 @@ namespace ShipbreakerVR
             // The same from the runtime's hand joints (VrHandJoints), which come first. Without either, by the trigger's
             // sensor, and then only after the sensor itself told of the finger leaving since the trigger was last
             // pulled: a sensor that tells nothing (Raik's left one, a whole session of 2026-12-13) had the finger out
-            // again 0.4 s after every pull.
+            // again 0.4 s after every pull. Not while it is pulled: his sensors told of no touch at every pull of 0.2
+            // and more that the log has (9 of 9), so "none" during a pull is no finger leaving.
             public bool IndexOff
             {
                 get
@@ -114,11 +115,12 @@ namespace ShipbreakerVR
                     var hand = Node == XRNode.LeftHand ? 0 : 1;
                     if (VrHandJoints.TryIndexOut(hand, out var isOut) || VrBodyTracking.TryIndexOut(hand, out isOut))
                         return isOut && TriggerValue <= FingerOnTrigger;
-                    return IndexSensed && leftAt >= pulledAt && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
+                    return IndexSensed && leftAt > pulledAt && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
                 }
             }
             // When the sensor last told of the finger leaving the trigger, and when the trigger was last pulled.
             private float leftAt = -10f;
+            private float changedAt = -100f;
             private float pulledAt = -20f;
             // How long the sensor's last touch was told, and after how long without one the finger counts as off (OffAfter).
             public float LastTouchLength;
@@ -354,6 +356,10 @@ namespace ShipbreakerVR
                     var touched = has && onTrigger;
                     if (touched != IndexTouchRaw)
                     {
+                        // For the log, the first of them: at which pull the sensor's telling changes, and after how long.
+                        if (TouchChanges < 40)
+                            Plugin.Log?.LogInfo($"Input: the {Name} trigger's sensor tells {(touched ? "of a touch" : "of none")} at a pull of {TriggerValue:0.00}, {Mathf.Min(Time.unscaledTime - changedAt, 99f):0.00} s after its last change");
+                        changedAt = Time.unscaledTime;
                         TouchChanges++;
                         if (!touched) leftAt = Time.unscaledTime;
                         if (touched) touchSince = Time.unscaledTime;
