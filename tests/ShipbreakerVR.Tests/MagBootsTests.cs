@@ -645,6 +645,26 @@ namespace ShipbreakerVR.Tests
             Assert.False(VrMagBoots.Shuffles((VrMagBoots.ShuffleTo(Vector3.zero, Vector3.forward * 0.15f)).magnitude));
         }
 
+        // A foot lands half a stride ahead, or further where it reaches less than that once left behind (backwards).
+        [Fact]
+        public void TheFootLandsFurtherAheadWhereItReachesLessBehind()
+        {
+            // Forwards as before: half a stride, no further than a flat foot reaches.
+            Assert.Equal(0.30f, VrMagBoots.LeadFor(0.30f, 0.35f, 0.55f), 4);
+            Assert.Equal(0.35f, VrMagBoots.LeadFor(0.40f, 0.35f, 0.55f), 4);
+            // Backwards: 29 cm behind is all a flat foot reaches, so 39 ahead of a stride of 68.
+            Assert.Equal(0.39f, VrMagBoots.LeadFor(0.34f, 0.48f, 0.29f), 4);
+            Assert.Equal(0.48f, VrMagBoots.LeadFor(0.45f, 0.48f, 0.29f), 4);
+            var lead = VrMagBoots.Lead(Vector3.back * 0.97f, 0.35f, 0.48f, 0.29f);
+            Assert.Equal(-0.389f, lead.z, 2);
+            Assert.Equal(Vector3.zero, VrMagBoots.Lead(Vector3.zero, 0.35f, 0.48f, 0.29f));
+            // The stick turned round counts as a new start; a turn to the side or letting go does not.
+            Assert.True(VrMagBoots.TurnsRound(Vector3.forward, Vector3.back * 0.5f));
+            Assert.False(VrMagBoots.TurnsRound(Vector3.forward, Vector3.right));
+            Assert.False(VrMagBoots.TurnsRound(Vector3.forward, Vector3.zero));
+            Assert.False(VrMagBoots.TurnsRound(Vector3.zero, Vector3.back));
+        }
+
         // The runtime's hand joints count only where the cameras see the hand: made up from a controller they are
         // the trigger's pull and nothing else.
         [Fact]

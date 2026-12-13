@@ -262,6 +262,8 @@ namespace ShipbreakerVR
         // 2026-12-13: "first the upper body goes that way and then the steps come after; it has to be at the same
         // time, the steps are what moves, the upper body stays in the middle of them").
         private const float StartSwing = 0.3f;
+        // Turned round, a foot in the air lands within this many seconds.
+        private const float HurryLanding = 0.15f;
         // Walking backwards a foot lands behind the body on its ball: this share of what the ball reaches further.
         private const float BackLand = 0.75f;
         // The pelvis turns with the step (Raik, the same day: "right foot forward, right hip a little forward, a few
@@ -318,6 +320,10 @@ namespace ShipbreakerVR
         // For VrTorso: how far the pelvis is turned with the step, in degrees about SurfaceUp (the upper body is not).
         public static float PelvisTurn { get; private set; }
         public static Vector3 SurfaceUp => surfaceNormal;
+
+        // Whether the stick went from one way to more or less the opposite one (both in the world, zero: let go).
+        internal static bool TurnsRound(Vector3 before, Vector3 wanted) =>
+            before.sqrMagnitude > 1e-6f && wanted.sqrMagnitude > 1e-6f && Vector3.Dot(before.normalized, wanted.normalized) < -0.2f;
 
         // Whether the set-up foot of a kneeling body takes a shuffle step, its place in the pose `away` meters from
         // where it stands; and where the step goes: that place and a little further the way walked (`walk` in m/s).
@@ -529,6 +535,15 @@ namespace ShipbreakerVR
         internal static Vector3 Landing(Vector3 home, Vector3 speed, float remaining, Vector3 lead) => home + speed * remaining + lead;
 
         internal static Vector3 Lead(Vector3 landingSpeed, float halfStance, float reach) => Vector3.ClampMagnitude(landingSpeed * halfStance, reach);
+
+        // The same with what the foot reaches once it is left behind: where that is less than half a stride (walking
+        // backwards, flat), the foot lands the further ahead for it, as far as it reaches there. Raik's log of
+        // 2026-12-13: backwards the feet landed half a stride ahead and were left up to 36 cm behind, flat, 6 cm more
+        // than the legs reach.
+        internal static float LeadFor(float stride, float ahead, float behind) => Mathf.Min(Mathf.Max(stride, 2f * stride - behind), ahead);
+
+        internal static Vector3 Lead(Vector3 landingSpeed, float halfStance, float ahead, float behind) =>
+            landingSpeed.sqrMagnitude > 1e-10f ? landingSpeed.normalized * LeadFor(landingSpeed.magnitude * halfStance, ahead, behind) : Vector3.zero;
 
         // A landing place kept on the foot's own side of the other foot (`side` -1 for the left foot, along `right`), at
         // least `least` from it: the feet never cross.
@@ -1143,6 +1158,18 @@ namespace ShipbreakerVR
             }
             // Pushed from a stand: the first step goes at once (Plant), the body after it.
             if (wanted.sqrMagnitude > 1e-6f && before.sqrMagnitude <= 1e-6f && walk.magnitude < 0.15f * scale) starting = true;
+            // Turned round while walking (Raik's log of 2026-12-13: walking backwards a foot stood 59 cm behind its
+            // hip, the hips 23 cm down for it; it had been the foot ahead before the stick went the other way, and
+            // waited for the other's whole swing): as from a stand, and a foot in the air comes down quickly.
+            if (TurnsRound(before, wanted))
+            {
+                starting = true;
+                for (var i = 0; i < 2; i++)
+                {
+                    ref var foot = ref FootAt[i];
+                    if (foot.Stepping && foot.T < 1f) foot.Swing = Mathf.Min(foot.Swing, HurryLanding / (1f - foot.T));
+                }
+            }
             if (wanted.sqrMagnitude <= 1e-6f) starting = false;
             var rate = WalkRate(walk, wanted) * scale * dt;
             walk = Vector3.MoveTowards(walk, wanted, rate);
@@ -1544,7 +1571,7 @@ namespace ShipbreakerVR
                 // As far ahead as the hip goes on in half the stance after the landing, at the speed it has by the
                 // middle of that: picking up speed, the foot is set down further ahead, the body comes after it.
                 var landing = Vector3.MoveTowards(walk, wanted, WalkRate(walk, wanted) * scale * (remaining + 0.5f * HalfStance(foot.Swing)));
-                foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up, scale, foot.Toeward))), up, scale), up, scale, out foot.ToUp);
+                foot.To = OnSurface(Apart(i, Landing(home, walk, remaining, Lead(landing, HalfStance(foot.Swing), Reaching(i, up, scale, foot.Toeward), Trailing(i, up, scale, foot.Toeward))), up, scale), up, scale, out foot.ToUp);
                 foot.ToForward = Pointing(i, up);
                 if (foot.T >= 1f)
                 {
@@ -1589,7 +1616,7 @@ namespace ShipbreakerVR
                 otherNeed = -Vector3.Dot(otherOffset, way);
                 // A foot lands as far ahead as a flat foot reaches and stays behind the longer for it, on its ball.
                 var stride = speed * HalfStance(swing);
-                var half = Mathf.Max(Mathf.Min(2f * stride - Mathf.Min(stride, ahead), behind), MinHalfStride * scale);
+                var half = Mathf.Max(Mathf.Min(2f * stride - LeadFor(stride, ahead, behind), behind), MinHalfStride * scale);
                 // Half a stride behind, or well off to the side (a foot ahead of its hip has just landed there).
                 var aside = offset + way * need;
                 go = need >= half * 0.85f || aside.magnitude > AsideWalking * scale;
@@ -1603,7 +1630,9 @@ namespace ShipbreakerVR
                 if (!go && starting)
                 {
                     var side = Vector3.Dot(way, Vector3.Cross(up, feetForward));
-                    var first = side > 0.3f ? 1 : side < -0.3f ? 0 : 1 - lastFoot;
+                    // Straight on, the foot further behind the way walked (turning round, the one that was ahead).
+                    var further = need > otherNeed + 0.03f * scale ? i : otherNeed > need + 0.03f * scale ? 1 - i : 1 - lastFoot;
+                    var first = side > 0.3f ? 1 : side < -0.3f ? 0 : further;
                     go = first == i;
                     if (go)
                     {
@@ -1646,7 +1675,7 @@ namespace ShipbreakerVR
             foot.FromForward = foot.Forward;
             foot.FromUp = foot.Up;
             var landingSpeed = Vector3.MoveTowards(walk, wanted, WalkRate(walk, wanted) * scale * (swing + 0.5f * HalfStance(swing)));
-            foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), ahead)), up, scale), up, scale, out foot.ToUp);
+            foot.To = OnSurface(Apart(i, Landing(home, walk, swing, Lead(landingSpeed, HalfStance(swing), ahead, behind)), up, scale), up, scale, out foot.ToUp);
             foot.ToForward = Pointing(i, up);
         }
 

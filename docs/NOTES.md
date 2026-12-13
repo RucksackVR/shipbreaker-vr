@@ -2957,6 +2957,15 @@ On one knee (his wish from that test): moving, the set-up foot no longer slides 
 it stands and shuffles after its place in the pose in small steps (`Shuffles`, `ShuffleTo`: from 6 cm away, 4 cm
 further the way walked, 0.18 s, 2.5 cm off the floor, with the step's sound); the knee is bent to wherever the foot
 stands, the way the pose has it. The knee on the floor drags along, as he said it may. Untested in the headset.
+The deep dips were not the ground (Raik's guess, and mine of a curved surface): the log of that test has the deepest
+with a foot 59 cm behind its hip walking backwards, 0 cm below the surface followed, the hips 23 cm down; in steady
+backwards walking 36 cm behind and 6 cm down. Two causes, both mended:
+- Backwards a foot landed half a stride ahead and was left half a stride behind, where a flat foot reaches only some
+  29 cm. It now lands the further ahead for what it lacks behind (`LeadFor`), as far as the ball reaches there.
+- The stick turned round while walking (`TurnsRound`): the foot that was ahead is at once far behind the new way and
+  had to wait for the other's whole swing. Now this counts as a start: a foot in the air lands within 0.15 s
+  (`HurryLanding`), and the foot further behind the new way steps first, quickly (`StartSwing`).
+Untested in the headset.
 
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
