@@ -626,6 +626,14 @@ namespace ShipbreakerVR
 
         public static bool Holds(int index, int hand) => Lines[index].Out && Lines[index].Held[hand] > 0;
 
+        // Whether a tool's line is out and passes within reach of that place, for a hand that does not hold it yet
+        // (as Take asks first, without taking it).
+        public static bool Within(int index, int hand, Vector3 at, float reach)
+        {
+            var line = Lines[index];
+            return line.Out && line.Held[hand] <= 0 && line.Line.Nearest(at, out _) <= reach;
+        }
+
         // The hand that holds a tool's line nearest to the tool, and how much line lies from it to the tool.
         public static bool Outer(int index, out int hand, out float rest)
         {

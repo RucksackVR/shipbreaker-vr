@@ -257,5 +257,21 @@ namespace ShipbreakerVR.Tests
             Assert.False(VrButtons.OtherDevice(VrButtons.Device("Button_Panel"), "SM_Computer_WallTerminal_B0xBxA"));
             Assert.False(VrButtons.OtherDevice("SM_AtmosphereRegulator", "PRF_Console"));
         }
+
+        // The grapple and the cutter sit on the right: the left hand reaches across the body for them, and for it
+        // a tool's line in reach comes first. The other way round for the left-handed; not for the other places.
+        [Fact]
+        public void TheHandOfTheOtherSideReachesAcrossTheBody()
+        {
+            Assert.True(VrToolBelt.AcrossTheBody(Zone.Grapple, true, false));
+            Assert.True(VrToolBelt.AcrossTheBody(Zone.Cutter, true, false));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.Grapple, false, false));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.Cutter, false, false));
+            Assert.True(VrToolBelt.AcrossTheBody(Zone.Grapple, false, true));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.Grapple, true, true));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.Detonator, true, false));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.Flashlight, true, false));
+            Assert.False(VrToolBelt.AcrossTheBody(Zone.None, true, false));
+        }
     }
 }

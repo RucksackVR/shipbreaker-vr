@@ -2714,6 +2714,14 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## A tool's line past another tool's place: the line first for the hand of the other side (0.35.0, 2026-12-13)
+Raik: where a tool's line runs close to another tool at its place, the grip takes the tool, not the line. A hand in a
+tool's zone is not free (`VrHand.Free`), so `Haul` never got to the line there. The grapple and the cutter sit on the
+right: for the right hand the tool stays first; for the left (`VrToolBelt.AcrossTheBody`, the other way round for the
+left-handed) a line within the fist's reach (`VrToolLine.Within`, `LineReach` as for taking it) takes the tool's place
+away (`VrLooseTools.LineFirst`, in `Zone`), so the grip takes the line. Not for a tool afloat taken by its own grip, nor
+for the other places on the body. Untested in the headset.
+
 ## Loosening by pulling the grapple back: taken out (0.35.0)
 Raik (2026-12-09) had a part fixed to the ship loosen only while the grapple was pulled back (`VrGrappleTug`, switch
 `Experimente/GreiferZug`). Raik, 2026-12-11: out of the release and of his local build again, kept for perhaps later.
