@@ -631,6 +631,20 @@ namespace ShipbreakerVR.Tests
             Assert.True(VrMagBoots.SwingFor(1f, backwards) >= 0.35f);
         }
 
+        // On one knee the set-up foot shuffles after the body in small steps, a little ahead the way walked.
+        [Fact]
+        public void TheSetUpFootShufflesKneeling()
+        {
+            Assert.False(VrMagBoots.Shuffles(0.03f));
+            Assert.True(VrMagBoots.Shuffles(0.08f));
+            Assert.Equal(Vector3.zero, VrMagBoots.ShuffleTo(Vector3.zero, Vector3.zero));
+            var to = VrMagBoots.ShuffleTo(new Vector3(1f, 0f, 2f), Vector3.forward * 0.15f);
+            Assert.Equal(1f, to.x, 4);
+            Assert.InRange(to.z - 2f, 0.02f, 0.06f);
+            // The step lands short of where the next one starts from: no step of its own accord while standing.
+            Assert.False(VrMagBoots.Shuffles((VrMagBoots.ShuffleTo(Vector3.zero, Vector3.forward * 0.15f)).magnitude));
+        }
+
         // The runtime's hand joints count only where the cameras see the hand: made up from a controller they are
         // the trigger's pull and nothing else.
         [Fact]

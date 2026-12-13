@@ -2952,7 +2952,11 @@ degrees with the step.
   the flat-ground geometry (some 5 cm backwards at most); probably feet set down lower on a curved or narrow part.
   The 10 s line now tells for the deepest dip where the foot stood (behind, aside, below the surface followed) and
   the way walked, and the average landing ahead and lifting behind. Not built: steps that shorten for lower ground.
-Untested in the headset as of this entry.
+Raik's test: "the animations look pretty good now, we can leave them like that for now; fine-tuning some time".
+On one knee (his wish from that test): moving, the set-up foot no longer slides along with the body. It stays where
+it stands and shuffles after its place in the pose in small steps (`Shuffles`, `ShuffleTo`: from 6 cm away, 4 cm
+further the way walked, 0.18 s, 2.5 cm off the floor, with the step's sound); the knee is bent to wherever the foot
+stands, the way the pose has it. The knee on the floor drags along, as he said it may. Untested in the headset.
 
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung

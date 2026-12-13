@@ -118,6 +118,14 @@ namespace ShipbreakerVR
         private const float KneelBand = 0.03f;
         private const float KneelTime = 0.45f;
         private const float KneelSpeed = 0.15f;
+        // Moving on one knee the set-up foot shuffles (Raik, 2026-12-13: "small shuffling steps with the foot set up,
+        // pushed ahead a little as one moves; the knee may just drag over the floor"): it stays where it stands until
+        // its place in the pose is ShuffleFrom away, then goes there and ShuffleLead further the way walked, in
+        // ShuffleSwing seconds, ShuffleLift off the floor. Meters at world scale 1.
+        private const float ShuffleFrom = 0.06f;
+        private const float ShuffleLead = 0.04f;
+        private const float ShuffleSwing = 0.18f;
+        private const float ShuffleLift = 0.025f;
         private const float StepLift = 0.08f;
         private const float MinHalfStride = 0.05f;
         // Standing, a foot steps once the hips are this far from over it (Raik, 2026-12-11, of his two pictures leaning
@@ -311,6 +319,12 @@ namespace ShipbreakerVR
         public static float PelvisTurn { get; private set; }
         public static Vector3 SurfaceUp => surfaceNormal;
 
+        // Whether the set-up foot of a kneeling body takes a shuffle step, its place in the pose `away` meters from
+        // where it stands; and where the step goes: that place and a little further the way walked (`walk` in m/s).
+        internal static bool Shuffles(float away) => away > ShuffleFrom;
+        internal static Vector3 ShuffleTo(Vector3 place, Vector3 walk) =>
+            place + (walk.sqrMagnitude > 1e-8f ? walk.normalized * (ShuffleLead * Mathf.Clamp01(walk.magnitude / 0.05f)) : Vector3.zero);
+
         // The pelvis' turn for the right foot `rightAhead` meters ahead of the left one (along where the feet
         // point): the hip of the foot ahead goes ahead with it, so to the left (negative) for the right foot.
         internal static float PelvisFor(float rightAhead) => -Mathf.Clamp(rightAhead * PelvisPerMeter, -MostPelvis, MostPelvis);
@@ -396,6 +410,10 @@ namespace ShipbreakerVR
         // the surface followed (world), and how far that walk went the feet's way; the landings and liftings counted.
         private static int dipFoot;
         private static float dipBehind, dipAside, dipBelow, dipToeward;
+        // The set-up foot kneeling: where it stands (the surface's space), and its shuffle step under way.
+        private static bool shufflePlaced, shuffling;
+        private static Vector3 shuffleLocal, shuffleFromLocal;
+        private static float shuffleT;
         private static int landings, liftings;
         private static float landedAhead, liftedBehind;
         private static Vector3 walk;
@@ -1381,6 +1399,7 @@ namespace ShipbreakerVR
             kneel = Mathf.MoveTowards(kneel, down ? 1f : 0f, dt / KneelTime);
             reachingDown = Mathf.MoveTowards(reachingDown, LowerHandHeight(out var lowerHand) ? ReachingDown(lowerHand) : 1f, dt / ReachTime);
             if (!down && kneel <= 0f) kneeDown = -1;
+            if (kneeDown < 0 || !Attached) shufflePlaced = shuffling = false;
         }
 
         // The lower hand's height above the real floor, in meters; false without a tracked floor or hand.
@@ -1834,6 +1853,52 @@ namespace ShipbreakerVR
                 var ankleHeight = soleBelow * Mathf.Cos(heel * Mathf.Deg2Rad) + ball * Mathf.Sin(heel * Mathf.Deg2Rad);
                 var kneeHeight = hipHeight + thigh * Mathf.Sin(rise * Mathf.Deg2Rad);
                 var ankleAt = kneeAt - up * (kneeHeight - ankleHeight) - ahead * (shin * Mathf.Sin(lean * Mathf.Deg2Rad));
+                // Moving, the foot does not slide along with the body: it stays and shuffles after its place in the
+                // pose in small steps, the knee bent to wherever it stands.
+                if (kneel > 0.5f && scale > 1e-4f)
+                {
+                    var place = Flat(ankleAt, up);
+                    if (!shufflePlaced)
+                    {
+                        shufflePlaced = true;
+                        shuffling = false;
+                        shuffleLocal = Local(place);
+                    }
+                    var stands = World(shuffleLocal);
+                    // Far off (the surface's space changed under it): there at once, no step across.
+                    if (Vector3.Distance(stands, place) > 0.3f * scale)
+                    {
+                        shuffling = false;
+                        shuffleLocal = Local(place);
+                        stands = place;
+                    }
+                    var lifted = 0f;
+                    if (shuffling)
+                    {
+                        shuffleT += Time.deltaTime / ShuffleSwing;
+                        var to = Flat(place + ShuffleTo(Vector3.zero, walk / scale) * scale, up);
+                        var t = Mathf.Clamp01(shuffleT);
+                        stands = Vector3.Lerp(World(shuffleFromLocal), to, t * t * (3f - 2f * t));
+                        lifted = ShuffleLift * scale * Mathf.Sin(t * Mathf.PI);
+                        if (shuffleT >= 1f)
+                        {
+                            shuffling = false;
+                            shuffleLocal = Local(to);
+                            VrBootSteps.Step(i, to, walk.magnitude / scale);
+                        }
+                    }
+                    else if (Shuffles(Vector3.ProjectOnPlane(place - stands, up).magnitude / scale))
+                    {
+                        shuffling = true;
+                        shuffleT = 0f;
+                        shuffleFromLocal = shuffleLocal;
+                    }
+                    var heightAt = Vector3.Dot(ankleAt - surfacePoint, up) + lifted;
+                    ankleAt = Flat(stands, up) + up * heightAt;
+                    // The knee bent the way the pose has it: with the foot at its place this is the pose itself.
+                    kneeAt = Knee(hip, ankleAt, thigh, shin, kneeAt - hip);
+                }
+                else shufflePlaced = false;
                 var toesWay = Quaternion.AngleAxis(side * KneelToeOut, up) * ahead;
                 var flat = Rest(up, toesWay);
                 var by = Mathf.SmoothStep(0f, 1f, kneel);
