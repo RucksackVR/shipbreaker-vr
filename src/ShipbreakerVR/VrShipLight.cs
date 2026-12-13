@@ -33,12 +33,21 @@ namespace ShipbreakerVR
         {
             public float Angle, Inner, Intensity, Range;
             public float SetAngle;
+            // Where the lamp sat on its parent before it went to the switch's side of the helmet, and whether it did.
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public bool Moved;
         }
+
+        // The lamp shines from where it is switched (Raik, 2026-12-13: "the light seems to come from the right side of
+        // the helmet, but we reach for the lamp on the left: put its origin on the left of the head, where we switch
+        // it by hand"): mirrored to that side of the head, at least LampSide meters out, its direction mirrored with it.
+        private const float LampSide = 0.08f;
 
         private static readonly Dictionary<HDAdditionalLightData, Was> Lamps = new Dictionary<HDAdditionalLightData, Was>();
         private static readonly List<HDAdditionalLightData> Gone = new List<HDAdditionalLightData>();
         private static float nextLook;
-        private static int logs;
+        private static int lampLogs, noLampLogs;
 
         private static GameObject volumeObject;
         private static Volume volume;
@@ -82,15 +91,33 @@ namespace ShipbreakerVR
                     if (Mathf.Abs(light.spotAngle - was.SetAngle) < 0.01f) continue;
                     Lamps.Remove(data);
                 }
+                // Not while the eye is somewhere else than the head that carries it (a camera of the game's own): later.
+                var eye = LynxCameraController.MainCameraTransform;
+                if (eye != null && Vector3.Distance(eye.position, light.transform.position) > 1f * VrCamera.WorldScale) continue;
                 was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range };
                 was.SetAngle = ShipLight.Narrowed(was.Angle, NarrowBy);
                 data.SetSpotAngle(was.SetAngle, was.Inner);
                 data.intensity = was.Intensity * Brighter;
                 data.SetRange(was.Range * Further);
+                // To the side of the head it is switched on: the left, the right for the left-handed.
+                was.Position = light.transform.localPosition;
+                was.Rotation = light.transform.localRotation;
+                var side = "no eye to place it by";
+                if (eye != null && VrCamera.WorldScale > 1e-4f)
+                {
+                    var from = eye.InverseTransformPoint(light.transform.position) / VrCamera.WorldScale;
+                    var to = ShipLight.ToSwitchSide(from, LampSide, VrToolBelt.LeftHanded);
+                    var turned = ShipLight.Mirrored(Quaternion.Inverse(eye.rotation) * light.transform.rotation, from.x * to.x < 0f);
+                    light.transform.SetPositionAndRotation(eye.TransformPoint(to * VrCamera.WorldScale), eye.rotation * turned);
+                    was.Moved = true;
+                    side = $"from the eye it sat at ({from.x * 100f:0}, {from.y * 100f:0}, {from.z * 100f:0}) cm (right, up, forward), now at ({to.x * 100f:0}, {to.y * 100f:0}, {to.z * 100f:0})";
+                }
                 Lamps[data] = was;
-                if (logs++ < 6) Plugin.Log.LogInfo($"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * Brighter:0.##}, {was.Range * Further:0.#} m");
+                if (lampLogs++ < 6) Plugin.Log.LogInfo($"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * Brighter:0.##}, {was.Range * Further:0.#} m; {side}");
             }
-            if (Lamps.Count == 0 && logs++ < 3) Plugin.Log.LogInfo("Ship light: no spot light found below what the flashlight's switch acts on, the lamp stays the game's");
+            // Only where there is a switch (none in the menus).
+            if (Lamps.Count == 0 && VrToolInput.FlashlightSwitches > 0 && noLampLogs++ < 3)
+                Plugin.Log.LogInfo($"Ship light: no spot light found for the flashlight, the lamp stays the game's ({VrToolInput.FlashlightSwitches} switch(es), acting on: {(VrToolInput.FlashlightTargets.Length > 0 ? VrToolInput.FlashlightTargets : "nothing")})");
         }
 
         private static void RestoreLamps()
@@ -101,6 +128,11 @@ namespace ShipbreakerVR
                 pair.Key.SetSpotAngle(pair.Value.Angle, pair.Value.Inner);
                 pair.Key.intensity = pair.Value.Intensity;
                 pair.Key.SetRange(pair.Value.Range);
+                if (pair.Value.Moved)
+                {
+                    pair.Key.transform.localPosition = pair.Value.Position;
+                    pair.Key.transform.localRotation = pair.Value.Rotation;
+                }
             }
             Lamps.Clear();
         }
@@ -197,6 +229,18 @@ namespace ShipbreakerVR
     {
         // The cone a lamp gets: `by` degrees less, never under two thirds of what it had.
         internal static float Narrowed(float angle, float by) => Mathf.Max(angle - by, angle * 2f / 3f);
+
+        // Where the lamp sits from the eye (x right, meters) once it is on the side of the head its switch is on: the
+        // left, or the right for the left-handed; at least `least` out to that side.
+        internal static Vector3 ToSwitchSide(Vector3 fromEye, float least, bool leftHanded)
+        {
+            var out_ = Mathf.Max(Mathf.Abs(fromEye.x), least);
+            return new Vector3(leftHanded ? out_ : -out_, fromEye.y, fromEye.z);
+        }
+
+        // A direction (as a turn from the eye's) mirrored to the other side of the head, if `flipped`.
+        internal static Quaternion Mirrored(Quaternion turn, bool flipped) =>
+            flipped ? new Quaternion(turn.x, -turn.y, -turn.z, turn.w) : turn;
 
         // What the room's base light is turned down to, from the game's own value and the setting in per cent; the
         // reflections go only part of the way (`share`), so metal does not turn dull.

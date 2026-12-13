@@ -661,23 +661,50 @@ namespace ShipbreakerVR
         // pressed. Pressing that action for the game would need a patch on every frame, so its event runs from here, and
         // only when the game does not block the action.
         // The lights the flashlight's switch acts on (VrShipLight): those below what its event's targets are.
-        internal static IEnumerable<Light> FlashlightLights()
+        // Where the switch acts on no spot light of its own (its target only passes the switching on): the spot lights
+        // the player carries within HeadLampWithin meters of the eye. FlashlightSwitches: how many such switches there
+        // are just now (none in the menus); FlashlightTargets: what they act on, for the log.
+        internal static int FlashlightSwitches { get; private set; }
+        internal static string FlashlightTargets { get; private set; } = "";
+        private const float HeadLampWithin = 0.5f;
+
+        internal static List<Light> FlashlightLights()
         {
+            var found = new List<Light>();
             var seen = new HashSet<Light>();
+            var roots = new HashSet<Transform>();
+            var targets = new System.Text.StringBuilder();
+            FlashlightSwitches = 0;
+            var spot = false;
             foreach (var handler in Object.FindObjectsOfType<InputHandlerGameplay>())
             {
                 if (HandlerAction(handler) != GameplayActions.GameplayActionSet.ToggleFlashlight) continue;
+                FlashlightSwitches++;
+                roots.Add(handler.transform.root);
                 var action = HandlerEvent(handler);
                 if (action == null) continue;
                 for (var i = 0; i < action.GetPersistentEventCount(); i++)
                 {
                     var target = action.GetPersistentTarget(i);
+                    if (targets.Length < 400) targets.Append($"{(targets.Length > 0 ? ", " : "")}{(target != null ? $"{target.GetType().Name} '{target.name}'" : "none")}.{action.GetPersistentMethodName(i)}");
                     var on = target is GameObject go ? go : target is Component part ? part.gameObject : null;
                     if (on == null) continue;
                     foreach (var light in on.GetComponentsInChildren<Light>(true))
-                        if (seen.Add(light)) yield return light;
+                    {
+                        if (!seen.Add(light)) continue;
+                        found.Add(light);
+                        spot |= light.type == LightType.Spot;
+                    }
                 }
             }
+            FlashlightTargets = targets.ToString();
+            var eye = LynxCameraController.MainCameraTransform;
+            if (spot || eye == null) return found;
+            foreach (var root in roots)
+                foreach (var light in root.GetComponentsInChildren<Light>(true))
+                    if (light.type == LightType.Spot && Vector3.Distance(light.transform.position, eye.position) <= HeadLampWithin * VrCamera.WorldScale && seen.Add(light))
+                        found.Add(light);
+            return found;
         }
 
         private static void ToggleFlashlight(Hand hand)

@@ -3152,3 +3152,11 @@ and bending forward should go down to the floor, "in the game as for real". And 
   the binding can do little; foot and ankle are not part of its search. So the heel lifts at most 35 degrees
   instead of 45 (`MostHeelLift`): the knee stays at 160, and at the lowest the hips go kneeling (35 cm) the knee
   comes up 6 degrees instead. In the code since this note; the build installed at 19:06 still has 45.
+The lamp on the switch's side (2026-12-13). Raik: "the light seems to come from the right side of the helmet, but we
+reach for the lamp on the left: put its origin on the left of the head, where we switch it by hand." A lamp found is
+mirrored to that side of the head, seen from the eye (`ShipLight.ToSwitchSide`, at least 8 cm out; the right for the
+left-handed), its direction with it (`Mirrored`), and put back with VR off. Whether the lamp had been found at all
+until then the logs do not tell: the line for it shared its counter with "no spot light found", which the menus used
+up before a shift began. The counters are apart now, "not found" is told only where there is a switch and names what
+the switch acts on, and where the switch's targets carry no spot light the spot lights the player carries within
+50 cm of the eye are taken (`VrToolInput.FlashlightLights`). Untested in the headset.
