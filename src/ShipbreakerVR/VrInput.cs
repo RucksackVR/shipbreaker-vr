@@ -102,9 +102,24 @@ namespace ShipbreakerVR
             public float TouchAtLeastPull = 1f;
             private float untouchedSince = -1f;
             // With body tracking that tells of the finger itself (VrBodyTracking.TryIndexOut): by how far it is curled.
-            public bool IndexOff => Valid && (VrBodyTracking.TryIndexOut(Node == XRNode.LeftHand ? 0 : 1, out var isOut)
-                ? isOut && TriggerValue <= FingerOnTrigger
-                : IndexSensed && Time.unscaledTime - indexTouchedAt > IndexOffAfter);
+            // The same from the runtime's hand joints (VrHandJoints), which come first. Without either, by the trigger's
+            // sensor, and then only after the sensor itself told of the finger leaving since the trigger was last
+            // pulled: a sensor that tells nothing (Raik's left one, a whole session of 2026-12-13) had the finger out
+            // again 0.4 s after every pull.
+            public bool IndexOff
+            {
+                get
+                {
+                    if (!Valid) return false;
+                    var hand = Node == XRNode.LeftHand ? 0 : 1;
+                    if (VrHandJoints.TryIndexOut(hand, out var isOut) || VrBodyTracking.TryIndexOut(hand, out isOut))
+                        return isOut && TriggerValue <= FingerOnTrigger;
+                    return IndexSensed && leftAt >= pulledAt && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
+                }
+            }
+            // When the sensor last told of the finger leaving the trigger, and when the trigger was last pulled.
+            private float leftAt = -10f;
+            private float pulledAt = -20f;
             // How long the sensor's last touch was told, and after how long without one the finger counts as off (OffAfter).
             public float LastTouchLength;
             public float IndexOffAfter = FingerOffAfter;
@@ -340,6 +355,7 @@ namespace ShipbreakerVR
                     if (touched != IndexTouchRaw)
                     {
                         TouchChanges++;
+                        if (!touched) leftAt = Time.unscaledTime;
                         if (touched) touchSince = Time.unscaledTime;
                         else if (touchSince >= 0f)
                         {
@@ -389,6 +405,7 @@ namespace ShipbreakerVR
                         Plugin.Log?.LogInfo($"Input: the {Name} controller's trigger tells where the index finger is");
                     }
                     if (touched || TriggerValue > FingerOnTrigger) indexTouchedAt = Time.unscaledTime;
+                    if (TriggerValue > FingerOnTrigger) pulledAt = Time.unscaledTime;
                     Device.TryGetFeatureValue(CommonUsages.grip, out GripValue);
                     Device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Stick);
                     Device.TryGetFeatureValue(CommonUsages.primaryButton, out primary);

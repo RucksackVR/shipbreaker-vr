@@ -208,6 +208,7 @@ namespace ShipbreakerVR
             if (openXr != null && VrSettings.TestMode.Value) AddFeature<VrTestFeature>(openXr, "ShipbreakerVR Test Input");
             // Asked of the runtime only with the experiment on: nobody else's runtime is asked for anything new.
             if (openXr != null && VrBodyTracking.Wanted) AddBodyTracking(openXr);
+            if (openXr != null && VrBodyTracking.Wanted) AddHandJoints(openXr);
             settingsLoaded = true;
         }
 
@@ -235,6 +236,17 @@ namespace ShipbreakerVR
             foreach (var feature in features ?? new OpenXRFeature[0])
                 if (feature is VrBodyTrackingFeature && asks != null) asks.SetValue(feature, VrBodyTrackingFeature.Extension);
             Plugin.Log.LogInfo(asks != null ? $"OpenXR: asking for {VrBodyTrackingFeature.Extension}" : "OpenXR: the plugin has no place to ask for an extension, no body tracking");
+        }
+
+        // The feature that asks the runtime for the hands' joints (VrHandJoints), with the extensions it needs.
+        private static void AddHandJoints(OpenXRSettings settings)
+        {
+            AddFeature<VrHandJointsFeature>(settings, "ShipbreakerVR Hand Joints");
+            var features = (OpenXRFeature[])AccessTools.Field(typeof(OpenXRSettings), "features").GetValue(settings);
+            var asks = AccessTools.Field(typeof(OpenXRFeature), "openxrExtensionStrings");
+            foreach (var feature in features ?? new OpenXRFeature[0])
+                if (feature is VrHandJointsFeature && asks != null) asks.SetValue(feature, VrHandJointsFeature.Extensions);
+            Plugin.Log.LogInfo(asks != null ? $"OpenXR: asking for {VrHandJointsFeature.Extensions}" : "OpenXR: the plugin has no place to ask for an extension, no hand joints");
         }
 
         // The display time of the frame last handed to the runtime (VrAlternateEyesFeature's xrEndFrame), for what asks
