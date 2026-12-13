@@ -2907,6 +2907,27 @@ The index finger (`VrInput.OffAfter`): Raik's trigger sensor tells of a lying fi
 finger came in and was out again 0.4 s later; after a touch told for less than 0.3 s it now stays in for 1.5 s.
 Untested in the headset as of this entry.
 
+## Magnetic boots: steady walk, the chosen step sound; the index finger by hand joints (2026-12-13)
+Raik's evening test of the walk: fine at first, then short, quick, choppy steps, also at lower speed. The log had the
+hips up to 56 cm away from the feet walking, the legs up to 28 cm short, up to 20 dips in 10 s: the tracked lean
+swung the hips out with every sway of the head. On the boots the tracked lean now counts only up to what the head's
+place over the feet tells plus 6 degrees (`VrMagBoots.LeanWithin`, in `VrTorso`).
+The step sound Raik chose by ear is `sfx_mech_hands_grab_L` (right foot `_R`), now the default, 15 % quieter
+(`Trim` 0.85), and the beat is slower (`SwingSlow` 0.6, `SwingFast` 0.42).
+The index finger, two tries. First by the finger joints of the body tracking (`VrBodyTracking.TryIndexOut`, joints
+24 to 28 and 50 to 54): Virtual Desktop sends none ("no finger joints from the body tracking"), so the sensor rule
+ran alone, and worse than before: the left trigger's touch sensor told of no touch in a whole session, the finger
+was out 0.4 s after each pull. What it is now (`VrInput.IndexOff`):
+- The runtime's hand joints first (`VrHandJoints`, XR_EXT_hand_tracking with XR_EXT_hand_tracking_data_source,
+  cameras and controller as sources), asked for only with the body tracking experiment on. The finger points only
+  stretched far, by the span it has learned. Whether Virtual Desktop sends joints with controllers held is not known
+  as of this entry; the log says so ("Hand joints: ...").
+- Else the body tracking's finger joints, else the sensor, and by the sensor the finger is off only after the sensor
+  itself told of it leaving since the last trigger pull (`leftAt >= pulledAt`). A silent sensor keeps the finger in.
+`VrRenderInfo` logs the texture settings once ("Render info: textures: ..."): the game filters anisotropic only where
+a texture asks for it and streams no mips; the edge from soft to sharp Raik sees flying closer is the step between
+two mip levels. Forcing anisotropic and trilinear filtering would smooth it; not built.
+
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
 on the elbow or the forearm's twist bone hangs on a chain elbow, two joints of our own, twist bone (5 to 48 % of the
