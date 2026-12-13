@@ -665,6 +665,21 @@ namespace ShipbreakerVR.Tests
             Assert.False(VrMagBoots.TurnsRound(Vector3.zero, Vector3.back));
         }
 
+        // Switched on beside a higher part: the floor under the feet is taken, not the part's plane in the air.
+        [Fact]
+        public void ASurfaceBesideTheBodyIsNotTakenForTheFloor()
+        {
+            // Soles 5 cm above the floor; the part beside it 31 cm higher, the soles that far below its plane.
+            var floor = VrMagBoots.Score(Vector3.up, Vector3.up, 0.05f, 0.2f);
+            var part = VrMagBoots.Score(Vector3.up, Vector3.up, -0.31f, 0.2f);
+            Assert.True(floor > part);
+            // And a surface found to the side counts only where it also lies under the body.
+            Assert.True(VrMagBoots.UnderTheBody(0.03f));
+            Assert.True(VrMagBoots.UnderTheBody(-0.08f));
+            Assert.False(VrMagBoots.UnderTheBody(-0.31f));
+            Assert.False(VrMagBoots.UnderTheBody(0.2f));
+        }
+
         // The runtime's hand joints count only where the cameras see the hand: made up from a controller they are
         // the trigger's pull and nothing else.
         [Fact]

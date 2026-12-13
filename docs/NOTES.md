@@ -2966,6 +2966,17 @@ backwards walking 36 cm behind and 6 cm down. Two causes, both mended:
   had to wait for the other's whole swing. Now this counts as a start: a foot in the air lands within 0.15 s
   (`HurryLanding`), and the foot further behind the new way steps first, quickly (`StartSwing`).
 Untested in the headset.
+Standing in the air and not getting away (Raik, the same evening: "switched on a few centimeters too high I stand
+a few centimeters above the floor, and then walking does not work either"). His log: hold to 'SM_Plug_Silverfish_4xBx8'
+with the soles 31 cm below its plane, then "an edge ahead" at once. `Seek` looks straight down and in two cones to
+the side, and scored a surface only by how it faces and how far the soles are above it: a higher part beside the
+body, the soles below its plane, beat the floor under the feet. The body then stood on that plane over the floor, and
+the floor, more than a step (30 cm) lower, was an edge every way; a lower floor under the body is deliberately not
+taken (beside a real edge that pulled the body down). Now a surface found to the side is only taken if it also lies
+under the body (`UnderTheBody`: what is below the head along its normal within 10 cm of its plane), and the score
+counts the distance both ways. The edge line tells why: what lies ahead and how far from the plane stood on, and
+what lies under the body. Three more edges in that log on the same part, taken with the soles 2, -15 and 6 cm off,
+are not explained by this; the new line will tell. Untested in the headset.
 
 ## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
 From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung

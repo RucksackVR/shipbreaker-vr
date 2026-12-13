@@ -478,7 +478,15 @@ namespace ShipbreakerVR
 
         // Of two surfaces, which the boots take: the better facing one, nearness only between alike ones.
         internal static float Score(Vector3 normal, Vector3 up, float soleDistance, float reach) =>
-            Vector3.Dot(normal.normalized, up.normalized) - 0.05f * Mathf.Clamp01(Mathf.Max(soleDistance, 0f) / Mathf.Max(reach, 1e-4f));
+            Vector3.Dot(normal.normalized, up.normalized) - 0.05f * Mathf.Clamp01(Mathf.Abs(soleDistance) / Mathf.Max(reach, 1e-4f));
+
+        // A surface found by a ray to the side is only taken if it also lies under the body: what is below the head
+        // along that surface's own normal is `off` meters (world scale 1) from its plane, no more than SamePlane.
+        // Raik's log of 2026-12-13: switched on a little above a panel beside a part 31 cm higher, the higher part
+        // was taken (its plane "nearer" to the soles, which were below it); he stood on that plane in the air over
+        // the panel and every way was "an edge ahead", the panel lying more than a step below it.
+        internal static bool UnderTheBody(float off) => Mathf.Abs(off) <= SamePlane;
+        private const float SamePlane = 0.1f;
 
         // The knee of a leg from hip to ankle with these lengths, bent towards `toward` (where the foot points). An ankle
         // out of reach gets a straight leg towards it.
@@ -1177,7 +1185,8 @@ namespace ShipbreakerVR
             if (walk.sqrMagnitude < 1e-6f) return;
             // An edge ahead: no surface under where the feet would go.
             var ahead = standing + walk.normalized * (AheadForEdge * scale);
-            if (Nearest(player, ahead, -surfaceNormal, standHeight + LookFurther * scale, out var hit) && Fixed(hit.rigidbody)
+            var found = Nearest(player, ahead, -surfaceNormal, standHeight + LookFurther * scale, out var hit);
+            if (found && Fixed(hit.rigidbody)
                 && Vector3.Angle(hit.normal, surfaceNormal) <= Follow
                 && Mathf.Abs(Vector3.Dot(standing - hit.point, surfaceNormal) - standHeight) <= StepHeight * scale + SlopeRise(Vector3.Angle(hit.normal, surfaceNormal), AheadForEdge * scale))
             {
@@ -1190,7 +1199,18 @@ namespace ShipbreakerVR
             {
                 edgeTold = true;
                 VrInput.Left.Buzz(0.3f, 0.05f);
-                if (logs++ < 200) Plugin.Log.LogInfo("Magnetic boots: an edge ahead, the walk stops there");
+                if (logs++ < 200)
+                {
+                    // What makes it an edge, and whether the body itself stands off the surface held.
+                    var why = !found ? $"nothing under the spot {AheadForEdge * 100f:0} cm ahead"
+                        : !Fixed(hit.rigidbody) ? $"'{hit.collider.name}' there is loose"
+                        : Vector3.Angle(hit.normal, surfaceNormal) > Follow ? $"'{hit.collider.name}' there slants {Vector3.Angle(hit.normal, surfaceNormal):0}°"
+                        : $"'{hit.collider.name}' there lies {Vector3.Dot(hit.point - surfacePoint, surfaceNormal) / scale * 100f:0} cm from the plane stood on (up is positive; a step is up to {StepHeight * 100f:0})";
+                    var bodyOff = (Vector3.Dot(standing - surfacePoint, surfaceNormal) - standHeight) / scale * 100f;
+                    var underText = Under(player, standing, surfaceNormal, scale, out var underNow)
+                        ? $"'{underNow.collider.name}' under the body, {Vector3.Dot(underNow.point - surfacePoint, surfaceNormal) / scale * 100f:0} cm from that plane" : "nothing under the body";
+                    Plugin.Log.LogInfo($"Magnetic boots: an edge ahead, the walk stops there: {why}; standing on '{(surface != null ? surface.name : "nothing")}', the body {bodyOff:0} cm off standing height, {underText}");
+                }
             }
         }
 
@@ -1228,6 +1248,16 @@ namespace ShipbreakerVR
                     if (distance > reach || distance < -DeepestHold * standHeight) continue;
                     var score = Score(hit.normal, up, distance, reach);
                     if (score <= bestScore) continue;
+                    if (tilt > 0f && (!Nearest(player, head, -hit.normal, length / Mathf.Cos(tilt * Mathf.Deg2Rad), out var below)
+                        || !UnderTheBody(Vector3.Dot(below.point - hit.point, hit.normal) / scale)))
+                    {
+                        if (Time.time >= nextTold && logs++ < 200)
+                        {
+                            nextTold = Time.time + 2f;
+                            Plugin.Log.LogInfo($"Magnetic boots: '{hit.collider.name}' beside the body not taken, it does not lie under it ({(below.collider != null ? $"'{below.collider.name}' there, {Vector3.Dot(below.point - hit.point, hit.normal) / scale * 100f:0} cm off its plane" : "nothing there")})");
+                        }
+                        continue;
+                    }
                     bestScore = score;
                     best = hit;
                     bestSole = distance / scale;
