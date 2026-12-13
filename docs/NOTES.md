@@ -2705,6 +2705,15 @@ it to the laser's point with the icon. It goes by `GrapplingHook.GrappledStructu
 (`ForceAppliedBy.Generic`, as the window), red to green at 0.75 alpha, while the icon shows and the durability is above
 0. Log "Grapple loosening shown for ...". Untested in the headset.
 
+## Dropping a tether that is being placed (0.35.0, 2026-12-13)
+Raik: one end of a tether is set and he does not want it after all; B while the trigger is still held should break off
+just that shot, the trigger's release then do nothing, and B in the open switch the mode as ever. The game has its own
+way out of placing: `TetherController.HandlePlacing` clears the tether when `GameplayActions.CancelTether` is pressed
+(or the grapple fires, or the tethers are recalled). `VrToolInput` presses that action once, per hand (`Action`s below
+`Grapple` are each hand's own, see `Virtual`), stops pressing `PlaceTether` for the rest of that trigger press, ends
+the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
+it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
+
 ## Loosening by pulling the grapple back: taken out (0.35.0)
 Raik (2026-12-09) had a part fixed to the ship loosen only while the grapple was pulled back (`VrGrappleTug`, switch
 `Experimente/GreiferZug`). Raik, 2026-12-11: out of the release and of his local build again, kept for perhaps later.

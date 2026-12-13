@@ -210,6 +210,7 @@ The controller buzzes twice when the tether mode starts and once when grappling 
 | I want to … | Grappling (light blue laser) | Placing tethers (light blue laser with a ring) |
 |---|---|---|
 | Place a tether | – | Pull the trigger at the start, let go at the end. |
+| Drop a tether I have started | – | Press B while still holding the trigger. Letting go then places nothing. |
 | Remove one tether | – | Point at it (it lights up orange) and tap A. |
 | Recall all tethers | – | Hold A. |
 | Switch the mode | Press B, however long. | Press B, however long. |
