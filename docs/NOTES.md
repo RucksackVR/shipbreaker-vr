@@ -2714,6 +2714,31 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## The magnetic boots' pictogram in the HUD (VrHudBoots, 0.35.0, 2026-12-14)
+
+Raik: "I need a pictogram in the HUD that shows whether the magnetic boots are on: a stylized boot with small wavy
+lines at right angles to the sole, very short; light blue, the blue of the grapple. Right beside the fuel and O2
+display, as high as both together, in a square. It is always there, but only the boot and greyed out while they are
+off, blue with the lines under it while they are on."
+
+- Where: the game's HUD prefab (`PRF_HUD_Primary`, read from the bundle `ui-base` with UnityPy) has, under
+  `Bottom Container/Bottom Center Container`, two rows 30 apart (`Bottom Center Top Container`: health and
+  `PRF_HUD_Fuel_Container`; `Bottom Center Bottom Container`: suit and `PRF_HUD_O2Bar_Container`), each bar 141 x 22.
+  Fuel's and oxygen's labels are 10 right of their bars in rects 105 wide ("TBST", "O2" in German: some 60 written),
+  and 115 right of the bars lie their warnings of running low (`Critical Image`, 110 wide, shown below a fifth).
+- The picture is a child of what holds both rows, placed every quarter second from the bars' corners and from where
+  the longer label's writing ends (`textBounds`, else its preferred width): 8 behind it, as high as both rows
+  together (52), square (`HudBoots.Spot`). Where it would lie on the warnings they go to the right as far as needed
+  (`HudBoots.Room`, some 24 in German) and back with VR off or on unload. Looked for from the speed's display upwards
+  (the same postfix as the HUD bars), once a second, up to 20 times.
+- Two white pictures of 256 pixels, drawn by `tools/draw-boots.py` (`Icons/boots.png`: the boot from the side, toe to
+  the right, with a cuff, an ankle seam and a sole plate; `Icons/boots_field.png`: four short wavy lines under the
+  sole), tinted here: grey at half strength while the boots are off, (0.35, 0.8, 1.0) while on. The grapple's blue is
+  not a color to read from the game: its reticle is yellow, white and red (`GrappleCrosshairController`), its beam an
+  effect; the value is by eye and one constant (`Lit`).
+- Only while VR runs and with the option Magnetstiefel on. Log: "HUD boots: the picture … square at …", once.
+- Untested in the headset.
+
 ## A tool's line past another tool's place: the line first for the hand of the other side (0.35.0, 2026-12-13)
 Raik: where a tool's line runs close to another tool at its place, the grip takes the tool, not the line. A hand in a
 tool's zone is not free (`VrHand.Free`), so `Haul` never got to the line there. The grapple and the cutter sit on the

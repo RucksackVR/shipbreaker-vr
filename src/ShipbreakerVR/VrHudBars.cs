@@ -208,7 +208,9 @@ namespace ShipbreakerVR
     {
         private static void Postfix(VelocityUIController __instance)
         {
-            if (VrXr.IsRunning) VrHudBars.Ensure(__instance);
+            if (!VrXr.IsRunning) return;
+            VrHudBars.Ensure(__instance);
+            VrHudBoots.Ensure(__instance);
         }
     }
 
