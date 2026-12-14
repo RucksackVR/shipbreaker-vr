@@ -36,6 +36,18 @@ namespace ShipbreakerVR
         // Another number for every helmet the game makes (one per shift): what is random about the glass changes with it.
         public static int Shift => current != null && current.controller != null ? current.controller.GetInstanceID() : 0;
 
+        // For VrShipLight: the helmet's container, and where it sits from the head it is worn on (its place and turn
+        // from the game's camera as the game has them, which the head takes in VR), at its own scale. What is below
+        // the container keeps its place from the head, whoever moves the container.
+        internal static bool Frame(out Transform container, out Vector3 at, out Quaternion turn, out Vector3 scale)
+        {
+            container = current != null && current.measured ? current.container : null;
+            at = container != null ? current.relativePosition : Vector3.zero;
+            turn = container != null ? current.relativeRotation : Quaternion.identity;
+            scale = container != null ? current.originalLocalScale : Vector3.one;
+            return container != null;
+        }
+
         private static readonly AccessTools.FieldRef<HelmetController, GameObject> ContainerRef =
             AccessTools.FieldRefAccess<HelmetController, GameObject>("m_HelmetContainer");
 
@@ -48,6 +60,7 @@ namespace ShipbreakerVR
         private Quaternion originalLocalRotation;
         private Vector3 originalLocalScale;
         private bool moved;
+        private bool measured;
         private float nextSearch;
         // The helmet model whose renderers are sorted below, the frame's own ones, and those switched off here, to
         // switch on again.
@@ -98,11 +111,13 @@ namespace ShipbreakerVR
                 originalLocalRotation = container.localRotation;
                 originalLocalScale = container.localScale;
                 moved = false;
+                measured = false;
                 var cam = LynxCameraController.MainCameraTransform;
                 if (cam == null) return;
                 // Remember the helmet pose relative to the game camera while the game still positions it itself.
                 relativePosition = cam.InverseTransformPoint(container.position);
                 relativeRotation = Quaternion.Inverse(cam.rotation) * container.rotation;
+                measured = true;
                 Plugin.Log.LogInfo($"Helmet found: '{VrUtil.Path(container)}', relative to camera {relativePosition} / {relativeRotation.eulerAngles}");
             }
 

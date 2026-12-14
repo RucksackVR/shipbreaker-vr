@@ -40,9 +40,17 @@ namespace ShipbreakerVR
         }
 
         // The lamp shines from where it is switched (Raik, 2026-12-13: "the light seems to come from the right side of
-        // the helmet, but we reach for the lamp on the left: put its origin on the left of the head, where we switch
-        // it by hand"): mirrored to that side of the head, at least LampSide meters out, its direction mirrored with it.
-        private const float LampSide = 0.08f;
+        // the helmet, but we reach for the lamp on the left: put its origin on the left of the head, in the area where
+        // we switch it by hand"). The game's own sits 56 cm right of the eye, 27 above and 9 behind it (the helmet's
+        // prefab), turned 12 degrees inwards, so its beam meets the view's middle 2.6 m ahead. Here it sits at the
+        // helmet's side at the outer end of the switch's zone (LampAt from the head: x to the switch's side, y up, z
+        // forward, meters), level, turned inwards to meet the view's middle at the same distance. Placed in the
+        // helmet's own frame (VrHelmet.Frame), which is the same whenever it is done: by the game's camera, as it
+        // was first, it came out differently from one loading to the next, for in VR the head is not where that
+        // camera is (log of 2026-12-14: twice taken for on the left already and left alone, twice mirrored about the
+        // camera).
+        private static readonly Vector3 LampAt = new Vector3(0.2f, 0.08f, 0.06f);
+        private const float LampMeets = 2.6f;
 
         private static readonly Dictionary<HDAdditionalLightData, Was> Lamps = new Dictionary<HDAdditionalLightData, Was>();
         private static readonly List<HDAdditionalLightData> Gone = new List<HDAdditionalLightData>();
@@ -85,35 +93,39 @@ namespace ShipbreakerVR
             {
                 var data = light != null ? light.GetComponent<HDAdditionalLightData>() : null;
                 if (data == null || light.type != LightType.Spot) continue;
-                if (Lamps.TryGetValue(data, out var was))
+                var before = Lamps.TryGetValue(data, out var was);
+                // The game set it anew (a new lamp's values): taken as its own again; where it sat stays known.
+                var fresh = !before || Mathf.Abs(light.spotAngle - was.SetAngle) >= 0.01f;
+                // Its helmet may be found a moment after the lamp: then the lamp goes to its place when it is.
+                var worn = VrHelmet.Frame(out var helmet, out var helmetAt, out var helmetTurn, out var helmetScale) && light.transform.IsChildOf(helmet);
+                if (!fresh && (was.Moved || !worn)) continue;
+                if (fresh)
                 {
-                    // The game set it anew (a new lamp's values): taken as its own again.
-                    if (Mathf.Abs(light.spotAngle - was.SetAngle) < 0.01f) continue;
-                    Lamps.Remove(data);
+                    var moved = before && was.Moved;
+                    var position = moved ? was.Position : light.transform.localPosition;
+                    var rotation = moved ? was.Rotation : light.transform.localRotation;
+                    was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range, Position = position, Rotation = rotation, Moved = moved };
+                    was.SetAngle = ShipLight.Narrowed(was.Angle, NarrowBy);
+                    data.SetSpotAngle(was.SetAngle, was.Inner);
+                    data.intensity = was.Intensity * Brighter;
+                    data.SetRange(was.Range * Further);
                 }
-                // Not while the eye is somewhere else than the head that carries it (a camera of the game's own): later.
-                var eye = LynxCameraController.MainCameraTransform;
-                if (eye != null && Vector3.Distance(eye.position, light.transform.position) > 1f * VrCamera.WorldScale) continue;
-                was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range };
-                was.SetAngle = ShipLight.Narrowed(was.Angle, NarrowBy);
-                data.SetSpotAngle(was.SetAngle, was.Inner);
-                data.intensity = was.Intensity * Brighter;
-                data.SetRange(was.Range * Further);
                 // To the side of the head it is switched on: the left, the right for the left-handed.
-                was.Position = light.transform.localPosition;
-                was.Rotation = light.transform.localRotation;
-                var side = "no eye to place it by";
-                if (eye != null && VrCamera.WorldScale > 1e-4f)
+                var side = was.Moved ? "it stays where it was put" : "no helmet it is on found yet, it stays where it is";
+                if (worn && !was.Moved)
                 {
-                    var from = eye.InverseTransformPoint(light.transform.position) / VrCamera.WorldScale;
-                    var to = ShipLight.ToSwitchSide(from, LampSide, VrToolBelt.LeftHanded);
-                    var turned = ShipLight.Mirrored(Quaternion.Inverse(eye.rotation) * light.transform.rotation, from.x * to.x < 0f);
-                    light.transform.SetPositionAndRotation(eye.TransformPoint(to * VrCamera.WorldScale), eye.rotation * turned);
+                    var from = ShipLight.FromHead(helmet.InverseTransformPoint(light.transform.position), helmetAt, helmetTurn, helmetScale);
+                    var to = ShipLight.AtSwitch(LampAt, VrToolBelt.LeftHanded);
+                    light.transform.SetPositionAndRotation(
+                        helmet.TransformPoint(ShipLight.InHelmet(to, helmetAt, helmetTurn, helmetScale)),
+                        helmet.rotation * ShipLight.InHelmet(ShipLight.TowardsView(to, LampMeets), helmetTurn));
                     was.Moved = true;
-                    side = $"from the eye it sat at ({from.x * 100f:0}, {from.y * 100f:0}, {from.z * 100f:0}) cm (right, up, forward), now at ({to.x * 100f:0}, {to.y * 100f:0}, {to.z * 100f:0})";
+                    side = $"from the head it sat at ({from.x * 100f:0}, {from.y * 100f:0}, {from.z * 100f:0}) cm (right, up, forward), now at ({to.x * 100f:0}, {to.y * 100f:0}, {to.z * 100f:0}), turned {ShipLight.Inwards(to, LampMeets):0.#}° inwards";
                 }
                 Lamps[data] = was;
-                if (lampLogs++ < 6) Plugin.Log.LogInfo($"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * Brighter:0.##}, {was.Range * Further:0.#} m; {side}");
+                if (lampLogs++ < 8) Plugin.Log.LogInfo(fresh
+                    ? $"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * Brighter:0.##}, {was.Range * Further:0.#} m; {side}"
+                    : $"Ship light: the lamp '{VrUtil.Path(light.transform)}', its helmet found: {side}");
             }
             // Only where there is a switch (none in the menus).
             if (Lamps.Count == 0 && VrToolInput.FlashlightSwitches > 0 && noLampLogs++ < 3)
@@ -230,17 +242,35 @@ namespace ShipbreakerVR
         // The cone a lamp gets: `by` degrees less, never under two thirds of what it had.
         internal static float Narrowed(float angle, float by) => Mathf.Max(angle - by, angle * 2f / 3f);
 
-        // Where the lamp sits from the eye (x right, meters) once it is on the side of the head its switch is on: the
-        // left, or the right for the left-handed; at least `least` out to that side.
-        internal static Vector3 ToSwitchSide(Vector3 fromEye, float least, bool leftHanded)
+        // Where the lamp sits from the head (x right, y up, z forward, meters): `place` on the side its switch is on,
+        // the left, or the right for the left-handed.
+        internal static Vector3 AtSwitch(Vector3 place, bool leftHanded)
         {
-            var out_ = Mathf.Max(Mathf.Abs(fromEye.x), least);
-            return new Vector3(leftHanded ? out_ : -out_, fromEye.y, fromEye.z);
+            var out_ = Mathf.Abs(place.x);
+            return new Vector3(leftHanded ? out_ : -out_, place.y, place.z);
         }
 
-        // A direction (as a turn from the eye's) mirrored to the other side of the head, if `flipped`.
-        internal static Quaternion Mirrored(Quaternion turn, bool flipped) =>
-            flipped ? new Quaternion(turn.x, -turn.y, -turn.z, turn.w) : turn;
+        // How far a lamp at `from` is turned towards the view's middle to meet it `meets` meters ahead of the head, in
+        // degrees (to the right positive), and that turn from the head's heading, level.
+        internal static float Inwards(Vector3 from, float meets) => Mathf.Atan2(-from.x, Mathf.Max(meets - from.z, 0.01f)) * Mathf.Rad2Deg;
+        internal static Quaternion TowardsView(Vector3 from, float meets)
+        {
+            var half = Inwards(from, meets) * Mathf.Deg2Rad * 0.5f;
+            return new Quaternion(0f, Mathf.Sin(half), 0f, Mathf.Cos(half));
+        }
+
+        // Between the helmet's own frame and the head's: the helmet sits at `helmetAt` from the head, turned by
+        // `helmetTurn`, at `scale`. (The turn's inverse by hand: Unity's own is native code and not there in the tests.)
+        internal static Vector3 FromHead(Vector3 inHelmet, Vector3 helmetAt, Quaternion helmetTurn, Vector3 scale) =>
+            helmetAt + helmetTurn * Vector3.Scale(inHelmet, scale);
+        internal static Vector3 InHelmet(Vector3 fromHead, Vector3 helmetAt, Quaternion helmetTurn, Vector3 scale)
+        {
+            var p = Back(helmetTurn) * (fromHead - helmetAt);
+            return new Vector3(p.x / Whole(scale.x), p.y / Whole(scale.y), p.z / Whole(scale.z));
+        }
+        internal static Quaternion InHelmet(Quaternion fromHead, Quaternion helmetTurn) => Back(helmetTurn) * fromHead;
+        private static Quaternion Back(Quaternion turn) => new Quaternion(-turn.x, -turn.y, -turn.z, turn.w);
+        private static float Whole(float scale) => Mathf.Abs(scale) > 1e-6f ? scale : 1f;
 
         // What the room's base light is turned down to, from the game's own value and the setting in per cent; the
         // reflections go only part of the way (`share`), so metal does not turn dull.

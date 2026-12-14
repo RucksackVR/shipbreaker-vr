@@ -3202,3 +3202,23 @@ until then the logs do not tell: the line for it shared its counter with "no spo
 up before a shift began. The counters are apart now, "not found" is told only where there is a switch and names what
 the switch acts on, and where the switch's targets carry no spot light the spot lights the player carries within
 50 cm of the eye are taken (`VrToolInput.FlashlightLights`). Untested in the headset.
+
+The lamp at the helmet's side, placed in the helmet's frame (2026-12-14). The log of Raik's test of that build: the lamp
+is found now ('…/Helmet_Rig/Helmet_Container/PRF_Default_Helmet(Clone)/Helmet Spotlight', 90° to 82°, 100 to 135 Lumen,
+50 to 70 m), but its move came out differently from one loading to the next: twice "from the eye it sat at (-50, 34,
+16)" and "(-56, 28, -3)" and was left alone as on the left already, twice "(56, 27, -10)" and was mirrored. The "eye"
+was the game's camera (`LynxCameraController.MainCameraTransform`); in VR the helmet's container follows the VR head
+(`VrHelmet.Follow`), which is not where that camera is, least of all while loading and before the head is recentered. So
+the measure was the head's place in the room, and the mirror went about the wrong point. What the game has, from the
+helmet's prefab (bundle `player-base`, `PRF_Default_Helmet`): the lamp 56 cm right of the helmet's origin, 27 above, 19
+behind (the container sits 10 ahead of the camera: 9 behind the eye), turned 12° inwards, so its beam meets the view's
+middle 2.6 m ahead; the fishbowl helmet has it 56 right and 53 below. So "from the right" is the game's own, by a good
+half meter. Now the lamp goes to a fixed place from the head, at the helmet's side at the outer end of the switch's zone
+(`LampAt`: 20 cm to the switch's side, 8 up, 6 forward; Raik asked for "the left of the head, in the area where we
+switch it by hand", not for a mirror of the half meter), level and turned inwards to meet the view's middle at the
+same 2.6 m (`ShipLight.TowardsView`, 4.5°). All of it in the container's own frame (`VrHelmet.Frame`: the container,
+its place and turn from the camera as the game had them, its scale; `ShipLight.InHelmet`), so it is the same whenever
+it is done; a lamp found before its helmet is narrowed at once and moved when the helmet is there; a lamp the game sets
+anew keeps the place it had before for putting back. `ToSwitchSide` and `Mirrored` are gone. To watch in the headset:
+so near the eye the light shows fewer shadows than the game's from half a meter out, and whether the helmet's frame
+catches the light or throws a shadow into it. Untested in the headset.
