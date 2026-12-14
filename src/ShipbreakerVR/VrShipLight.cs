@@ -9,10 +9,11 @@ namespace ShipbreakerVR
 {
     // Raik (2026-12-10, release 0.35.0; the wish of 2026-12-03 for the trailer's ghost ship): the helmet's lamp a few
     // degrees narrower, a little brighter and reaching a little further; and inside ships the base light a little
-    // darker. Both only while VR runs: with VR off (F3) lamp and light are the game's again.
+    // darker. (Its brightness since 2026-12-14 by the option Steuerung/HelmlampeHelligkeit, 100 % the game's: Raik
+    // found the 135 % it had "rather glaring" with the narrower cone, "but good to have that available too".) Both only while VR runs: with VR off (F3) lamp and light are the game's again.
     // The lamp: the game has no code for it, an InputHandlerGameplay on the player switches it through a UnityEvent
     // (see VrToolInput.ToggleFlashlight). The spot lights below what that event acts on are the lamp; found, their cone
-    // is NarrowBy degrees smaller, their intensity times Brighter and their range times Further. What the game had is
+    // is NarrowBy degrees smaller, their intensity the option's share of the game's and their range times Further. What the game had is
     // kept and put back. Looked for every Every seconds, as a shift brings a new player.
     // The base light: what lights a room with its lamps off is HDRP's indirect light (sky and probes). A global volume
     // of our own, above the game's, turns it down to Bild/SchiffInnenlicht per cent (60) of what the game has, faded in
@@ -23,7 +24,6 @@ namespace ShipbreakerVR
         static VrShipLight() => VrSession.OnUnload("ship light", Release);
 
         private const float NarrowBy = 8f;
-        private const float Brighter = 1.35f;
         private const float Further = 1.4f;
         private const float Every = 2f;
         private const float FadeTime = 1.5f;
@@ -56,6 +56,7 @@ namespace ShipbreakerVR
         private static readonly List<HDAdditionalLightData> Gone = new List<HDAdditionalLightData>();
         private static float nextLook;
         private static int lampLogs, noLampLogs;
+        private static float lampShare = 1f;
 
         private static GameObject volumeObject;
         private static Volume volume;
@@ -83,6 +84,14 @@ namespace ShipbreakerVR
                 if (Lamps.Count > 0) RestoreLamps();
                 return;
             }
+            // The brightness set in the options, at once on the lamps known.
+            var share = ShipLight.LampShare(VrSettings.HelmetLampLight != null ? VrSettings.HelmetLampLight.Value : 100f);
+            if (!Mathf.Approximately(share, lampShare))
+            {
+                lampShare = share;
+                foreach (var pair in Lamps)
+                    if (pair.Key != null) pair.Key.intensity = pair.Value.Intensity * share;
+            }
             if (Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + Every;
             Gone.Clear();
@@ -107,7 +116,7 @@ namespace ShipbreakerVR
                     was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range, Position = position, Rotation = rotation, Moved = moved };
                     was.SetAngle = ShipLight.Narrowed(was.Angle, NarrowBy);
                     data.SetSpotAngle(was.SetAngle, was.Inner);
-                    data.intensity = was.Intensity * Brighter;
+                    data.intensity = was.Intensity * lampShare;
                     data.SetRange(was.Range * Further);
                 }
                 // To the side of the head it is switched on: the left, the right for the left-handed.
@@ -124,7 +133,7 @@ namespace ShipbreakerVR
                 }
                 Lamps[data] = was;
                 if (lampLogs++ < 8) Plugin.Log.LogInfo(fresh
-                    ? $"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * Brighter:0.##}, {was.Range * Further:0.#} m; {side}"
+                    ? $"Ship light: the lamp '{VrUtil.Path(light.transform)}' had a cone of {was.Angle:0}° (inner {was.Inner:0} %), {was.Intensity:0.##} {data.lightUnit}{(data.enableSpotReflector ? " with reflector" : "")}, {was.Range:0.#} m; now {was.SetAngle:0}°, {was.Intensity * lampShare:0.##}, {was.Range * Further:0.#} m; {side}"
                     : $"Ship light: the lamp '{VrUtil.Path(light.transform)}', its helmet found: {side}");
             }
             // Only where there is a switch (none in the menus).
@@ -239,6 +248,9 @@ namespace ShipbreakerVR
     // The arithmetic of VrShipLight, apart from it for the tests.
     internal static class ShipLight
     {
+        // The lamp's brightness as a share of the game's, from the setting in per cent.
+        internal static float LampShare(float percent) => Mathf.Clamp(percent, 20f, 150f) / 100f;
+
         // The cone a lamp gets: `by` degrees less, never under two thirds of what it had.
         internal static float Narrowed(float angle, float by) => Mathf.Max(angle - by, angle * 2f / 3f);
 

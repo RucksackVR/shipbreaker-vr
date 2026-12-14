@@ -75,6 +75,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> DebrisRange;
         public static ConfigEntry<bool> NearLampShadows;
         public static ConfigEntry<float> ShipBaseLight;
+        public static ConfigEntry<float> HelmetLampLight;
         public static ConfigEntry<VrControls.Scheme> ControlScheme;
         public static ConfigEntry<VrControls.Turning> TurnMode;
         public static ConfigEntry<VrControls.TurnStyle> TurnStyle;
@@ -184,6 +185,12 @@ namespace ShipbreakerVR
                 ("How bright the base light inside a ship is, the light a room has without its lamps, in per cent of the game's. Lower makes dark rooms darker and your helmet lamp matter more. 100: as in the game.",
                     "Wie hell das Grundlicht im Inneren eines Schiffs ist, also das Licht, das ein Raum ohne seine Lampen hat, in Prozent des Spiels. Niedriger macht dunkle Räume dunkler und deine Helmlampe wichtiger. 100: wie im Spiel."),
                 range: Between(20f, 100f));
+            // Raik (2026-12-14): "a switch under Gameplay for the lamp's brightness; just now it is rather glaring, but
+            // good to have that available too" (VrShipLight). Later a typical thing for the suit's controls on the hand.
+            HelmetLampLight = Bind("Steuerung", "HelmlampeHelligkeit", 100f,
+                ("How bright your helmet lamp is, in per cent of the game's. Its cone is a little narrower than the game's, so 100 already looks brighter in the middle.",
+                    "Wie hell deine Helmlampe ist, in Prozent des Spiels. Ihr Kegel ist etwas enger als im Spiel, deshalb wirkt 100 in der Mitte schon heller."),
+                range: Between(20f, 150f));
             AmbientOcclusion = Bind("Bild", "Umgebungsverdeckung", VrPerformance.Occlusion.Niedrig,
                 ("Shading in corners and creases. Low looks nearly the same and saves a lot of performance; the game default can stutter on the station. Off for the most performance.",
                     "Schattierung in Ecken und Fugen. Niedrig sieht fast gleich aus und spart viel Leistung; der Spielstandard kann auf der Station ruckeln. Aus für die meiste Leistung."),

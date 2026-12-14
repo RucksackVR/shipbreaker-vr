@@ -33,6 +33,17 @@ namespace ShipbreakerVR.Tests
             Assert.Equal(0.8f, ShipLight.Dimmed(1f, 60f, 0.5f), 3);
         }
     
+        // The lamp's brightness by the option: 100 % is the game's, within 20 and 150.
+        [Fact]
+        public void TheLampsBrightnessIsTheOptionsShareOfTheGames()
+        {
+            Assert.Equal(1f, ShipLight.LampShare(100f), 3);
+            Assert.Equal(0.6f, ShipLight.LampShare(60f), 3);
+            Assert.Equal(1.35f, ShipLight.LampShare(135f), 3);
+            Assert.Equal(0.2f, ShipLight.LampShare(0f), 3);
+            Assert.Equal(1.5f, ShipLight.LampShare(400f), 3);
+        }
+
         // The lamp shines from the side of the head it is switched on: the left, the right for the left-handed.
         [Fact]
         public void TheLampSitsOnItsSwitchsSide()

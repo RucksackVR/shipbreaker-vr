@@ -3222,3 +3222,12 @@ it is done; a lamp found before its helmet is narrowed at once and moved when th
 anew keeps the place it had before for putting back. `ToSwitchSide` and `Mirrored` are gone. To watch in the headset:
 so near the eye the light shows fewer shadows than the game's from half a meter out, and whether the helmet's frame
 catches the light or throws a shadow into it. Untested in the headset.
+
+The lamp's brightness as an option (2026-12-14, late). Raik on that build: "the lamp looks very good, that fits. Put a
+switch under Gameplay, where it fits, for the lamp's brightness, so one can adjust it a little; later, once the hand
+hologram works, that would be a typical thing for the suit's controls. Just now it is rather glaring, but good to
+have that available too." The fixed 1.35 times the game's (`Brighter`) is gone: `Steuerung/HelmlampeHelligkeit`, 20 to
+150 % of the game's, 100 by default (*Gameplay → Suit → Helmet lamp brightness*, a new group "Suit" before
+"Station"), `ShipLight.LampShare`. A change shows at once on the lamps known (checked every frame), not only at the
+next look for lamps. With the cone 8° narrower and the lamp's reflector on, 100 % is already brighter in the middle
+than the game's. Untested in the headset.

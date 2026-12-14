@@ -328,6 +328,8 @@ namespace ShipbreakerVR
                 With(EnumRow(L("Rolling (VTOL)", "Rollen (VTOL)"), VrSettings.VtolRollWay), () => VrSettings.ControlScheme.Value == VrControls.Scheme.Vtol),
                 new SliderRow { Label = L("Thrust deadzone (cm)", "Schub-Totzone (cm)"), Entry = VrSettings.ThrustDeadzone, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Full thrust at (cm)", "Voller Schub ab (cm)"), Entry = VrSettings.ThrustFull, Format = "0", Step = 1f },
+                Sub(L("Suit", "Anzug")),
+                new SliderRow { Label = L("Helmet lamp brightness (%)", "Helligkeit Helmlampe (%)"), Entry = VrSettings.HelmetLampLight, Format = "0", Step = 5f },
                 Sub(L("Station", "Station")),
                 new BoolRow { Label = L("Walk in the station", "Frei gehen in der Station"), Entry = VrSettings.FreeWalking },
                 Sub(L("Experimental", "Experimentell")),
