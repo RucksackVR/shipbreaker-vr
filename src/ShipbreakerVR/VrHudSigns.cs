@@ -21,11 +21,17 @@ namespace ShipbreakerVR
     // The bars are four containers of the game's HUD ('PRF_HUD_Primary', read from its bundle), 141 x 22 each, in two
     // rows 30 apart: health over suit on the left, fuel over oxygen on the right. Each has its label 10 off its outer
     // end in a rect 105 wide, and 115 off that end its warning of running low ('Critical Image', 110 wide, shown below
-    // a fifth). The labels are short ("TBST", "O2", "GSDH", "ANZUG" in German), so a picture goes right beyond the
-    // longer of its two labels as it is written, and the warnings move outwards as far as they would lie on it. A
-    // picture is a child of what holds both rows ('Bottom Center Container', under the group the HUD fades its lower
-    // part with), placed from the bars' corners, so it follows the game's own layout. Two white pictures each, drawn by
-    // tools/draw-boots.py and tools/draw-lamp.py (Icons/boots.png, boots_field.png, lamp.png, lamp_beam.png), tinted here.
+    // a fifth). A picture is a child of what holds both rows ('Bottom Center Container', under the group the HUD fades
+    // its lower part with), placed from the bars' corners, so it follows the game's own layout. Two white pictures
+    // each, drawn by tools/draw-boots.py and tools/draw-lamp.py (Icons/boots.png, boots_field.png, lamp.png,
+    // lamp_beam.png), tinted here.
+    //
+    // Where (Raik, 2026-12-15, with a screenshot: right behind the labels the lamp's picture sat in the flight globe,
+    // and the boots' had pushed the warning "NIEDRIG" away from its bar): the option Steuerung/PiktogrammPosition.
+    // "Unterer Rand": in the bars' rows, beyond the labels and the warnings where the game has them, and beyond the
+    // flight globe where that is in the way, so the lamp is left of the globe and the boot right of fuel's and
+    // oxygen's warnings. "Mitte": both side by side in the HUD's middle, right above the bars. The warnings are not
+    // moved any more.
     internal sealed class VrHudSign : MonoBehaviour
     {
         static VrHudSign() => VrSession.OnUnload("HUD signs", Release);
@@ -60,7 +66,7 @@ namespace ShipbreakerVR
         };
 
         private const string WarningName = "Critical Image";
-        // Off the labels, and the warnings off the picture.
+        // Off the labels, the warnings, the globe, the bars and each other.
         private const float Gap = 8f;
         private const float Every = 0.25f;
 
@@ -71,11 +77,12 @@ namespace ShipbreakerVR
         private RectTransform upper, lower, place;
         private TextMeshProUGUI upperLabel, lowerLabel;
         private Image picture, extra;
-        private readonly List<(RectTransform rect, Vector2 home)> warnings = new List<(RectTransform, Vector2)>();
+        private readonly List<RectTransform> warnings = new List<RectTransform>();
         private readonly Vector3[] corners = new Vector3[4];
+        private RectTransform screen;
         private float next;
-        private float moved;
-        private bool shown, lit, logged;
+        private bool shown, lit;
+        private int logged = -1;
 
         // From the postfix on VelocityUIController.Update: the pictures once for this HUD. The bars are looked for from
         // the speed's display upwards, in the nearest thing that holds both.
@@ -134,8 +141,10 @@ namespace ShipbreakerVR
             foreach (var bar in new[] { upper, lower })
             {
                 var warning = bar.Find(WarningName) as RectTransform;
-                if (warning != null) sign.warnings.Add((warning, warning.anchoredPosition));
+                if (warning != null) sign.warnings.Add(warning);
             }
+            var canvas = holder.GetComponentInParent<Canvas>();
+            sign.screen = canvas != null ? canvas.rootCanvas.transform as RectTransform : null;
             sign.Show(false, false);
             return null;
         }
@@ -180,17 +189,19 @@ namespace ShipbreakerVR
             if (upper == null || lower == null) { Destroy(gameObject); return; }
             if (!VrXr.IsRunning || !kind.There())
             {
-                if (shown) { Show(false, false); Warnings(0f); }
+                if (shown) Show(false, false);
                 return;
             }
             var on = kind.On();
             if (!shown || lit != on) Show(true, on);
-            if (Time.unscaledTime < next) return;
+            var where = VrSettings.SignPlace.Value;
+            if (Time.unscaledTime < next && (int)where == logged) return;
             next = Time.unscaledTime + Every;
             var holder = place.parent;
             var side = kind.Side;
-            // The bars' rows: the lowest and the highest of their corners, and how far out their labels reach.
-            float bottom = float.MaxValue, top = float.MinValue, labels = float.MinValue, warningsAt = float.MinValue;
+            // The bars' rows: the lowest and the highest of their corners, and how far out their labels reach (all
+            // reaches times the side, so the larger is the further out).
+            float bottom = float.MaxValue, top = float.MinValue, labels = float.MinValue, warningsTo = float.MinValue;
             foreach (var bar in new[] { upper, lower })
             {
                 bar.GetWorldCorners(corners);
@@ -202,25 +213,40 @@ namespace ShipbreakerVR
                     labels = Mathf.Max(labels, local.x * side);
                 }
             }
-            labels = Mathf.Max(labels, Mathf.Max(Reach(upperLabel, holder, side), Reach(lowerLabel, holder, side))) * side;
-            var spot = HudSigns.Spot(labels, bottom, top, Gap, side);
-            place.sizeDelta = new Vector2(spot.z, spot.z);
-            place.localPosition = new Vector3(spot.x, spot.y, 0f);
-            // The warnings of running low, where the game has them, and as far outwards as the picture needs.
-            var some = false;
-            foreach (var (rect, home) in warnings)
+            labels = Mathf.Max(labels, Mathf.Max(Reach(upperLabel, holder, side), Reach(lowerLabel, holder, side)));
+            // The warnings of running low, shown or not: how far out they reach.
+            foreach (var rect in warnings)
             {
                 if (rect == null) continue;
                 rect.GetWorldCorners(corners);
-                var near = side > 0f ? corners[0] : corners[2];
-                warningsAt = Mathf.Max(warningsAt, -side * (holder.InverseTransformPoint(near).x - (rect.anchoredPosition.x - home.x)));
-                some = true;
+                foreach (var corner in corners) warningsTo = Mathf.Max(warningsTo, holder.InverseTransformPoint(corner).x * side);
             }
-            var room = some ? HudSigns.Room(spot.x + side * spot.z * 0.5f, -side * warningsAt, Gap, side) : 0f;
-            Warnings(room);
-            if (logged) return;
-            logged = true;
-            Plugin.Log.LogInfo($"HUD signs: the {kind.Name}' picture {spot.z:0.#} square at ({spot.x:0.#}, {spot.y:0.#}) in '{VrUtil.Path(holder)}', beyond the labels reaching to {labels:0.#} ('{(upperLabel != null ? upperLabel.text : "none")}', '{(lowerLabel != null ? lowerLabel.text : "none")}'); the {warnings.Count} warnings of running low, from {(some ? (-side * warningsAt).ToString("0.#") : "nowhere")}, moved {room:0.#}");
+            // The screen's middle, and the flight globe on it (a share of the visor, which shows the whole screen).
+            var middle = 0f;
+            float globeAt = 0f, globeHeight = 0f, globeRadius = 0f;
+            if (screen != null)
+            {
+                var all = screen.rect;
+                middle = holder.InverseTransformPoint(screen.TransformPoint(all.center)).x;
+                var center = holder.InverseTransformPoint(screen.TransformPoint(all.center + new Vector2(VrSettings.FlightGlobeX.Value * all.width, VrSettings.FlightGlobeY.Value * all.height)));
+                var rim = holder.InverseTransformPoint(screen.TransformPoint(all.center + new Vector2(VrSettings.FlightGlobeX.Value * all.width, (VrSettings.FlightGlobeY.Value + VrSettings.FlightGlobeSize.Value) * all.height)));
+                globeAt = center.x * side;
+                globeHeight = center.y;
+                globeRadius = Mathf.Abs(rim.y - center.y);
+            }
+            var length = Mathf.Max(top - bottom, 0f);
+            Vector3 spot;
+            if (where == HudSigns.Place.Mitte) spot = HudSigns.Middle(middle, top, length, Gap, side);
+            else
+            {
+                var reach = HudSigns.PastGlobe(Mathf.Max(labels, warningsTo), length, Gap, globeAt, globeHeight - (top + bottom) * 0.5f, globeRadius);
+                spot = HudSigns.Spot(reach * side, bottom, top, Gap, side);
+            }
+            place.sizeDelta = new Vector2(spot.z, spot.z);
+            place.localPosition = new Vector3(spot.x, spot.y, 0f);
+            if (logged == (int)where) return;
+            logged = (int)where;
+            Plugin.Log.LogInfo($"HUD signs: the {kind.Name}' picture ({where}) {spot.z:0.#} square at ({spot.x:0.#}, {spot.y:0.#}) in '{VrUtil.Path(holder)}'; the labels reach to {labels * side:0.#} ('{(upperLabel != null ? upperLabel.text : "none")}', '{(lowerLabel != null ? lowerLabel.text : "none")}'), the {warnings.Count} warnings of running low to {(warningsTo > float.MinValue ? (warningsTo * side).ToString("0.#") : "nowhere")}, the screen's middle at {middle:0.#}, the flight globe at ({globeAt * side:0.#}, {globeHeight:0.#}) with a radius of {globeRadius:0.#}");
         }
 
         // How far out a label's writing reaches on that side, in the holder's space, times the side (so the larger is
@@ -245,14 +271,6 @@ namespace ShipbreakerVR
             var color = switchedOn ? kind.Lit : Off;
             picture.color = color;
             extra.color = color;
-        }
-
-        private void Warnings(float room)
-        {
-            if (Mathf.Approximately(room, moved)) return;
-            moved = room;
-            foreach (var (rect, home) in warnings)
-                if (rect != null) rect.anchoredPosition = home + new Vector2(room, 0f);
         }
 
         private static readonly Dictionary<string, Sprite> Pictures = new Dictionary<string, Sprite>();
@@ -298,7 +316,6 @@ namespace ShipbreakerVR
 
         private void OnDestroy()
         {
-            Warnings(0f);
             if (kind != null && kind.Sign == this) kind.Sign = null;
         }
 
@@ -306,7 +323,7 @@ namespace ShipbreakerVR
         {
             foreach (var kind in Kinds)
             {
-                if (kind.Sign != null) { kind.Sign.Warnings(0f); Destroy(kind.Sign.gameObject); }
+                if (kind.Sign != null) Destroy(kind.Sign.gameObject);
                 kind.Sign = null;
             }
             foreach (var sprite in Pictures.Values)
@@ -321,17 +338,30 @@ namespace ShipbreakerVR
     // one left of them.
     internal static class HudSigns
     {
-        // The picture's place: its middle (x, y) and its side's length (z). As high as both bars together, right beyond
-        // their labels' outer end.
-        internal static Vector3 Spot(float labelsEnd, float barsBottom, float barsTop, float gap, float side)
+        // Where the pictures go (Steuerung/PiktogrammPosition).
+        public enum Place { Unten, Mitte }
+
+        // In the bars' rows: the picture's middle (x, y) and its side's length (z). As high as both bars together,
+        // right beyond `end`, the outer end of what lies beside the bars there.
+        internal static Vector3 Spot(float end, float barsBottom, float barsTop, float gap, float side)
         {
             var length = Mathf.Max(barsTop - barsBottom, 0f);
-            return new Vector3(labelsEnd + side * (gap + length * 0.5f), (barsTop + barsBottom) * 0.5f, length);
+            return new Vector3(end + side * (gap + length * 0.5f), (barsTop + barsBottom) * 0.5f, length);
         }
 
-        // How far the warnings of running low move (to the right positive), so that they stay off the picture: from
-        // the picture's outer edge and the warnings' edge nearest to it.
-        internal static float Room(float pictureEnd, float warningsStart, float gap, float side) =>
-            side * Mathf.Max(side * (pictureEnd - warningsStart) + gap, 0f);
+        // How far out (times the side) the picture's inner neighbour reaches, the flight globe counted in where the
+        // picture would lie on it: `reach` is where labels and warnings end, the globe's middle is at `globeAt` (times
+        // the side) and `globeOff` above the rows' middle.
+        internal static float PastGlobe(float reach, float length, float gap, float globeAt, float globeOff, float globeRadius)
+        {
+            if (globeRadius <= 0f || Mathf.Abs(globeOff) >= globeRadius + length * 0.5f) return reach;
+            var from = reach + gap;
+            var onIt = from < globeAt + globeRadius + gap && from + length > globeAt - globeRadius - gap;
+            return onIt ? globeAt + globeRadius : reach;
+        }
+
+        // In the middle: side by side about the screen's middle, right above the bars.
+        internal static Vector3 Middle(float middle, float barsTop, float length, float gap, float side) =>
+            new Vector3(middle + side * (gap + length) * 0.5f, barsTop + gap + length * 0.5f, length);
     }
 }

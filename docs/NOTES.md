@@ -2761,6 +2761,31 @@ it is yellow, plus a cone running out to its left." His verdict on the example p
   strength while off, the HUD's yellow (1, 0.764, 0, the color of its bars and of the grapple's reticle in range) while
   on. Our own drawing; of that game only the idea of a lamp with its light beside it is taken, no picture of it.
 - Log: "HUD signs: the lamp' picture … square at …" and the same for the boots, once each.
+- Raik, 2026-12-15, in the headset: "the pictograms look good."
+
+### Where the pictograms go: bottom edge or middle (2026-12-15)
+
+Raik, with a screenshot (`BepInEx\ShipbreakerVR-Hands\20261215-000113-ui.png`): "we adjust the position once more:
+the lamp now sits inside the flight globe. Under Suit, where the lamp's brightness is, another option, position of
+the pictograms. Middle: both pictograms really in the middle, right above the bars of fuel and so on. Or bottom edge:
+the lamp left of the flight globe, and the boot a bit further right, so that the low warning for fuel and O2 is still
+right beside the bars, and beside that the boot."
+
+- The screenshot's numbers (the HUD's canvas is 1920 x 1080 in its own units, the bars' outer ends 150 from the
+  middle): the labels reach to 234, the warnings of running low to 375 (115 off the bars, 110 wide) on both sides; the
+  flight globe (`Anzeige/FlugkugelX`, `Y`, `Groesse`: shares of the visor, which shows the whole screen) sits 305 left
+  of the middle and 44 above the rows' middle with a radius of 65. So right behind the labels (242 to 294) the lamp
+  lay in the globe (240 to 370), and the left warnings lie in it too, as they always did.
+- `Steuerung/PiktogrammPosition` (*Gameplay → Suit → Pictogram position*), `HudSigns.Place`:
+  - `Unten` (bottom edge, the default): in the rows, beyond the labels and the warnings where the game has them,
+    and beyond the globe where the picture would lie on it (`HudSigns.PastGlobe`): both begin 383 from the middle, the
+    lamp so 13 left of the globe, the boot right of "NIEDRIG".
+  - `Mitte`: side by side about the screen's middle, 8 apart, their lower edge 8 above the upper bars
+    (`HudSigns.Middle`).
+- The warnings are not moved any more (`Room` and the putting back are gone). The screen's middle and the globe come
+  from the HUD's root canvas. A change of the option shows at once.
+- Log: "HUD signs: the lamp' picture (Unten) … the labels reach to …, the warnings … to …, the flight globe at …",
+  once for each kind and place.
 - Untested in the headset.
 
 ## A tool's line past another tool's place: the line first for the hand of the other side (0.35.0, 2026-12-13)

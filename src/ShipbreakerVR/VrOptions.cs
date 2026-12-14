@@ -330,6 +330,7 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Full thrust at (cm)", "Voller Schub ab (cm)"), Entry = VrSettings.ThrustFull, Format = "0", Step = 1f },
                 Sub(L("Suit", "Anzug")),
                 new SliderRow { Label = L("Helmet lamp brightness (%)", "Helligkeit Helmlampe (%)"), Entry = VrSettings.HelmetLampLight, Format = "0", Step = 5f },
+                EnumRow(L("Pictogram position", "Position Piktogramme"), VrSettings.SignPlace),
                 Sub(L("Station", "Station")),
                 new BoolRow { Label = L("Walk in the station", "Frei gehen in der Station"), Entry = VrSettings.FreeWalking },
                 Sub(L("Experimental", "Experimentell")),
