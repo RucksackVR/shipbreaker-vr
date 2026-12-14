@@ -210,7 +210,7 @@ namespace ShipbreakerVR
         {
             if (!VrXr.IsRunning) return;
             VrHudBars.Ensure(__instance);
-            VrHudBoots.Ensure(__instance);
+            VrHudSign.Ensure(__instance);
         }
     }
 

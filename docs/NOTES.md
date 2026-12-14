@@ -2714,7 +2714,7 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
-## The magnetic boots' pictogram in the HUD (VrHudBoots, 0.35.0, 2026-12-14)
+## The pictograms in the HUD: magnetic boots and helmet lamp (VrHudSign, 0.35.0, 2026-12-14)
 
 Raik: "I need a pictogram in the HUD that shows whether the magnetic boots are on: a stylized boot with small wavy
 lines at right angles to the sole, very short; light blue, the blue of the grapple. Right beside the fuel and O2
@@ -2737,6 +2737,30 @@ off, blue with the lines under it while they are on."
   not a color to read from the game: its reticle is yellow, white and red (`GrappleCrosshairController`), its beam an
   effect; the value is by eye and one constant (`Lit`).
 - Only while VR runs and with the option Magnetstiefel on. Log: "HUD boots: the picture … square at …", once.
+- Raik, 2026-12-14, in the headset: "the pictogram looks good too and works." The log of that test: 52 square behind
+  'Tbst' and 'O2' (ending at 221.5 in the holder's space), the two warnings moved 23.5 to the right.
+
+### The helmet lamp's pictogram, left of health and suit (2026-12-14, late)
+
+Raik: "prepare the same again for the flashlight: a yellow symbol, something like the flashlight symbol of
+Half-Life 1, in the HUD's normal yellow, and grey while it is off. It shines to the left; where the boots' pictogram
+is on the right, put the flashlight's on the left, of a similar overall size: only the flashlight, grey; switched on
+it is yellow, plus a cone running out to its left." His verdict on the example picture: "looks good, take it so."
+
+- The class is one for both now (`VrHudSign`, file `VrHudSigns.cs`, `HudSigns` for the numbers; before `VrHudBoots`):
+  a list of kinds, each with its two bars, its side (1 right, -1 left), its two pictures, its color while on, whether
+  it is there and whether it is on. The boots' kind is as it was.
+- The lamp's kind: `PRF_HUD_Health_Container` over `PRF_HUD_SuitIntegrity_Container`, side -1. Their labels are right
+  of their rects' end, 10 left of the bars ("GSDH", "ANZUG": the longer some 74 written), their warnings of running
+  low 115 left of the bars; so the picture ends 8 before the longer label's start and the warnings go some 37 to the
+  left. Always there while VR runs.
+- On or off: the game switches the lamp's object (`HelmetController.ToggleSpotlight`: `Spotlight.SetActive`), so
+  `VrShipLight.LampOn` is whether a lamp it found is active and enabled, asked every frame.
+- The pictures (`tools/draw-lamp.py`: `Icons/lamp.png`, a hand lamp from the side, its head and rim to the left, a
+  switch on its barrel; `Icons/lamp_beam.png`, a cone widening to the left with its alpha running out): grey at half
+  strength while off, the HUD's yellow (1, 0.764, 0, the color of its bars and of the grapple's reticle in range) while
+  on. Our own drawing; of that game only the idea of a lamp with its light beside it is taken, no picture of it.
+- Log: "HUD signs: the lamp' picture … square at …" and the same for the boots, once each.
 - Untested in the headset.
 
 ## A tool's line past another tool's place: the line first for the hand of the other side (0.35.0, 2026-12-13)

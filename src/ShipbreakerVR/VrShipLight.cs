@@ -37,6 +37,7 @@ namespace ShipbreakerVR
             public Vector3 Position;
             public Quaternion Rotation;
             public bool Moved;
+            public Light Light;
         }
 
         // The lamp shines from where it is switched (Raik, 2026-12-13: "the light seems to come from the right side of
@@ -57,6 +58,9 @@ namespace ShipbreakerVR
         private static float nextLook;
         private static int lampLogs, noLampLogs;
         private static float lampShare = 1f;
+
+        // Whether the helmet lamp shines just now (a lamp found and switched on); only while VR runs.
+        public static bool LampOn { get; private set; }
 
         private static GameObject volumeObject;
         private static Volume volume;
@@ -81,9 +85,15 @@ namespace ShipbreakerVR
         {
             if (!on)
             {
+                LampOn = false;
                 if (Lamps.Count > 0) RestoreLamps();
                 return;
             }
+            // For the HUD's pictogram: the game switches the lamp's object on and off (HelmetController.ToggleSpotlight).
+            var shines = false;
+            foreach (var pair in Lamps)
+                shines |= pair.Value.Light != null && pair.Value.Light.isActiveAndEnabled;
+            LampOn = shines;
             // The brightness set in the options, at once on the lamps known.
             var share = ShipLight.LampShare(VrSettings.HelmetLampLight != null ? VrSettings.HelmetLampLight.Value : 100f);
             if (!Mathf.Approximately(share, lampShare))
@@ -113,7 +123,7 @@ namespace ShipbreakerVR
                     var moved = before && was.Moved;
                     var position = moved ? was.Position : light.transform.localPosition;
                     var rotation = moved ? was.Rotation : light.transform.localRotation;
-                    was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range, Position = position, Rotation = rotation, Moved = moved };
+                    was = new Was { Angle = light.spotAngle, Inner = data.innerSpotPercent, Intensity = data.intensity, Range = data.range, Position = position, Rotation = rotation, Moved = moved, Light = light };
                     was.SetAngle = ShipLight.Narrowed(was.Angle, NarrowBy);
                     data.SetSpotAngle(was.SetAngle, was.Inner);
                     data.intensity = was.Intensity * lampShare;
