@@ -185,6 +185,15 @@ namespace ShipbreakerVR
             // The aim pose (or the grip pose without one) of a tracked controller in tracking space, read now.
             public bool TryGetAimPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
+                if (!TryGetPointerPose(out position, out rotation, out pointer)) return false;
+                rotation *= Tilt;
+                return true;
+            }
+
+            // The same without the hands' own tilt (Steuerung/HandNeigung): for laser pointers on a menu, which go the way
+            // the controller itself points, along its buttons' face, whatever tilt the hands and tools are set to.
+            public bool TryGetPointerPose(out Vector3 position, out Quaternion rotation, out bool pointer)
+            {
                 position = Vector3.zero;
                 rotation = Quaternion.identity;
                 pointer = false;
@@ -193,7 +202,6 @@ namespace ShipbreakerVR
                 pointer = Device.TryGetFeatureValue(PointerPosition, out position) && Device.TryGetFeatureValue(PointerRotation, out rotation);
                 if (pointer) Steady(ref position, ref rotation);
                 else if (!TryGetGripPose(out position, out rotation)) return false;
-                rotation *= Tilt;
                 return true;
             }
 

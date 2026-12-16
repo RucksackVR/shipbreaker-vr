@@ -148,7 +148,7 @@ namespace ShipbreakerVR
         {
             var vr = VrCamera.Instance;
             var rig = vr.transform.parent;
-            if (rig == null || !pointer.Hand.Tracked || !pointer.Hand.TryGetAimPose(out var localAt, out var localTurn, out _))
+            if (rig == null || !pointer.Hand.Tracked || !pointer.Hand.TryGetPointerPose(out var localAt, out var localTurn, out _))
             {
                 Show(pointer, false);
                 Light(pointer, null);

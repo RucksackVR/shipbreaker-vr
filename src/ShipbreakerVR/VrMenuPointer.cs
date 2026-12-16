@@ -18,6 +18,9 @@ namespace ShipbreakerVR
     //   chapter opens, a slider and the scroll bar are held and drawn along.
     // - A beside the menu still is the game's Confirm on the selected row, the left stick still goes from row to row; B
     //   goes back, as everywhere in the menus. The grips switch the tabs here, as the triggers do in the other menus.
+    // - The beams go as the controller itself points, about along its buttons' face, the same for everyone (Raik, the same
+    //   evening: "just now a bit too steep, tipped too far down; I would rather have that standardized than adjustable
+    //   for ever"): first they had the hands' tilt too (Steuerung/HandNeigung), 22 degrees down with him.
     // - The beams are smoothed a little, more while something is held ("so one does not tremble about and hits more
     //   easily").
     //
@@ -208,7 +211,7 @@ namespace ShipbreakerVR
         // The controller's aim, steadied.
         private static void Place(Pointer pointer)
         {
-            pointer.Tracked = pointer.Hand.TryGetAimPose(out var at, out var turn, out _);
+            pointer.Tracked = pointer.Hand.TryGetPointerPose(out var at, out var turn, out var aimed);
             if (!pointer.Tracked)
             {
                 pointer.Placed = false;
@@ -217,6 +220,8 @@ namespace ShipbreakerVR
             if (!pointer.Placed)
             {
                 pointer.Placed = true;
+                if (logs++ < 20 && pointer.Hand.TryGetGripPose(out _, out var held))
+                    Plugin.Log.LogInfo($"Menu pointers: the {pointer.Hand.Name} beam by the {(aimed ? "aim" : "grip")} pose, {Quaternion.Angle(held, turn):0}° off the grip's; the hands' tilt of {VrSettings.HandTilt.Value:0}° left out");
                 pointer.At = at;
                 pointer.Turn = turn;
                 return;

@@ -2738,6 +2738,11 @@ while one of these menus is open, the menu wider for it, and below it a Back but
   or the hands are taken over only when the slider is let go (`SliderRow.Late`). A belongs to the right beam while it
   is on something, and after a press until it is let go, so that the press that closes the options does not confirm in
   the menu behind them. Drawn over the menu in `VrUi.Draw`. The options' canvas is drawn finer meanwhile, as the HUD.
+- **The beams' angle** (Raik, after the first try: "a bit too steep, tipped too far down; parallel to the controllers'
+  face with the buttons, standardized rather than adjustable"): they took the hands' tilt along
+  (`Steuerung/HandNeigung`, 22 degrees with him). Now the runtime's aim pose as it is (`VrInput.Hand.TryGetPointerPose`),
+  also at the contract's desk (`VrDeskKeyboard`). Hands, tools and their lasers keep the tilt. The log tells the beam's
+  angle to the grip pose when the pointers come on.
 - **Hand display put by** ("not needed in this release, but for later: not deleted, only archived"): off by default and
   without its row; as it was on the branch `archiv/hand-display` (ba5dcfa).
 - Moved: the magnetic boots' switch, speed and height are a chapter of Gameplay; helmet and body tracking are chapters
