@@ -1,0 +1,80 @@
+# ShipbreakerVR Launcher
+
+A single small exe (`ShipbreakerVR-Launcher.exe`, about 90 KB, .NET Framework 4.8, which every Windows 10/11 has) that
+players download and put anywhere. It
+
+- finds the game (Steam with every library, GOG, Epic; or a folder chosen by hand; the Xbox / Game Pass version cannot
+  take mods),
+- lists the mod's releases on GitHub and installs, updates, switches back to an older version or removes the mod,
+- installs a release ZIP from disk (test builds),
+- updates itself from GitHub,
+- sets the folder for the mod's own posters (`BepInEx\ShipbreakerVR-Poster`), opens it, and puts a shortcut to it on
+  the desktop,
+- starts the game (through Steam for a Steam copy).
+
+The window speaks German on a German Windows and English everywhere else (`--german` / `--english` force one).
+
+## What installing and removing do
+
+- A release ZIP holds the files in the game's layout (see `tools/build-release.sh`). The launcher copies them and
+  writes the list of what it copied to `BepInEx\ShipbreakerVR-launcher.json`.
+- **Update** = removal of the old version plus installation of the new one, as one step. Files the new version no
+  longer has are gone afterwards.
+- **Removal** deletes the listed files, the folders that belong to the mod alone (`BepInEx\plugins\ShipbreakerVR`,
+  `Shipbreaker_Data\UnitySubsystems\UnityOpenXR`) and BepInEx's loader (`winhttp.dll`, `doorstop_config.ini`,
+  `.doorstop_version`, `BepInEx\core`, `BepInEx\cache`). BepInEx stays when other BepInEx plugins, patchers or scripts
+  are installed. An installation made by hand (no list) is removed by the list of files the releases up to 0.34 had.
+- **Always kept:** `BepInEx\config` (the mod's own config file only goes when the player ticks "also delete the mod's
+  settings"), the own posters, and the save games (they are not in the game folder at all, but in
+  `%USERPROFILE%\AppData\LocalLow\Blackbird Interactive`). Settings files a ZIP might carry never overwrite existing ones.
+- Every file that is removed or overwritten is first moved to `ShipbreakerVR-launcher-backup` in the game folder. If
+  anything fails, the game folder is put back as it was; on success the backup is deleted.
+- Nothing happens while the game is running.
+- A developer build in `BepInEx\scripts` (ScriptEngine) is left alone; the launcher warns that it would load twice.
+
+## Own posters
+
+The mod reads its pictures from `BepInEx\ShipbreakerVR-Poster`. When the player picks another folder, the launcher
+moves the pictures there and turns `BepInEx\ShipbreakerVR-Poster` into a junction to it. That works with every release
+of the mod and needs no administrator; removing or updating the mod leaves the junction and the pictures alone, and
+"Default folder" only removes the junction. Network folders do not work for junctions.
+
+## Releases the launcher understands
+
+Repositories are set in `LauncherConfig.cs` (`DefaultModRepo`, `DefaultLauncherRepo`). Until the final organization is
+set up they can be changed without a new build in `%APPDATA%\ShipbreakerVR-Launcher\settings.ini`:
+
+```
+ModRepo=owner/name
+LauncherRepo=owner/name
+```
+
+- **Mod:** a release with an asset `ShipbreakerVR-<version>.zip` (e.g. `ShipbreakerVR-0.35.0.zip`). Releases marked as
+  pre-release, or with a suffix (`ShipbreakerVR-0.35.0-test.zip`), show only with "Show test versions".
+- **Launcher:** a release tagged `launcher-v<version>` (e.g. `launcher-v0.2.0`) with an asset
+  `ShipbreakerVR-Launcher.exe`. The launcher offers the update when that version is higher than its own
+  (`<Version>` in the csproj). If both live in one repository, mark launcher releases so they do not become GitHub's
+  "Latest" release of the mod (or keep the launcher in its own repository).
+- GitHub's SHA-256 of an asset is checked after the download (assets uploaded since mid-2025 have one).
+- The public API allows 60 requests per hour per computer; the launcher makes one or two per start.
+
+## Building and testing
+
+```
+dotnet build launcher/ShipbreakerVR.Launcher -c Release
+dotnet test launcher/ShipbreakerVR.Launcher.Tests -c Release
+```
+
+The exe is `launcher/ShipbreakerVR.Launcher/bin/Release/ShipbreakerVR-Launcher.exe`; only that file is distributed.
+The tests run under .NET 8 and .NET Framework 4.8 and install into made-up game folders in the temp folder.
+`--game <folder>` starts the launcher on a given game folder (for testing with a copy).
+
+The launcher's own data: `%APPDATA%\ShipbreakerVR-Launcher` (`settings.ini`, `launcher.log`); downloads go to
+`%TEMP%\ShipbreakerVR-Launcher`.
+
+## Open points
+
+- The exe is not code-signed: Windows SmartScreen shows "Windows protected your PC" on first start ("More info" → "Run
+  anyway"), and some virus scanners distrust programs that download and replace themselves. Signing needs a
+  certificate.
+- The poster folder could later also be a setting in the mod's config instead of a junction.

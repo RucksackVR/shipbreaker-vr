@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The launcher: one small exe that finds the game, installs, updates and removes the mod from GitHub releases,
+       updates itself and sets the folder for the mod's own posters. .NET Framework 4.8 because every Windows 10/11
+       has it, so the exe needs no runtime and stays a single file. See launcher/README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ShipbreakerVR-Launcher</AssemblyName>
+    <RootNamespace>ShipbreakerVR.Launcher</RootNamespace>
+    <!-- The launcher's own version; its self-update compares it with the tag of the newest launcher release. -->
+    <Version>0.1.0</Version>
+    <Product>ShipbreakerVR Launcher</Product>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ShipbreakerVR.Launcher.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>
