@@ -17,13 +17,20 @@ The window speaks German on a German Windows and English everywhere else (`--ger
 ## What installing and removing do
 
 - A release ZIP holds the files in the game's layout (see `tools/build-release.sh`). The launcher copies them and
-  writes the list of what it copied to `BepInEx\ShipbreakerVR-launcher.json`.
+  writes an installation record into the game folder, not next to itself, so a launcher that was deleted and
+  downloaded again knows exactly what to update and remove:
+  - `BepInEx\ShipbreakerVR-Installation.json` for the launcher: version, source, date, launcher version, every
+    installed file with size and SHA-256, whether BepInEx was there before the mod, and a history of installs and
+    updates;
+  - `ShipbreakerVR-Installation.txt` in the game folder, the same for people: what is installed, what is kept, how to
+    remove it by hand, the file list and the history.
+  The launcher also uses the record to find missing or changed files ("Reinstall" repairs them).
 - **Update** = removal of the old version plus installation of the new one, as one step. Files the new version no
   longer has are gone afterwards.
 - **Removal** deletes the listed files, the folders that belong to the mod alone (`BepInEx\plugins\ShipbreakerVR`,
   `Shipbreaker_Data\UnitySubsystems\UnityOpenXR`) and BepInEx's loader (`winhttp.dll`, `doorstop_config.ini`,
   `.doorstop_version`, `BepInEx\core`, `BepInEx\cache`). BepInEx stays when other BepInEx plugins, patchers or scripts
-  are installed. An installation made by hand (no list) is removed by the list of files the releases up to 0.34 had.
+  are installed, or when it was in the game folder before the launcher first installed the mod. An installation made by hand (no list) is removed by the list of files the releases up to 0.34 had.
 - **Always kept:** `BepInEx\config` (the mod's own config file only goes when the player ticks "also delete the mod's
   settings"), the own posters, and the save games (they are not in the game folder at all, but in
   `%USERPROFILE%\AppData\LocalLow\Blackbird Interactive`). Settings files a ZIP might carry never overwrite existing ones.

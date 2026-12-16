@@ -152,7 +152,7 @@ namespace ShipbreakerVR.Launcher.Tests
             installer.Uninstall(false, null);
             Assert.False(installer.Status().Installed);
             foreach (var gone in new[] { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "INSTALL.md", @"images", @"BepInEx\core",
-                         @"BepInEx\plugins", @"Shipbreaker_Data\Plugins\x86_64\openxr_loader.dll", @"Shipbreaker_Data\UnitySubsystems", ModInstaller.ManifestFile })
+                         @"BepInEx\plugins", @"Shipbreaker_Data\Plugins\x86_64\openxr_loader.dll", @"Shipbreaker_Data\UnitySubsystems", InstallRecord.JsonFile })
                 Assert.False(File.Exists(P(gone)) || Directory.Exists(P(gone)), gone);
             Assert.Equal("mine", File.ReadAllText(P(@"BepInEx\config\de.marczahn.shipbreakervr.cfg")));
             Assert.True(File.Exists(P(@"BepInEx\ShipbreakerVR-Poster\cat.png")));
@@ -220,6 +220,67 @@ namespace ShipbreakerVR.Launcher.Tests
             installer.Install(Zip("0.23.0", true), null, "test", null);
             Assert.True(File.Exists(P(ModInstaller.PluginDll)));
             Assert.True(File.Exists(P("winhttp.dll")));
+        }
+
+        [Fact]
+        public void TheRecordInTheGameFolderIsEnoughForANewLauncher()
+        {
+            new ModInstaller(game).Install(Zip("0.34.0"), "0.34.0", "test", null);
+            new ModInstaller(game).Install(Zip("0.35.0"), "0.35.0", "test", null);
+
+            // A fresh launcher knows nothing but the game folder.
+            var fresh = new ModInstaller(game);
+            var status = fresh.Status();
+            Assert.True(status.ByLauncher);
+            Assert.Equal("0.35.0", status.Version.ToString());
+            Assert.Empty(status.ChangedFiles);
+
+            var record = InstallRecord.Read(game);
+            Assert.Equal(11, record.Files.Count);
+            Assert.All(record.Files, f => Assert.Equal(64, f.Sha256.Length));
+            Assert.Equal(2, record.History.Count);
+            Assert.Contains("0.34.0", record.History[1]);
+            Assert.Contains("0.35.0", record.History[1]);
+
+            var text = File.ReadAllText(P(InstallRecord.TextFile));
+            Assert.Contains("0.35.0", text);
+            Assert.Contains(@"BepInEx\plugins\ShipbreakerVR\ShipbreakerVR.dll", text);
+            Assert.Contains(record.Files[0].Sha256, text);
+
+            fresh.Uninstall(false, null);
+            Assert.False(File.Exists(P(InstallRecord.TextFile)));
+            Assert.False(File.Exists(P(InstallRecord.JsonFile)));
+            Assert.False(Directory.Exists(P("BepInEx")));
+        }
+
+        [Fact]
+        public void FindsMissingFilesAndAReinstallRepairsThem()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            File.Delete(P(@"Shipbreaker_Data\Plugins\x86_64\openxr_loader.dll"));
+            File.WriteAllText(P(@"BepInEx\plugins\ShipbreakerVR\AssetBundles\xrmanager"), "changed and longer than before");
+            Assert.Equal(2, installer.Status().ChangedFiles.Count);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Assert.Empty(installer.Status().ChangedFiles);
+        }
+
+        [Fact]
+        public void KeepsABepInExThatWasThereBefore()
+        {
+            // BepInEx from another mod, whose plugin is gone by now.
+            File.WriteAllText(P("winhttp.dll"), "other bepinex");
+            Directory.CreateDirectory(P(@"BepInEx\core"));
+            File.WriteAllText(P(@"BepInEx\core\BepInEx.dll"), "other bepinex");
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Assert.True(InstallRecord.Read(game).BepInExBefore);
+            installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
+            Assert.True(InstallRecord.Read(game).BepInExBefore); // carried along by updates
+            installer.Uninstall(false, null);
+            Assert.True(File.Exists(P("winhttp.dll")));
+            Assert.True(File.Exists(P(@"BepInEx\core\BepInEx.dll")));
+            Assert.False(Directory.Exists(P(ModInstaller.PluginFolder)));
         }
 
         [Fact]

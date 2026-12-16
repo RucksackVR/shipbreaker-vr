@@ -9,16 +9,6 @@ using System.Runtime.Serialization.Json;
 
 namespace ShipbreakerVR.Launcher
 {
-    [DataContract]
-    internal sealed class InstallManifest
-    {
-        [DataMember(Order = 0)] public string Version { get; set; }
-        [DataMember(Order = 1)] public string Source { get; set; }
-        [DataMember(Order = 2)] public string InstalledAt { get; set; }
-        // Every file the launcher put into the game folder, relative to it, with backslashes.
-        [DataMember(Order = 3)] public List<string> Files { get; set; } = new List<string>();
-    }
-
     internal sealed class InstallStatus
     {
         public bool Installed { get; set; }
@@ -30,6 +20,8 @@ namespace ShipbreakerVR.Launcher
         // Other BepInEx plugins or patchers: then BepInEx itself stays when the mod goes.
         public bool OtherMods { get; set; }
         public bool LeftoverBackup { get; set; }
+        // Files of the installation record that are missing or have another size: a reinstall repairs them.
+        public List<string> ChangedFiles { get; set; } = new List<string>();
     }
 
     // Installs, updates and removes the mod in the game folder. A release ZIP holds the files in the game's layout:
@@ -41,7 +33,6 @@ namespace ShipbreakerVR.Launcher
     // if anything fails, the game folder is put back as it was.
     internal sealed class ModInstaller
     {
-        public const string ManifestFile = @"BepInEx\ShipbreakerVR-launcher.json";
         public const string PluginFolder = @"BepInEx\plugins\ShipbreakerVR";
         public const string PluginDll = PluginFolder + @"\ShipbreakerVR.dll";
         public const string PosterFolder = @"BepInEx\ShipbreakerVR-Poster";
@@ -87,6 +78,15 @@ namespace ShipbreakerVR.Launcher
             IsSetting(rel) || rel.Equals(PosterFolder, StringComparison.OrdinalIgnoreCase)
             || rel.StartsWith(PosterFolder + "\\", StringComparison.OrdinalIgnoreCase);
 
+        private static bool IsRecord(string rel) =>
+            rel.Equals(InstallRecord.JsonFile, StringComparison.OrdinalIgnoreCase) || rel.Equals(InstallRecord.TextFile, StringComparison.OrdinalIgnoreCase);
+
+        private string VersionOfDll()
+        {
+            try { return ModVersion.Find(FileVersionInfo.GetVersionInfo(Full(PluginDll)).FileVersion)?.ToString(); }
+            catch (Exception) { return null; }
+        }
+
         private static bool IsLoader(string rel) =>
             LoaderFiles.Any(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase))
             || LoaderFolders.Any(f => rel.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase));
@@ -95,19 +95,24 @@ namespace ShipbreakerVR.Launcher
 
         public InstallStatus Status()
         {
-            var manifest = ReadManifest();
-            var installed = File.Exists(Full(PluginDll));
+            var record = InstallRecord.Read(Game);
+            var installed = File.Exists(Full(PluginDll)) || record != null;
             var status = new InstallStatus
             {
                 Installed = installed,
-                ByLauncher = installed && manifest != null,
+                ByLauncher = record != null,
                 DeveloperBuild = File.Exists(Full(DeveloperDll)),
                 OtherMods = OtherBepInExMods(),
                 LeftoverBackup = Directory.Exists(Full(FileTransaction.BackupFolderName)),
             };
+            if (record != null)
+                status.ChangedFiles = record.Files
+                    .Where(f => !IsSetting(f.Path))
+                    .Where(f => { var fi = new FileInfo(Full(f.Path)); return !fi.Exists || fi.Length != f.Size; })
+                    .Select(f => f.Path).ToList();
             if (installed)
             {
-                status.Version = ModVersion.Find(manifest?.Version);
+                status.Version = ModVersion.Find(record?.Version);
                 if (status.Version == null)
                 {
                     try { status.Version = ModVersion.Find(FileVersionInfo.GetVersionInfo(Full(PluginDll)).FileVersion); }
@@ -130,23 +135,13 @@ namespace ShipbreakerVR.Launcher
                 || Any(@"BepInEx\scripts", n => false);
         }
 
-        private InstallManifest ReadManifest()
+        // Whether BepInEx was in the game folder before this mod: kept from the record; without one it was there before
+        // when the loader is present but the mod is not (another mod brought it).
+        private bool BepInExBefore(InstallRecord previous)
         {
-            var file = Full(ManifestFile);
-            if (!File.Exists(file)) return null;
-            try
-            {
-                using (var stream = File.OpenRead(file))
-                    return (InstallManifest)new DataContractJsonSerializer(typeof(InstallManifest)).ReadObject(stream);
-            }
-            catch (Exception) { return null; }
-        }
-
-        private void WriteManifest(InstallManifest manifest)
-        {
-            using (var stream = File.Create(Full(ManifestFile)))
-            using (var writer = JsonReaderWriterFactory.CreateJsonWriter(stream, System.Text.Encoding.UTF8, true, true))
-                new DataContractJsonSerializer(typeof(InstallManifest)).WriteObject(writer, manifest);
+            if (previous != null) return previous.BepInExBefore;
+            if (File.Exists(Full(PluginDll))) return false; // installed by hand, BepInEx came with the mod's ZIP
+            return File.Exists(Full("winhttp.dll")) || Directory.Exists(Full(@"BepInEx\core"));
         }
 
         private void EnsureGameClosed()
@@ -195,26 +190,43 @@ namespace ShipbreakerVR.Launcher
                 var tx = new FileTransaction(Game);
                 try
                 {
-                    if (File.Exists(Full(PluginDll)) || File.Exists(Full(ManifestFile)))
+                    var previous = InstallRecord.Read(Game);
+                    var record = new InstallRecord
+                    {
+                        Source = source,
+                        InstalledAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                        LauncherVersion = SelfUpdater.Current?.ToString(),
+                        BepInExBefore = BepInExBefore(previous),
+                        History = previous?.History ?? new List<string>(),
+                    };
+                    var oldVersion = previous?.Version ?? (File.Exists(Full(PluginDll)) ? Status().Version?.ToString() : null);
+                    if (File.Exists(Full(PluginDll)) || previous != null)
                     {
                         log?.Report(Loc.T("Entferne die alte Version …", "Removing the old version …"));
-                        RemoveFiles(tx, removeSettings: false, log);
+                        RemoveFiles(tx, removeSettings: false, log, previous);
                     }
                     log?.Report(Loc.T($"Installiere {entries.Count} Dateien …", $"Installing {entries.Count} files …"));
-                    var manifest = new InstallManifest { Source = source, InstalledAt = DateTime.Now.ToString("s") };
                     foreach (var (entry, rel) in entries)
                     {
                         if (IsSetting(rel) && File.Exists(Full(rel))) continue; // never overwrite the player's settings
                         if (!IsSetting(rel) && IsUserContent(rel)) continue; // nor the own posters
+                        if (IsRecord(rel)) continue;
                         tx.BeforeWrite(rel);
                         entry.ExtractToFile(Full(rel), false);
-                        manifest.Files.Add(rel);
+                        record.Files.Add(new InstalledFile { Path = rel, Size = new FileInfo(Full(rel)).Length, Sha256 = GitHubReleases.Sha256(Full(rel)) });
                     }
-                    manifest.Version = version ?? Status().Version?.ToString() ?? "?";
-                    tx.BeforeWrite(ManifestFile);
-                    WriteManifest(manifest);
+                    record.Version = version ?? VersionOfDll() ?? "?";
+                    var launcher = Loc.T($"Launcher {record.LauncherVersion}", $"launcher {record.LauncherVersion}");
+                    record.AddHistory(oldVersion == null
+                        ? Loc.T($"{record.Version} installiert ({launcher})", $"installed {record.Version} ({launcher})")
+                        : Loc.T($"{oldVersion} → {record.Version} ({launcher})", $"{oldVersion} → {record.Version} ({launcher})"));
+                    tx.BeforeWrite(InstallRecord.JsonFile);
+                    record.WriteJson(Game);
+                    tx.BeforeWrite(InstallRecord.TextFile);
+                    record.WriteText(Game, Launcher.PosterFolder.Current(Game));
                     tx.Commit();
-                    log?.Report(Loc.T($"ShipbreakerVR {manifest.Version} ist installiert.", $"ShipbreakerVR {manifest.Version} is installed."));
+                    log?.Report(Loc.T($"ShipbreakerVR {record.Version} ist installiert. Dokumentation: {InstallRecord.TextFile}",
+                        $"ShipbreakerVR {record.Version} is installed. Record: {InstallRecord.TextFile}"));
                 }
                 catch (Exception)
                 {
@@ -225,6 +237,13 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
+        // Writes the readable record again, e.g. after the poster folder moved.
+        public void RefreshRecordText()
+        {
+            var record = InstallRecord.Read(Game);
+            if (record != null) record.WriteText(Game, Launcher.PosterFolder.Current(Game));
+        }
+
         // --- Uninstall ---
 
         public void Uninstall(bool removeSettings, IProgress<string> log)
@@ -233,7 +252,7 @@ namespace ShipbreakerVR.Launcher
             var tx = new FileTransaction(Game);
             try
             {
-                RemoveFiles(tx, removeSettings, log);
+                RemoveFiles(tx, removeSettings, log, InstallRecord.Read(Game));
                 tx.Commit();
                 log?.Report(Loc.T("ShipbreakerVR ist entfernt.", "ShipbreakerVR has been removed."));
             }
@@ -245,15 +264,15 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
-        private void RemoveFiles(FileTransaction tx, bool removeSettings, IProgress<string> log)
+        private void RemoveFiles(FileTransaction tx, bool removeSettings, IProgress<string> log, InstallRecord record)
         {
-            var manifest = ReadManifest();
-            var keepLoader = OtherBepInExMods();
+            var keepLoader = OtherBepInExMods() || record?.BepInExBefore == true;
             if (keepLoader)
-                log?.Report(Loc.T("Andere BepInEx-Mods gefunden: BepInEx selbst bleibt installiert.", "Other BepInEx mods found: BepInEx itself stays installed."));
+                log?.Report(Loc.T("BepInEx bleibt installiert (andere BepInEx-Mods, oder es war schon vor der Mod da).",
+                    "BepInEx stays installed (other BepInEx mods, or it was there before the mod)."));
 
-            var files = new List<string>(manifest?.Files ?? HandInstalledFiles.ToList());
-            if (manifest == null && Directory.Exists(Full("images")))
+            var files = record?.Files.Select(f => f.Path).ToList() ?? HandInstalledFiles.ToList();
+            if (record == null && Directory.Exists(Full("images")))
                 files.AddRange(Directory.GetFiles(Full("images"), "*.svg").Select(f => @"images\" + Path.GetFileName(f)));
 
             var touched = new List<string>();
@@ -282,7 +301,9 @@ namespace ShipbreakerVR.Launcher
                 touched.Add(cfg);
                 log?.Report(Loc.T("Die Einstellungen der Mod werden mit entfernt.", "The mod's settings are removed too."));
             }
-            tx.RemoveFile(ManifestFile);
+            tx.RemoveFile(InstallRecord.JsonFile);
+            tx.RemoveFile(InstallRecord.TextFile);
+            touched.Add(InstallRecord.JsonFile);
 
             foreach (var rel in touched) FileOps.DeleteEmptyParents(Full(rel), Game);
         }

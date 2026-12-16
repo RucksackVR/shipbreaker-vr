@@ -315,6 +315,9 @@ namespace ShipbreakerVR.Launcher
             if (status?.LeftoverBackup == true)
                 warnings.Add(Loc.T($"Im Spielordner liegt eine Sicherung von einem abgebrochenen Vorgang ({FileTransaction.BackupFolderName}). Sie kann gelöscht werden, wenn das Spiel läuft.",
                     $"The game folder holds a backup from an interrupted run ({FileTransaction.BackupFolderName}). It can be deleted once the game works."));
+            if (status?.ChangedFiles.Count > 0)
+                warnings.Add(Loc.T($"{status.ChangedFiles.Count} Datei(en) der Mod fehlen oder wurden verändert (z. B. {status.ChangedFiles[0]}). „Neu installieren“ repariert das.",
+                    $"{status.ChangedFiles.Count} file(s) of the mod are missing or changed (e.g. {status.ChangedFiles[0]}). \"Reinstall\" repairs that."));
             warningLabel.Text = string.Join("\n", warnings);
             warningLabel.Visible = warnings.Count > 0;
 
@@ -503,6 +506,7 @@ namespace ShipbreakerVR.Launcher
                     var report = PosterFolder.Redirect(game, dialog.SelectedPath);
                     Log(Loc.T($"Poster-Ordner: {dialog.SelectedPath}", $"Poster folder: {dialog.SelectedPath}"));
                     if (report.Length > 0) Log(report);
+                    new ModInstaller(game).RefreshRecordText();
                 });
                 RefreshStatus();
             }
@@ -514,7 +518,11 @@ namespace ShipbreakerVR.Launcher
             var old = PosterFolder.Current(game);
             if (MessageBox.Show(this, Loc.T($"Wieder den Standardordner im Spielordner nehmen?\nDie Bilder bleiben in\n{old}",
                     $"Use the default folder in the game folder again?\nThe pictures stay in\n{old}"), Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            Run(() => PosterFolder.Reset(game));
+            Run(() =>
+            {
+                PosterFolder.Reset(game);
+                new ModInstaller(game).RefreshRecordText();
+            });
             RefreshStatus();
         }
 
