@@ -2714,6 +2714,36 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)
+
+Raik: the options "clearer; just now it is all too small and unhandy". The laser pointers of the campaign's screen in
+the options; the shoot tools a menu of their own with tabs like the VR options' (Comfort, Gameplay, Physics, Graphics);
+up from the first row comes out at the last; scroll bars to be grabbed with the pointer; trigger and A both press, B
+always goes one menu back; pointers lightly smoothed, above all while something is held; the main menu on the left away
+while one of these menus is open, the menu wider for it, and below it a Back button for the pointer.
+
+- **Menus** (`VrOptions.MenuLabels`, `Header(label, menu)`): each has its own entry above "Options" (`VrOptionsMenu`,
+  copies of the Options button) and its own set of tabs on the game's options screen (`VrOptionsTab.Sets.Vr`). The
+  release has one, the shoot build a second. A menu opens on the tab it was left on.
+- **Layout** (`VrOptionsLayout`): not the screen's view is enlarged (Doozy moves and scales it) but its child 'Group',
+  to the whole canvas (1920 x 1080, less margins) at 1.25 times the size. From the scenes' data: 'Group' lays its
+  children out vertically and sets their width only; tabs 50 high, 'Options Body Container' 730, 'Control Prompt Row'
+  51 (pause menu 76). The other parts of the main and pause menu fade by a canvas group, by name. Back at closing.
+  Nothing may be hung under a part while it is being switched on, so ground and Back button come a frame later.
+- **Chapters** (`VrOptionsChapters`): a tab's sub-headings as a column on its left.
+- **Pointers** (`VrMenuPointer`): the menu is a picture on a quad, so where the beam meets it is a spot on the canvas,
+  and the smallest active `Selectable` under it is meant. Buttons get the mouse's click event, slider and bar their
+  value directly. The row pointed at is selected, without the game's scrolling to it (`ScrollToSelectedPatch`); after
+  the stick moved the selection a resting beam leaves it alone for 1.5 degrees. Settings that move the menu, the head
+  or the hands are taken over only when the slider is let go (`SliderRow.Late`). A belongs to the right beam while it
+  is on something, and after a press until it is let go, so that the press that closes the options does not confirm in
+  the menu behind them. Drawn over the menu in `VrUi.Draw`. The options' canvas is drawn finer meanwhile, as the HUD.
+- **Hand display put by** ("not needed in this release, but for later: not deleted, only archived"): off by default and
+  without its row; as it was on the branch `archiv/hand-display` (ba5dcfa).
+- Moved: the magnetic boots' switch, speed and height are a chapter of Gameplay; helmet and body tracking are chapters
+  of their own; the hand gestures are under Gameplay, Experimental (before: Physics).
+- Untested in the headset.
+
 ## The pictograms in the HUD: magnetic boots and helmet lamp (VrHudSign, 0.35.0, 2026-12-14)
 
 Raik: "I need a pictogram in the HUD that shows whether the magnetic boots are on: a stylized boot with small wavy

@@ -95,8 +95,10 @@ namespace ShipbreakerVR
                 ours[i].navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnUp = i > 0 ? ours[i - 1] : last,
-                    selectOnDown = i < ours.Count - 1 ? ours[i + 1] : null,
+                    // Up from the first row comes out at the last, down from the last at the first (Raik, 2026-12-16),
+                    // where the list is the mod's alone.
+                    selectOnUp = i > 0 ? ours[i - 1] : last != null ? last : ours.Count > 1 ? ours[ours.Count - 1] : null,
+                    selectOnDown = i < ours.Count - 1 ? ours[i + 1] : last == null && ours.Count > 1 ? ours[0] : null,
                 };
             }
 

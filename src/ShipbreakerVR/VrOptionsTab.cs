@@ -13,9 +13,12 @@ using UnityEngine.UI;
 
 namespace ShipbreakerVR
 {
-    // The VR options: a tab for each group of VR settings (Comfort, Gameplay, Graphics, VrOptions.Groups) on the game's
-    // options screen, shown instead of the game's tabs when the options are opened from "VR options" in the main or
-    // pause menu (VrOptionsMenu.VrMode), as Raik asked: one long VR tab next to the game's had become hard to search.
+    // The mod's options: a tab for each group of VR settings (Comfort, Gameplay, Physics, Graphics, VrOptions.Groups) on
+    // the game's options screen, shown instead of the game's tabs when the options are opened from "VR options" in the
+    // main or pause menu (VrOptionsMenu.Menu), as Raik asked: one long VR tab next to the game's had become hard to
+    // search. There may be more than one such menu, each with its own tabs (Raik, 2026-12-16: the shoot tools apart from
+    // the VR options). While one is open the screen is laid out wide (VrOptionsLayout), each tab has its chapters listed
+    // on the left (VrOptionsChapters), and laser pointers work it (VrMenuPointer).
     // UnifiedOptionsScreen keeps three parallel arrays (screen controllers, their Doozy UIViews, the tab buttons) and
     // switches tabs by index, so the VR tabs are built by copying the video tab's view and the last tab button, and on
     // opening the screen gets either the game's arrays or the VR ones, with the other set's buttons switched off:
@@ -44,14 +47,19 @@ namespace ShipbreakerVR
             public OptionsScreenController[] Screens;
             public UIView[] Views;
             public GenericTab[] Tabs;
+            // The tab shown last, to open on again.
+            public int Last;
         }
 
-        // Both sets of each options screen, to switch between them and to take the VR one out when the plugin unloads.
+        // All sets of each options screen, to switch between them and to take the mod's out when the plugin unloads.
         private class Sets
         {
             public TabSet Game;
-            public TabSet Vr;
-            public bool ShowsVr;
+            // One for each of the mod's menus.
+            public TabSet[] Vr;
+            // The menu shown, -1 the game's.
+            public int Shown = -1;
+            public TabSet Of(int menu) => menu >= 0 ? Vr[menu] : Game;
         }
 
         private static readonly Dictionary<UnifiedOptionsScreen, Sets> added = new Dictionary<UnifiedOptionsScreen, Sets>();
@@ -73,20 +81,25 @@ namespace ShipbreakerVR
             try
             {
                 var groups = VrOptions.Groups();
-                var vr = new TabSet { Screens = new OptionsScreenController[groups.Length], Views = new UIView[groups.Length], Tabs = new GenericTab[groups.Length] };
                 var after = tabs[tabs.Length - 1];
-                for (var g = 0; g < groups.Length; g++)
+                var vr = new TabSet[VrOptions.MenuLabels().Length];
+                for (var menu = 0; menu < vr.Length; menu++)
                 {
-                    made.Add(CreateView(unified, views[index], g, out vr.Views[g], out vr.Screens[g]));
-                    vr.Tabs[g] = CreateTab(unified, after, g, groups[g], tabs[Math.Min(g, tabs.Length - 1)]);
-                    made.Add(vr.Tabs[g].gameObject);
-                    after = vr.Tabs[g];
+                    var own = Enumerable.Range(0, groups.Length).Where(g => groups[g].Menu == menu).ToArray();
+                    var set = vr[menu] = new TabSet { Screens = new OptionsScreenController[own.Length], Views = new UIView[own.Length], Tabs = new GenericTab[own.Length] };
+                    for (var i = 0; i < own.Length; i++)
+                    {
+                        made.Add(CreateView(unified, views[index], own[i], out set.Views[i], out set.Screens[i]));
+                        set.Tabs[i] = CreateTab(unified, after, i, groups[own[i]].Name, tabs[Math.Min(i, tabs.Length - 1)]);
+                        made.Add(set.Tabs[i].gameObject);
+                        after = set.Tabs[i];
+                    }
                 }
                 added[unified] = new Sets { Game = new TabSet { Screens = screens, Views = views, Tabs = tabs }, Vr = vr };
                 // The game's own lists get the scroll and hover fixes too.
                 foreach (var scroll in views.Where(v => v != null).SelectMany(v => v.GetComponentsInChildren<ScrollRect>(true)))
                     if (scroll.content != null && scroll.content.GetComponent<VrOptionsList>() == null) scroll.content.gameObject.AddComponent<VrOptionsList>();
-                Plugin.Log.LogInfo($"Options '{unified.name}': VR tabs added: {string.Join(", ", groups)}");
+                Plugin.Log.LogInfo($"Options '{unified.name}': VR tabs added: {string.Join(", ", groups.Select(g => $"{g.Name} ({g.Menu})"))}");
             }
             catch (Exception e)
             {
@@ -97,21 +110,43 @@ namespace ShipbreakerVR
             }
         }
 
-        // The game's tabs or the VR ones on that screen, from the first tab when the set changes.
-        public static void Show(UnifiedOptionsScreen unified, bool vr)
+        // The options screen open just now, the game's tabs or the mod's (VrMenuPointer).
+        public static UnifiedOptionsScreen Open { get; private set; }
+
+        // The game's tabs (-1) or those of one of the mod's menus on that screen; a menu of the mod's opens on the tab it
+        // was left on.
+        public static void Show(UnifiedOptionsScreen unified, int menu)
         {
+            Open = unified;
             if (!added.TryGetValue(unified, out var sets)) return;
-            var set = vr ? sets.Vr : sets.Game;
-            var other = vr ? sets.Game : sets.Vr;
+            if (menu >= sets.Vr.Length) menu = -1;
+            var set = sets.Of(menu);
+            if (sets.Shown != menu)
+            {
+                sets.Of(sets.Shown).Last = Active(unified);
+                Active(unified) = menu >= 0 ? set.Last : 0;
+            }
+            if (Active(unified) < 0 || Active(unified) >= set.Screens.Length) Active(unified) = 0;
             Screens(unified) = set.Screens;
             Views(unified) = set.Views;
             Tabs(unified) = set.Tabs;
-            if (sets.ShowsVr != vr || Active(unified) >= set.Screens.Length) Active(unified) = 0;
-            sets.ShowsVr = vr;
-            foreach (var tab in other.Tabs) if (tab != null) tab.gameObject.SetActive(false);
+            sets.Shown = menu;
+            for (var other = -1; other < sets.Vr.Length; other++)
+            {
+                if (other == menu) continue;
+                foreach (var tab in sets.Of(other).Tabs) if (tab != null) tab.gameObject.SetActive(false);
+                HideViews(sets.Of(other));
+            }
             foreach (var tab in set.Tabs) if (tab != null) tab.gameObject.SetActive(true);
-            HideViews(other);
-            Plugin.Log.LogInfo($"Options '{unified.name}': {(vr ? "VR" : "game")} tabs shown");
+            if (menu >= 0) VrOptionsLayout.Show(unified, set.Tabs);
+            Plugin.Log.LogInfo($"Options '{unified.name}': {(menu >= 0 ? $"'{VrOptions.MenuLabels()[menu]}'" : "the game's")} tabs shown, tab {Active(unified)}");
+        }
+
+        // From the screen's OnDisable.
+        public static void Closed(UnifiedOptionsScreen unified)
+        {
+            if (Open == unified) Open = null;
+            VrOptionsLayout.Hide();
         }
 
         private static void HideViews(TabSet set)
@@ -125,6 +160,8 @@ namespace ShipbreakerVR
         // the options closed; an options screen open on the VR tab goes back to the first tab.
         public static void RemoveAll()
         {
+            VrOptionsLayout.Hide();
+            Open = null;
             foreach (var pair in added)
             {
                 var unified = pair.Key;
@@ -133,10 +170,10 @@ namespace ShipbreakerVR
                 Screens(unified) = sets.Game.Screens;
                 Views(unified) = sets.Game.Views;
                 Tabs(unified) = sets.Game.Tabs;
-                if (sets.ShowsVr || Active(unified) >= Screens(unified).Length) Active(unified) = 0;
+                if (sets.Shown >= 0 || Active(unified) >= Screens(unified).Length) Active(unified) = 0;
                 foreach (var tab in sets.Game.Tabs) if (tab != null) tab.gameObject.SetActive(true);
-                foreach (var view in sets.Vr.Views) if (view != null) UnityEngine.Object.DestroyImmediate(view.gameObject);
-                foreach (var tab in sets.Vr.Tabs) if (tab != null) UnityEngine.Object.DestroyImmediate(tab.gameObject);
+                foreach (var view in sets.Vr.SelectMany(set => set.Views)) if (view != null) UnityEngine.Object.DestroyImmediate(view.gameObject);
+                foreach (var tab in sets.Vr.SelectMany(set => set.Tabs)) if (tab != null) UnityEngine.Object.DestroyImmediate(tab.gameObject);
             }
             added.Clear();
             Done.Clear();
@@ -207,13 +244,32 @@ namespace ShipbreakerVR
             var vr = host.AddComponent<VrOptionsScreen>();
             vr.Root = copy.transform;
             Traverse.Create(vr).Field("m_OptionsContainer").SetValue(container);
-            vr.Hint = CreateHint(copy.transform, Traverse.Create(first).Field("m_OptionNameText").GetValue<TextMeshProUGUI>());
+            var style = Traverse.Create(first).Field("m_OptionNameText").GetValue<TextMeshProUGUI>();
+            vr.Hint = CreateHint(copy.transform, style);
+            WidenScrollbar(copy.GetComponentInChildren<ScrollRect>(true));
+            VrOptionsChapters.Add(copy.transform, list, style);
             screen = vr;
             copy.SetActive(wasActive);
             return copy;
         }
 
         private const float HintHeight = 90f;
+
+        // The game's bar is 13 wide: hard to hit with a laser pointer (Raik, 2026-12-16: "the scrollbars have to be
+        // grabbable with the laser pointers"). The right stick scrolls the list in the pause menu, too.
+        private const float ScrollbarWidth = 28f;
+
+        private static void WidenScrollbar(ScrollRect scroll)
+        {
+            if (scroll == null) return;
+            if (scroll.verticalScrollbar != null)
+            {
+                var bar = (RectTransform)scroll.verticalScrollbar.transform;
+                bar.sizeDelta = new Vector2(ScrollbarWidth, bar.sizeDelta.y);
+            }
+            var controller = scroll.GetComponent<ScrollController>();
+            if (controller != null) Traverse.Create(controller).Field("m_AllowInputWhenPaused").SetValue(true);
+        }
 
         // A text strip at the bottom of the VR view for the selected row's hint; the list's viewport makes room for it.
         // (The video tab's description field is not assigned in the game, so there is nothing to reuse.)
@@ -229,7 +285,8 @@ namespace ShipbreakerVR
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.offsetMin = Vector2.zero;
-            rect.offsetMax = new Vector2(0f, HintHeight);
+            // Off the scroll bar on the right.
+            rect.offsetMax = new Vector2(-40f, HintHeight);
             var text = hint.AddComponent<TextMeshProUGUI>();
             if (style != null)
             {
@@ -316,7 +373,9 @@ namespace ShipbreakerVR
         public static void HideInactive(UnifiedOptionsScreen unified)
         {
             if (!Done.Contains(unified)) return;
-            if (added.TryGetValue(unified, out var sets)) HideViews(sets.ShowsVr ? sets.Game : sets.Vr);
+            if (added.TryGetValue(unified, out var sets))
+                for (var other = -1; other < sets.Vr.Length; other++)
+                    if (other != sets.Shown) HideViews(sets.Of(other));
             var views = Views(unified);
             var active = Active(unified);
             for (var i = 0; i < views.Length; i++)
@@ -345,10 +404,11 @@ namespace ShipbreakerVR
 
         public static void Update()
         {
+            VrOptionsLayout.Update();
             if (showNext == null || Time.frameCount <= showAfter) return;
             var unified = showNext;
             showNext = null;
-            if (!unified.isActiveAndEnabled || !added.TryGetValue(unified, out var sets) || !sets.ShowsVr) return;
+            if (!unified.isActiveAndEnabled || !added.TryGetValue(unified, out var sets) || sets.Shown < 0) return;
             var active = Active(unified);
             var views = Views(unified);
             var tabs = Tabs(unified);
@@ -424,12 +484,12 @@ namespace ShipbreakerVR
         private static void Prefix(UnifiedOptionsScreen __instance)
         {
             VrOptionsTab.Create(__instance);
-            VrOptionsTab.Show(__instance, VrOptionsMenu.VrMode);
+            VrOptionsTab.Show(__instance, VrOptionsMenu.Menu);
         }
 
         private static void Postfix(UnifiedOptionsScreen __instance)
         {
-            if (VrOptionsMenu.VrMode) VrOptionsTab.ShowLater(__instance);
+            if (VrOptionsMenu.Menu >= 0) VrOptionsTab.ShowLater(__instance);
         }
     }
 
@@ -437,7 +497,11 @@ namespace ShipbreakerVR
     [HarmonyPatch(typeof(UnifiedOptionsScreen), "OnDisable")]
     internal static class UnifiedOptionsDisablePatch
     {
-        private static void Postfix() => VrOptionsMenu.VrMode = false;
+        private static void Postfix(UnifiedOptionsScreen __instance)
+        {
+            VrOptionsMenu.Menu = -1;
+            VrOptionsTab.Closed(__instance);
+        }
     }
 
     [HarmonyPatch]

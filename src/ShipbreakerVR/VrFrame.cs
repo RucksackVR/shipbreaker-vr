@@ -73,6 +73,7 @@ namespace ShipbreakerVR
             ("intercom light", VrHabStations.SpeakerLight),
             ("vr options entry", VrOptionsMenu.Update),
             ("vr options tab", VrOptionsTab.Update),
+            ("menu pointers", VrMenuPointer.Update),
             ("menu title", VrMenuTitle.Update),
             ("magnetic boots", VrMagBoots.Update),
         };

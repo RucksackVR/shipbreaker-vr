@@ -44,8 +44,10 @@ namespace ShipbreakerVR
         // A row that runs something when activated, shown as a toggle row without the toggle.
         private class ActionRow : Row
         {
-            // A group's heading: in the single list it separates the groups, in the VR options each group has its tab.
+            // A group's heading: in the single list it separates the groups, in the VR options each group has its tab, in
+            // the menu of that number (MenuLabels).
             public string Group;
+            public int Menu;
             public Action Run;
             public Func<string> Explained;
             public bool Silent;
@@ -64,6 +66,9 @@ namespace ShipbreakerVR
             public string Format;
             // Values snap to multiples of this.
             public float Step = 0.01f;
+            // Taken over only when the laser pointer lets the slider go (VrMenuPointer): a setting that moves the menu, the
+            // head or the pointer itself would run away under it.
+            public bool Late;
             public override ConfigEntryBase Setting => Entry;
             public float Min => VrSettings.Range(Entry).Min;
             public float Max => VrSettings.Range(Entry).Max;
@@ -248,7 +253,7 @@ namespace ShipbreakerVR
 
             // A heading: a row that does nothing, in capitals. A group's heading is a tab of the VR options; a sub-heading
             // (Raik, 2026-11-28) is a line between the rows of one tab, in bold, skipped by keyboard and gamepad.
-            ActionRow Header(string label) => new ActionRow { Label = $"— {label.ToUpperInvariant()} —", Group = label, Run = () => { }, Explained = () => "", Silent = true };
+            ActionRow Header(string label, int menu = 0) => new ActionRow { Label = $"— {label.ToUpperInvariant()} —", Group = label, Menu = menu, Run = () => { }, Explained = () => "", Silent = true };
             ActionRow Sub(string label) => new ActionRow { Label = label.ToUpperInvariant(), Run = () => { }, Explained = () => "", Silent = true };
             // A row usable only while another setting allows it (greyed out otherwise).
             T With<T>(T row, Func<bool> enabled) where T : Row
@@ -280,19 +285,18 @@ namespace ShipbreakerVR
                 EnumRow(L("Motion vignette", "Bewegungsvignette"), VrSettings.Vignette),
                 new BoolRow { Label = L("Keep level", "Horizont halten"), Entry = VrSettings.Stabilized },
                 new BoolRow { Label = L("Brake assist", "Bremshilfe"), Entry = VrSettings.BrakeAssist },
-                With(new SliderRow { Label = L("Walking speed, magnetic boots (m/s)", "Laufgeschwindigkeit Magnetstiefel (m/s)"), Entry = VrSettings.WalkSpeed, Format = "0.0", Step = 0.1f }, () => VrSettings.MagBoots.Value),
                 Sub(L("Body and head", "Körper und Kopf")),
                 EnumRow(L("Handedness (tools)", "Händigkeit Werkzeuge"), VrSettings.Handedness),
-                new SliderRow { Label = L("Head height (cm)", "Kopfhöhe (cm)"), Entry = VrSettings.HeadHeight, Format = "0", Step = 1f },
-                With(new SliderRow { Label = L("Your height, magnetic boots (cm)", "Körpergröße Magnetstiefel (cm)"), Entry = VrSettings.BodyHeight, Format = "0", Step = 1f }, () => VrSettings.MagBoots.Value && !VrXr.FloorTracked),
-                new SliderRow { Label = L("Head sideways (cm)", "Kopf seitlich (cm)"), Entry = VrSettings.HeadSideways, Format = "0", Step = 1f },
-                new SliderRow { Label = L("World scale", "Weltmaßstab"), Entry = VrSettings.WorldScale, Format = "0.00" },
+                new SliderRow { Label = L("Head height (cm)", "Kopfhöhe (cm)"), Entry = VrSettings.HeadHeight, Late = true, Format = "0", Step = 1f },
+                new SliderRow { Label = L("Head sideways (cm)", "Kopf seitlich (cm)"), Entry = VrSettings.HeadSideways, Late = true, Format = "0", Step = 1f },
+                new SliderRow { Label = L("World scale", "Weltmaßstab"), Entry = VrSettings.WorldScale, Late = true, Format = "0.00" },
+                Sub(L("Helmet", "Helm")),
                 new BoolRow { Label = L("Show helmet", "Helm einblenden"), Entry = VrSettings.HelmetShown },
                 new BoolRow { Label = L("Helmet glass", "Helmglas"), Entry = VrSettings.VisorGlassOn },
                 new SliderRow { Label = L("Glass dust and glare", "Glas: Staub und Lichtreflex"), Entry = VrSettings.VisorGlass, Format = "0.00", Step = 0.05f },
                 EnumRow(L("Glass damage", "Glasschäden"), VrSettings.GlassCracks),
                 Sub(L("Hands", "Hände")),
-                new SliderRow { Label = L("Hand tilt (°)", "Handneigung (°)"), Entry = VrSettings.HandTilt, Format = "0", Step = 1f },
+                new SliderRow { Label = L("Hand tilt (°)", "Handneigung (°)"), Entry = VrSettings.HandTilt, Late = true, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Hand smoothing", "Handglättung"), Entry = VrSettings.HandSmoothing, Format = "0", Step = 5f },
                 Sub(L("Visor and HUD", "Visier und HUD")),
                 new BoolRow { Label = L("HUD and menus in world", "HUD und Menüs im Raum"), Entry = VrSettings.UiInVr },
@@ -302,8 +306,8 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Visor curve", "Visierwölbung"), Entry = VrSettings.HudBend, Format = "0.00" },
                 new SliderRow { Label = L("Visor height (cm)", "Visierhöhe (cm)"), Entry = VrSettings.HudHeight, Format = "0", Step = 1f },
                 Sub(L("Menus and screens", "Menüs und Bildschirme")),
-                new SliderRow { Label = L("Menu distance (m)", "Menüabstand (m)"), Entry = VrSettings.MenuDistance, Format = "0.0" },
-                new SliderRow { Label = L("Menu width (m)", "Menübreite (m)"), Entry = VrSettings.MenuWidth, Format = "0.0" },
+                new SliderRow { Label = L("Menu distance (m)", "Menüabstand (m)"), Entry = VrSettings.MenuDistance, Late = true, Format = "0.0" },
+                new SliderRow { Label = L("Menu width (m)", "Menübreite (m)"), Entry = VrSettings.MenuWidth, Late = true, Format = "0.0" },
                 EnumRow(L("Immersive computer screens", "Immersive Computerscreens"), VrSettings.ImmersiveScreens),
                 Header(L("Gameplay", "Gameplay")),
                 PresetOf(GameplayPreset()),
@@ -328,6 +332,10 @@ namespace ShipbreakerVR
                 With(EnumRow(L("Rolling (VTOL)", "Rollen (VTOL)"), VrSettings.VtolRollWay), () => VrSettings.ControlScheme.Value == VrControls.Scheme.Vtol),
                 new SliderRow { Label = L("Thrust deadzone (cm)", "Schub-Totzone (cm)"), Entry = VrSettings.ThrustDeadzone, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Full thrust at (cm)", "Voller Schub ab (cm)"), Entry = VrSettings.ThrustFull, Format = "0", Step = 1f },
+                Sub(L("Magnetic boots", "Magnetstiefel")),
+                new BoolRow { Label = L("Magnetic boots", "Magnetstiefel"), Entry = VrSettings.MagBoots },
+                With(new SliderRow { Label = L("Walking speed (m/s)", "Laufgeschwindigkeit (m/s)"), Entry = VrSettings.WalkSpeed, Format = "0.0", Step = 0.1f }, () => VrSettings.MagBoots.Value),
+                With(new SliderRow { Label = L("Your height (cm)", "Deine Körpergröße (cm)"), Entry = VrSettings.BodyHeight, Late = true, Format = "0", Step = 1f }, () => VrSettings.MagBoots.Value && !VrXr.FloorTracked),
                 Sub(L("Suit", "Anzug")),
                 new SliderRow { Label = L("Helmet lamp brightness (%)", "Helligkeit Helmlampe (%)"), Entry = VrSettings.HelmetLampLight, Format = "0", Step = 5f },
                 EnumRow(L("Pictogram position", "Position Piktogramme"), VrSettings.SignPlace),
@@ -335,8 +343,7 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Walk in the station", "Frei gehen in der Station"), Entry = VrSettings.FreeWalking },
                 Sub(L("Experimental", "Experimentell")),
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
-                new BoolRow { Label = L("Hand display", "Hand-Display"), Entry = VrSettings.HandDisplay },
-                new BoolRow { Label = L("Magnetic boots", "Magnetstiefel"), Entry = VrSettings.MagBoots },
+                new BoolRow { Label = L("Hand gestures", "Handgesten"), Entry = VrSettings.HandGestures },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),
@@ -351,11 +358,10 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Glove brake (N)", "Handschuh-Bremse (N)"), Entry = VrSettings.GloveBrake, Format = "0", Step = 5f },
                 new SliderRow { Label = L("Arm force (N)", "Armkraft (N)"), Entry = VrSettings.ArmPull, Format = "0", Step = 10f },
                 new SliderRow { Label = L("Catch force (N)", "Abfangkraft (N)"), Entry = VrSettings.CatchForce, Format = "0", Step = 10f },
-                Sub(L("Experimental", "Experimentell")),
+                Sub(L("Body tracking", "Bodytracking")),
                 new BoolRow { Label = L("Body tracking", "Bodytracking"), Entry = VrSettings.BodyTracking },
                 new BoolRow { Label = L("Body tracking: arms", "Bodytracking: Arme"), Entry = VrSettings.BodyTrackingArms },
                 new BoolRow { Label = L("Body tracking: lean to roll", "Bodytracking: Neigen rollt"), Entry = VrSettings.BodyTrackingRoll },
-                new BoolRow { Label = L("Hand gestures", "Handgesten"), Entry = VrSettings.HandGestures },
                 Header(L("Graphics", "Grafik")),
                 Sub(L("Image", "Bild")),
                 new SliderRow { Label = L("Render resolution", "Renderauflösung"), Entry = VrSettings.ResolutionScale, Format = "0.00" },
@@ -450,7 +456,46 @@ namespace ShipbreakerVR
             }
         }
 
-        public static string[] Groups() => CreateRows().OfType<ActionRow>().Where(row => row.Group != null).Select(row => row.Group).ToArray();
+        // The menus the tabs are in, each with its own entry in the game's menus (VrOptionsMenu).
+        public static string[] MenuLabels() => new[] { L("VR options", "VR-Optionen") };
+
+        // Each group's name and menu; its place here is its number (AddRows).
+        public static (string Name, int Menu)[] Groups() =>
+            CreateRows().OfType<ActionRow>().Where(row => row.Group != null).Select(row => (row.Group, row.Menu)).ToArray();
+
+        // The sub-headings among a list's rows, in order: the chapters listed beside it (VrOptionsChapters).
+        public static List<(RectTransform Row, string Name)> Chapters(Transform list)
+        {
+            var found = new List<(RectTransform, string)>();
+            foreach (Transform child in list)
+            {
+                var entry = child.GetComponent<OptionEntry>();
+                if (entry != null && Rows.TryGetValue(entry, out var row) && row is ActionRow { Silent: true, Group: null })
+                    found.Add(((RectTransform)child, row.Label));
+            }
+            return found;
+        }
+
+        // A laser pointer's press on a list's row beside its arrows: the next choice. False for any other row.
+        public static bool NextChoice(OptionEntry entry)
+        {
+            if (entry == null || !Rows.TryGetValue(entry, out var row) || !(row is ListRow)) return false;
+            return TryStep(entry, 1);
+        }
+
+        // The laser pointer has let a slider go: a value held back till now (SliderRow.Late) is taken over, and the
+        // slider goes to the step its value was rounded to.
+        private static OptionEntry lateEntry;
+        private static float lateValue;
+
+        public static void SlideDone(OptionEntry entry)
+        {
+            var late = lateEntry;
+            lateEntry = null;
+            if (entry == null || !Rows.TryGetValue(entry, out var row) || !(row is SliderRow s)) return;
+            if (late == entry) s.Entry.Value = lateValue;
+            TryRefresh(entry);
+        }
 
         // The rows of one group (by its place in Groups), without its heading; all rows with the headings for -1.
         private static IEnumerable<Row> RowsOf(int group)
@@ -741,6 +786,13 @@ namespace ShipbreakerVR
             if (!Rows.TryGetValue(entry, out var row) || !(row is SliderRow s)) return false;
             // The range being set (TryRefresh): not the player's change.
             if (filling || !row.Usable) return true;
+            if (s.Late && VrMenuPointer.Dragging)
+            {
+                lateEntry = entry;
+                lateValue = Mathf.Clamp(Mathf.Round(value / s.Step) * s.Step, s.Min, s.Max);
+                SetText(Traverse.Create(entry).Field("m_ValueText").GetValue<TextMeshProUGUI>(), lateValue.ToString(s.Format, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            }
             sliding = entry;
             try
             {

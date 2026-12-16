@@ -472,8 +472,10 @@ namespace ShipbreakerVR
             HudMarkers = Bind("Experimente", "HudMarker", true,
                 ("The game's markers on the HUD, placed on the visor: where a part in your hand belongs (furnace, processor, barge), the reactor, the scanner's and the objectives' markers. Off: as before.",
                     "Die Marker des Spiels im HUD, aufs Visier gesetzt: wohin ein Teil in deiner Hand gehört (Ofen, Prozessor, Barge), der Reaktor, die Marker von Scanner und Aufgaben. Aus: wie bisher."));
-            // Raik (2026-12-09, 0.35.0): the suit's settings on a hologram over the left hand (VrHandDisplay).
-            HandDisplay = Bind("Experimente", "HandDisplay", true,
+            // Raik (2026-12-09, 0.35.0): the suit's settings on a hologram over the left hand (VrHandDisplay). Put by on
+            // 2026-12-16 ("not needed in this release, but for later: do not delete it, only archive it"): off, and no row
+            // in the options; as it was on the branch archiv/hand-display. Here in the file it can still be switched on.
+            HandDisplay = Bind("Experimente", "HandDisplay", false,
                 ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
                     "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
             // Raik (2026-12-09, 0.35.0): a throw aid towards where you look (VrClimb.AimAssist).
@@ -485,7 +487,7 @@ namespace ShipbreakerVR
             MagBoots = Bind("Experimente", "Magnetstiefel", true,
                 ("Experimental. X with a free left hand switches the magnetic boots on and off. On, you still fly; turn your feet towards a floor or wall and come within 20 cm with them, and they hold: you stand upright on it and move with it. The way your feet point counts more than what is nearest. The left stick walks, the right stick turns; crouch for real to crouch. Off: X does nothing here.",
                     "Experimentell. X mit freier linker Hand schaltet die Magnetstiefel ein und aus. Eingeschaltet fliegst du weiter; richte die Füße zu einem Boden oder einer Wand aus und komm mit ihnen auf 20 cm heran, dann halten sie: Du stehst aufrecht darauf und bewegst dich mit. Wohin die Füße zeigen, zählt mehr als die Nähe. Der linke Stick geht, der rechte dreht; zum Hocken gehst du wirklich in die Hocke. Aus: X tut hier nichts."));
-            // Raik (2026-12-10): a little faster than the first 0.6 m/s, and a setting for it under Comfort.
+            // Raik (2026-12-10): a little faster than the first 0.6 m/s, and a setting for it (Gameplay, Magnetic boots).
             WalkSpeed = Bind("Steuerung", "Laufgeschwindigkeit", 0.8f,
                 ("How fast you walk on the magnetic boots with the left stick fully pushed, in meters per second. Crouched you walk slower.",
                     "Wie schnell du auf den Magnetstiefeln gehst, wenn der linke Stick ganz gedrückt ist, in Metern pro Sekunde. In der Hocke gehst du langsamer."),
