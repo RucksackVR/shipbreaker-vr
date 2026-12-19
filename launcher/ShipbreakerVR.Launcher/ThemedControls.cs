@@ -119,6 +119,57 @@ namespace ShipbreakerVR.Launcher
         }
     }
 
+    // A notice above the sections: a new version is out. A tag, a message, a yellow button and a link to the release notes.
+    internal sealed class NoticeBar : Panel
+    {
+        private readonly Font tagFont = Theme.Display(11f, heavy: true);
+        public string Label { get; }
+        public Label Message { get; } = new Label();
+        public FlatButton Action { get; } = new FlatButton { Primary = true };
+        public LinkLabel Notes { get; } = new LinkLabel();
+
+        public NoticeBar(string tag)
+        {
+            Label = tag;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.FromArgb(38, 33, 18);
+            Padding = new Padding(18, 12, 14, 12);
+            Margin = new Padding(0, 0, 0, 12);
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            Dock = DockStyle.Fill;
+            Visible = false;
+
+            int tagWidth;
+            using (var bitmap = new Bitmap(1, 1))
+            using (var g = Graphics.FromImage(bitmap))
+                tagWidth = Math.Max(180, (int)Math.Ceiling(Theme.MeasureSpaced(g, tag.ToUpperInvariant(), tagFont, 1.8f)) + 24);
+            Message.AutoSize = true;
+            Message.MaximumSize = new Size(440, 0);
+            Message.ForeColor = Theme.Text;
+            Message.Font = Theme.BodyBold;
+            Message.Margin = new Padding(tagWidth, 8, 16, 0);
+            Action.Margin = new Padding(0, 0, 14, 0);
+            Notes.Text = Loc.T("Was ist neu?", "What's new?");
+            Notes.AutoSize = true;
+            Notes.LinkColor = Notes.ActiveLinkColor = Notes.VisitedLinkColor = Theme.Accent;
+            Notes.LinkBehavior = LinkBehavior.HoverUnderline;
+            Notes.Margin = new Padding(0, 8, 0, 0);
+            var row = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoSize = true, Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0) };
+            row.Controls.AddRange(new Control[] { Message, Action, Notes });
+            Controls.Add(row);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using (var pen = new Pen(Color.FromArgb(120, Theme.Accent))) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var brush = new SolidBrush(Theme.Accent)) g.FillRectangle(brush, 0, 0, 4, Height);
+            Theme.DrawSpaced(g, Label.ToUpperInvariant(), tagFont, Theme.Accent, Padding.Left, Padding.Top + 8, 1.8f);
+        }
+    }
+
     // A thin yellow progress line; Marquee runs a short bar back and forth.
     internal sealed class ThinProgress : Control
     {

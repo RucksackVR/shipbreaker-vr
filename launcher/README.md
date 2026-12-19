@@ -65,6 +65,19 @@ LauncherRepo=owner/name
 - GitHub's SHA-256 of an asset is checked after the download (assets uploaded since mid-2025 have one).
 - The public API allows 60 requests per hour per computer; the launcher makes one or two per start.
 
+## Update notices
+
+On start (and with "Reload") the launcher asks GitHub for releases. Two bars appear above the sections when there is
+something new:
+
+- **Mod-Update**: the newest release (test versions only when "Show test versions" is on) is newer than the installed
+  mod. "Update now" installs it the same way as the install button; settings, posters and save games stay.
+- **Launcher-Update**: a `launcher-v<version>` release with `ShipbreakerVR-Launcher.exe` is newer than the running
+  launcher. "Update launcher" downloads it, replaces the exe and restarts it.
+
+"What's new?" opens the release page. So the launcher can be the one download people get; new mod and launcher
+versions reach them from there.
+
 ## Look
 
 Dark panels with the yellow and the typeface of the mod's title card (Rajdhani, Indian Type Foundry, SIL Open Font

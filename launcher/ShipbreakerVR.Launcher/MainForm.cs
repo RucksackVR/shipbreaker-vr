@@ -22,14 +22,14 @@ namespace ShipbreakerVR.Launcher
         private string game;
         private List<ReleaseFile> modFiles = new List<ReleaseFile>();
         private ReleaseFile launcherUpdate;
+        private ReleaseFile modUpdate;
         private InstallStatus status;
         private bool busy;
 
         // Controls
         private readonly HeaderBanner header = new HeaderBanner();
-        private readonly Panel updateBanner = new Panel();
-        private readonly Label updateLabel = new Label();
-        private readonly FlatButton updateButton = new FlatButton();
+        private readonly NoticeBar launcherNotice = new NoticeBar("Launcher-Update");
+        private readonly NoticeBar modNotice = new NoticeBar("Mod-Update");
 
         private readonly Label gameLabel = new Label();
         private readonly FlatButton findGameButton = new FlatButton();
@@ -88,22 +88,13 @@ namespace ShipbreakerVR.Launcher
             outer.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
             outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            // Launcher update
-            updateBanner.BackColor = Theme.Accent;
-            updateBanner.Padding = new Padding(14, 8, 10, 8);
-            updateBanner.Margin = new Padding(0, 0, 0, 12);
-            updateBanner.Dock = DockStyle.Fill;
-            updateBanner.AutoSize = true;
-            updateBanner.Visible = false;
-            var bannerRow = Row();
-            updateLabel.AutoSize = true;
-            updateLabel.ForeColor = Theme.AccentText;
-            updateLabel.Font = Theme.BodyBold;
-            updateLabel.Margin = new Padding(0, 8, 14, 0);
-            Setup(updateButton, Loc.T("Launcher aktualisieren", "Update launcher"), (s, e) => UpdateLauncher());
-            bannerRow.Controls.AddRange(new Control[] { updateLabel, updateButton });
-            updateBanner.Controls.Add(bannerRow);
-            root.Controls.Add(updateBanner);
+            // New versions: of the launcher, and of the mod
+            Setup(launcherNotice.Action, Loc.T("Launcher aktualisieren", "Update launcher"), (s, e) => UpdateLauncher());
+            launcherNotice.Notes.LinkClicked += (s, e) => { if (launcherUpdate != null) OpenUrl(launcherUpdate.Release.Page); };
+            root.Controls.Add(launcherNotice);
+            Setup(modNotice.Action, Loc.T("Jetzt aktualisieren", "Update now"), (s, e) => { if (modUpdate != null) InstallFile(modUpdate); });
+            modNotice.Notes.LinkClicked += (s, e) => { if (modUpdate != null) OpenUrl(modUpdate.Release.Page); };
+            root.Controls.Add(modNotice);
 
             // Game
             var gameBox = new Section(Loc.T("Spiel", "Game"));
@@ -381,6 +372,7 @@ namespace ShipbreakerVR.Launcher
             }
             else posterLabel.Text = "";
 
+            if (modFiles.Count > 0) ShowNotices();
             UpdateButtons();
         }
 
@@ -412,7 +404,25 @@ namespace ShipbreakerVR.Launcher
             var select = versionBox.Items.Cast<VersionItem>().FirstOrDefault(i => previous != null && i.File.Version.Same(previous))
                 ?? versionBox.Items.Cast<VersionItem>().FirstOrDefault(i => i.File == newest);
             if (select != null) versionBox.SelectedItem = select;
+            ShowNotices();
             UpdateButtons();
+        }
+
+        // The notices at the top: a launcher newer than this one, and a mod release newer than the installed one.
+        // Test versions count only when they are shown.
+        private void ShowNotices()
+        {
+            launcherNotice.Visible = launcherUpdate != null;
+            if (launcherUpdate != null)
+                launcherNotice.Message.Text = Loc.T($"Launcher {launcherUpdate.Version} ist da (du hast {SelfUpdater.Current}). Er startet danach neu.",
+                    $"Launcher {launcherUpdate.Version} is out (you have {SelfUpdater.Current}). It restarts afterwards.");
+
+            var newest = modFiles.FirstOrDefault(f => prereleaseBox.Checked || !IsTestVersion(f));
+            modUpdate = newest != null && status?.Installed == true && status.Version != null && newest.Version > status.Version ? newest : null;
+            modNotice.Visible = modUpdate != null;
+            if (modUpdate != null)
+                modNotice.Message.Text = Loc.T($"ShipbreakerVR {modUpdate.Version} ist da (installiert: {status.Version}).",
+                    $"ShipbreakerVR {modUpdate.Version} is out (installed: {status.Version}).");
         }
 
         private void UpdateButtons()
@@ -436,7 +446,8 @@ namespace ShipbreakerVR.Launcher
             posterShortcutButton.Text = PosterFolder.ShortcutExists
                 ? Loc.T("Desktop-Verknüpfung löschen", "Delete desktop shortcut")
                 : Loc.T("Desktop-Verknüpfung anlegen", "Create desktop shortcut");
-            updateButton.Enabled = !busy;
+            launcherNotice.Action.Enabled = modNotice.Action.Enabled = !busy;
+            modNotice.Action.Enabled &= hasGame;
         }
 
         // --- Releases ---
@@ -452,12 +463,7 @@ namespace ShipbreakerVR.Launcher
                 var launcher = config.LauncherRepo == config.ModRepo ? mod : await GitHubReleases.List(config.LauncherRepo, CancellationToken.None);
                 var newest = GitHubReleases.LauncherFiles(launcher).FirstOrDefault(f => !f.Prerelease || prereleaseBox.Checked);
                 launcherUpdate = newest != null && newest.Version > SelfUpdater.Current ? newest : null;
-                if (launcherUpdate != null)
-                {
-                    updateLabel.Text = Loc.T($"Eine neue Version des Launchers ist da: {launcherUpdate.Version} (diese: {SelfUpdater.Current})",
-                        $"A new launcher version is available: {launcherUpdate.Version} (this one: {SelfUpdater.Current})");
-                    updateBanner.Visible = true;
-                }
+                if (launcherUpdate != null) Log(Loc.T($"Neue Launcher-Version: {launcherUpdate.Version}", $"New launcher version: {launcherUpdate.Version}"));
             }
             catch (LauncherException ex) { Log(ex.Message); }
             catch (Exception ex) { Log(Loc.T("GitHub nicht erreichbar: ", "GitHub not reachable: ") + ex.GetBaseException().Message); }
@@ -474,9 +480,10 @@ namespace ShipbreakerVR.Launcher
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
         }
 
-        private async void InstallSelected()
+        private void InstallSelected() => InstallFile(SelectedFile);
+
+        private async void InstallFile(ReleaseFile file)
         {
-            var file = SelectedFile;
             if (file == null || game == null || !ConfirmDeveloperBuild()) return;
             await RunBusy(async () =>
             {
