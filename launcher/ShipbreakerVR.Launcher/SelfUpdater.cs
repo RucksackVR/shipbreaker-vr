@@ -19,6 +19,10 @@ namespace ShipbreakerVR.Launcher
 
         public const string AfterUpdateArgument = "--after-update";
 
+        // How a release that did not deliver what its tag says is remembered: its version and the version the program
+        // it installed calls itself. Another program (also an older one put there by hand) is offered the release again.
+        public static string Mismatch(ModVersion offered) => $"{offered}|{Current}";
+
         // Removes what an update left behind. The old process may still be closing, so this tries for a few seconds.
         public static void CleanUp()
         {

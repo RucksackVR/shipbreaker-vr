@@ -17,6 +17,8 @@ namespace ShipbreakerVR.Launcher
         public const string DefaultLauncherRepo = "marczahn/shipbreaker-vr";
 
         public const string LauncherAsset = "ShipbreakerVR-Launcher.exe";
+        // A launcher release's tag: launcher-v<version>.
+        public const string LauncherTagPrefix = "launcher-v";
         public static readonly Regex ModAsset = new Regex(@"^ShipbreakerVR-(\d+\.\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.\-]+)?)\.zip$", RegexOptions.IgnoreCase);
 
         public const string SteamAppId = "1161580";

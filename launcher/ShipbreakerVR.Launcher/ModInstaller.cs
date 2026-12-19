@@ -31,21 +31,27 @@ namespace ShipbreakerVR.Launcher
     // own posters (BepInEx\ShipbreakerVR-Poster) and the save games (they are not in the game folder at all, but in
     // %USERPROFILE%\AppData\LocalLow\Blackbird Interactive). An update is a removal plus an installation in one step:
     // if anything fails, the game folder is put back as it was.
+    //
+    // Safety comes first (Raik, 2026-12-19: "there must be no way to delete a Windows system file by accident", and
+    // nothing other mods use). Which paths may be touched at all is decided in one place, GamePaths, and enforced by
+    // FileTransaction for every single step: only the mod's own places inside the game folder, never through a link.
+    // A release ZIP with a file anywhere else is refused before anything changes; entries of the installation record
+    // that name anything else are passed over; a BepInEx that was there before or that other mods use is neither
+    // replaced nor removed.
     internal sealed class ModInstaller
     {
-        public const string PluginFolder = @"BepInEx\plugins\ShipbreakerVR";
+        public const string PluginFolder = GamePaths.PluginFolder;
         public const string PluginDll = PluginFolder + @"\ShipbreakerVR.dll";
-        public const string PosterFolder = @"BepInEx\ShipbreakerVR-Poster";
-        public const string ConfigFolder = @"BepInEx\config";
+        public const string PosterFolder = GamePaths.PosterFolder;
+        public const string ConfigFolder = GamePaths.ConfigFolder;
         public const string DeveloperDll = @"BepInEx\scripts\ShipbreakerVR.dll";
 
         // Folders that belong to the mod alone and go as a whole.
-        private static readonly string[] ModFolders = { PluginFolder, @"Shipbreaker_Data\UnitySubsystems\UnityOpenXR" };
+        private static readonly string[] ModFolders = { PluginFolder, GamePaths.OpenXrFolder };
 
         // BepInEx's loader: stays when other BepInEx mods are installed.
-        private static readonly string[] LoaderFiles = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version" };
-        private static readonly string[] LoaderFolders = { @"BepInEx\core", @"BepInEx\cache" };
-        private static readonly string[] LoaderLeftovers = { @"BepInEx\LogOutput.log" };
+        private static readonly string[] LoaderFolders = { GamePaths.CoreFolder, GamePaths.CacheFolder };
+        private static readonly string[] LoaderLeftovers = { GamePaths.BepInExLog };
 
         // What the release ZIPs up to 0.34 put into the game folder, for an installation made by hand (no list of files).
         private static readonly string[] HandInstalledFiles =
@@ -62,6 +68,8 @@ namespace ShipbreakerVR.Launcher
             @"BepInEx\core\Mono.Cecil.Pdb.dll", @"BepInEx\core\Mono.Cecil.Rocks.dll", @"BepInEx\core\MonoMod.RuntimeDetour.dll",
             @"BepInEx\core\MonoMod.RuntimeDetour.xml", @"BepInEx\core\MonoMod.Utils.dll", @"BepInEx\core\MonoMod.Utils.xml",
         };
+
+        private static readonly string[] HandInstalledImages = { "body", "charges", "cutter", "flying", "grapple", "hands", "menus", "station", "tools" };
 
         public string Game { get; }
 
@@ -87,15 +95,37 @@ namespace ShipbreakerVR.Launcher
             catch (Exception) { return null; }
         }
 
-        private static bool IsLoader(string rel) =>
-            LoaderFiles.Any(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase))
-            || LoaderFolders.Any(f => rel.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase));
+        private static bool IsLoader(string rel) => GamePaths.PlaceOf(rel) == Place.Loader;
 
         public static bool GameRunning() => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(LauncherConfig.GameExe)).Length > 0;
 
+        // The installation record, with only the entries that name one of the mod's places: the file lies in the game
+        // folder, where anything can write. An entry with a drive, "..", or a path of the game or another mod is
+        // dropped here and so never removed (FileTransaction would refuse it too). `dropped`: how many.
+        private InstallRecord ReadRecord(out int dropped)
+        {
+            dropped = 0;
+            var record = InstallRecord.Read(Game);
+            if (record == null) return null;
+            var kept = new List<InstalledFile>();
+            foreach (var file in record.Files)
+            {
+                var clean = file != null ? GamePaths.Clean(file.Path) : null;
+                if (clean == null || GamePaths.PlaceOf(clean) == Place.None)
+                {
+                    dropped++;
+                    continue;
+                }
+                file.Path = clean;
+                kept.Add(file);
+            }
+            record.Files = kept;
+            return record;
+        }
+
         public InstallStatus Status()
         {
-            var record = InstallRecord.Read(Game);
+            var record = ReadRecord(out _);
             var installed = File.Exists(Full(PluginDll)) || record != null;
             var status = new InstallStatus
             {
@@ -103,7 +133,7 @@ namespace ShipbreakerVR.Launcher
                 ByLauncher = record != null,
                 DeveloperBuild = File.Exists(Full(DeveloperDll)),
                 OtherMods = OtherBepInExMods(),
-                LeftoverBackup = Directory.Exists(Full(FileTransaction.BackupFolderName)),
+                LeftoverBackup = FileTransaction.Interrupted(Game),
             };
             if (record != null)
                 status.ChangedFiles = record.Files
@@ -168,9 +198,15 @@ namespace ShipbreakerVR.Launcher
             var result = new List<(ZipArchiveEntry, string)>();
             for (var i = 0; i < files.Count; i++)
             {
-                var rel = names[i].Substring(prefix.Length);
-                if (rel.Length == 0 || Path.IsPathRooted(rel) || rel.Contains(":") || rel.Split('\\').Any(p => p == ".." || p == "."))
+                var rel = GamePaths.Clean(names[i].Substring(prefix.Length));
+                if (rel == null)
                     throw new LauncherException(Loc.T($"Die ZIP-Datei enthält einen ungültigen Pfad: {names[i]}", $"The ZIP file contains an invalid path: {names[i]}"));
+                // Only the places a release has: a ZIP that would put a file anywhere else (the game's own files, another
+                // mod's folder) is not installed at all. Posters and the record are in no release and are passed over.
+                if (GamePaths.PlaceOf(rel) == Place.None && !GamePaths.IsPoster(rel))
+                    throw new LauncherException(Loc.T(
+                        $"Die ZIP-Datei enthält eine Datei, die nicht zu einer ShipbreakerVR-Release gehört: {rel}\nSie wird nicht installiert. Ist es eine neuere Release, bitte zuerst den Launcher aktualisieren.",
+                        $"The ZIP file contains a file that does not belong to a ShipbreakerVR release: {rel}\nIt is not installed. If it is a newer release, please update the launcher first."));
                 result.Add((files[i], rel));
             }
             if (!result.Any(r => r.Item2.Equals(PluginDll, StringComparison.OrdinalIgnoreCase)))
@@ -184,13 +220,21 @@ namespace ShipbreakerVR.Launcher
         public void Install(string zipPath, string version, string source, IProgress<string> log)
         {
             EnsureGameClosed();
+            using (Alone())
             using (var zip = ZipFile.OpenRead(zipPath))
             {
+                // Read and checked as a whole before anything in the game folder changes.
                 var entries = ReleaseEntries(zip);
+                PutBack(log);
                 var tx = new FileTransaction(Game);
                 try
                 {
-                    var previous = InstallRecord.Read(Game);
+                    var previous = ReadRecord(out var dropped);
+                    if (dropped > 0) log?.Report(Loc.T($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
+                        $"{dropped} entries of the installation record name no place of the mod and are passed over."));
+                    // BepInEx that is not the mod's alone (it was there before, or other mods use it) stays as it is:
+                    // its files are not replaced by the ZIP's, only missing ones are added.
+                    var sharedLoader = OtherBepInExMods() || BepInExBefore(previous);
                     var record = new InstallRecord
                     {
                         Source = source,
@@ -203,18 +247,42 @@ namespace ShipbreakerVR.Launcher
                     if (File.Exists(Full(PluginDll)) || previous != null)
                     {
                         log?.Report(Loc.T("Entferne die alte Version …", "Removing the old version …"));
-                        RemoveFiles(tx, removeSettings: false, log, previous);
+                        RemoveFiles(tx, removeSettings: false, log, previous, sharedLoader);
                     }
                     log?.Report(Loc.T($"Installiere {entries.Count} Dateien …", $"Installing {entries.Count} files …"));
+                    var keptLoader = 0;
+                    var keptForeign = 0;
                     foreach (var (entry, rel) in entries)
                     {
                         if (IsSetting(rel) && File.Exists(Full(rel))) continue; // never overwrite the player's settings
                         if (!IsSetting(rel) && IsUserContent(rel)) continue; // nor the own posters
                         if (IsRecord(rel)) continue;
-                        tx.BeforeWrite(rel);
-                        entry.ExtractToFile(Full(rel), false);
-                        record.Files.Add(new InstalledFile { Path = rel, Size = new FileInfo(Full(rel)).Length, Sha256 = GitHubReleases.Sha256(Full(rel)) });
+                        if (sharedLoader && IsLoader(rel) && File.Exists(Full(rel)))
+                        {
+                            // Someone else's, or shared: left as it is. What an earlier record listed stays listed.
+                            keptLoader++;
+                            var listed = previous?.Files.FirstOrDefault(f => f.Path.Equals(rel, StringComparison.OrdinalIgnoreCase));
+                            if (listed != null) record.Files.Add(listed);
+                            continue;
+                        }
+                        // A document or picture of that name that is still there was not the mod's (its own went with
+                        // the old version above): someone else's INSTALL.md or images\... stays, unless it is the very
+                        // same file. It is then not listed either, so a later removal leaves it too.
+                        if (GamePaths.IsDocument(rel) && File.Exists(Full(rel)) && !SameContent(entry, Full(rel)))
+                        {
+                            keptForeign++;
+                            continue;
+                        }
+                        var target = tx.BeforeWrite(rel);
+                        entry.ExtractToFile(target, false);
+                        record.Files.Add(new InstalledFile { Path = rel, Size = new FileInfo(target).Length, Sha256 = GitHubReleases.Sha256(target) });
                     }
+                    if (keptLoader > 0)
+                        log?.Report(Loc.T($"BepInEx war schon da oder wird von anderen Mods benutzt: {keptLoader} seiner Dateien bleiben, wie sie sind.",
+                            $"BepInEx was there already or is used by other mods: {keptLoader} of its files stay as they are."));
+                    if (keptForeign > 0)
+                        log?.Report(Loc.T($"{keptForeign} Dokument(e) oder Bild(er) gleichen Namens lagen schon im Spielordner und gehören nicht zur Mod: Sie bleiben, wie sie sind.",
+                            $"{keptForeign} document(s) or picture(s) of the same name were in the game folder already and are not the mod's: they stay as they are."));
                     record.Version = version ?? VersionOfDll() ?? "?";
                     var launcher = Loc.T($"Launcher {record.LauncherVersion}", $"launcher {record.LauncherVersion}");
                     record.AddHistory(oldVersion == null
@@ -237,6 +305,18 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
+        // Whether a ZIP entry and a file hold the same bytes.
+        private static bool SameContent(ZipArchiveEntry entry, string file)
+        {
+            if (new FileInfo(file).Length != entry.Length) return false;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = entry.Open())
+            {
+                var hash = sha.ComputeHash(stream);
+                return string.Equals(string.Concat(hash.Select(b => b.ToString("x2"))), GitHubReleases.Sha256(file), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
         // Writes the readable record again, e.g. after the poster folder moved.
         public void RefreshRecordText()
         {
@@ -249,10 +329,22 @@ namespace ShipbreakerVR.Launcher
         public void Uninstall(bool removeSettings, IProgress<string> log)
         {
             EnsureGameClosed();
+            using (Alone())
+            {
+                UninstallAlone(removeSettings, log);
+            }
+        }
+
+        private void UninstallAlone(bool removeSettings, IProgress<string> log)
+        {
+            PutBack(log);
             var tx = new FileTransaction(Game);
             try
             {
-                RemoveFiles(tx, removeSettings, log, InstallRecord.Read(Game));
+                var record = ReadRecord(out var dropped);
+                if (dropped > 0) log?.Report(Loc.T($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
+                    $"{dropped} entries of the installation record name no place of the mod and are passed over."));
+                RemoveFiles(tx, removeSettings, log, record, OtherBepInExMods() || record?.BepInExBefore == true);
                 tx.Commit();
                 log?.Report(Loc.T("ShipbreakerVR ist entfernt.", "ShipbreakerVR has been removed."));
             }
@@ -264,16 +356,69 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
-        private void RemoveFiles(FileTransaction tx, bool removeSettings, IProgress<string> log, InstallRecord record)
+        // A run that was cut short is put back first, so every change starts from a whole game folder; what finished
+        // runs left in the backup folder goes.
+        private void PutBack(IProgress<string> log)
         {
-            var keepLoader = OtherBepInExMods() || record?.BepInExBefore == true;
+            if (!FileTransaction.Interrupted(Game))
+            {
+                FileTransaction.Sweep(Game);
+                return;
+            }
+            log?.Report(Loc.T("Ein früherer Vorgang wurde unterbrochen – stelle zuerst den Zustand davor wieder her …",
+                "An earlier run was interrupted – putting the game folder back as it was before it first …"));
+            FileTransaction.Recover(Game);
+        }
+
+        // For the window: undoes runs that were cut short. Not while the game runs.
+        public int Recover()
+        {
+            EnsureGameClosed();
+            using (Alone()) return FileTransaction.Recover(Game);
+        }
+
+        // One launcher at a time changes a game folder: a second window (or a second launcher) must not undo or cross
+        // what the first is doing. Held for the length of one change, on the thread that does it.
+        private sealed class Turn : IDisposable
+        {
+            private System.Threading.Mutex mutex;
+            public Turn(System.Threading.Mutex mutex) => this.mutex = mutex;
+            public void Dispose()
+            {
+                if (mutex == null) return;
+                mutex.ReleaseMutex();
+                mutex.Dispose();
+                mutex = null;
+            }
+        }
+
+        private IDisposable Alone()
+        {
+            string name;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                name = @"Local\ShipbreakerVR-Launcher-" + string.Concat(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(Game).TrimEnd('\\').ToUpperInvariant())).Take(12).Select(b => b.ToString("x2")));
+            var mutex = new System.Threading.Mutex(false, name);
+            bool mine;
+            try { mine = mutex.WaitOne(0); }
+            catch (System.Threading.AbandonedMutexException) { mine = true; } // its last owner ended without letting go
+            if (mine) return new Turn(mutex);
+            mutex.Dispose();
+            throw new LauncherException(Loc.T("Ein anderes Launcher-Fenster ändert gerade diesen Spielordner. Bitte warten, bis es fertig ist.",
+                "Another launcher window is changing this game folder right now. Please wait until it has finished."));
+        }
+
+        // Removes the mod's files: those the record lists (only the mod's places, see ReadRecord) or, for an installation
+        // made by hand, those the releases up to 0.34 had; then the mod's own folders. keepLoader: BepInEx is not the
+        // mod's alone and stays.
+        private void RemoveFiles(FileTransaction tx, bool removeSettings, IProgress<string> log, InstallRecord record, bool keepLoader)
+        {
             if (keepLoader)
                 log?.Report(Loc.T("BepInEx bleibt installiert (andere BepInEx-Mods, oder es war schon vor der Mod da).",
                     "BepInEx stays installed (other BepInEx mods, or it was there before the mod)."));
 
             var files = record?.Files.Select(f => f.Path).ToList() ?? HandInstalledFiles.ToList();
-            if (record == null && Directory.Exists(Full("images")))
-                files.AddRange(Directory.GetFiles(Full("images"), "*.svg").Select(f => @"images\" + Path.GetFileName(f)));
+            // The pictures of INSTALL.md, by the names the releases had: not every picture someone keeps in "images".
+            if (record == null) files.AddRange(HandInstalledImages.Select(name => $@"images\{name}.svg"));
 
             var touched = new List<string>();
             foreach (var rel in files.Distinct(StringComparer.OrdinalIgnoreCase))

@@ -35,7 +35,8 @@ namespace ShipbreakerVR.Launcher.Tests
  {""tag_name"":""launcher-v0.2.0"",""name"":""Launcher"",""html_url"":""https://x/l"",""draft"":false,""prerelease"":false,
   ""assets"":[{""name"":""ShipbreakerVR-Launcher.exe"",""browser_download_url"":""https://x/l.exe"",""size"":5,""digest"":null}]},
  {""tag_name"":""alpha-v0.34.1"",""name"":""0.34.1"",""html_url"":""https://x/1"",""draft"":false,""prerelease"":true,
-  ""assets"":[{""name"":""ShipbreakerVR-0.34.1.zip"",""browser_download_url"":""https://x/1.zip"",""size"":10,""digest"":""sha256:ab""}]},
+  ""assets"":[{""name"":""ShipbreakerVR-0.34.1.zip"",""browser_download_url"":""https://x/1.zip"",""size"":10,""digest"":""sha256:ab""},
+             {""name"":""ShipbreakerVR-Launcher.exe"",""browser_download_url"":""https://x/1.exe"",""size"":5}]},
  {""tag_name"":""alpha-v0.33.0"",""name"":""0.33.0"",""html_url"":""https://x/0"",""draft"":false,""prerelease"":false,""unknown"":{""a"":1},
   ""assets"":[{""name"":""ShipbreakerVR-0.33.0.zip"",""browser_download_url"":""https://x/0.zip"",""size"":10}, {""name"":""notes.md"",""browser_download_url"":""https://x/n"",""size"":1}]},
  {""tag_name"":""alpha-v0.36.0"",""draft"":true,""prerelease"":false,""assets"":[{""name"":""ShipbreakerVR-0.36.0.zip"",""browser_download_url"":""https://x/d"",""size"":1}]}
@@ -50,6 +51,7 @@ namespace ShipbreakerVR.Launcher.Tests
             Assert.Equal(new[] { "0.34.1", "0.33.0" }, mod.Select(m => m.Version.ToString()));
             Assert.True(mod[0].Prerelease);
             Assert.Equal("sha256:ab", mod[0].Asset.Digest);
+            // Only a release tagged launcher-v... is a launcher release: the exe attached to alpha-v0.34.1 is not "launcher 0.34.1".
             var launcher = GitHubReleases.LauncherFiles(releases);
             Assert.Equal("0.2.0", Assert.Single(launcher).Version.ToString());
         }
@@ -275,8 +277,14 @@ namespace ShipbreakerVR.Launcher.Tests
             var installer = new ModInstaller(game);
             installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
             Assert.True(InstallRecord.Read(game).BepInExBefore);
+            // Someone else's BepInEx is not replaced by the ZIP's; what it lacks is added.
+            Assert.Equal("other bepinex", File.ReadAllText(P("winhttp.dll")));
+            Assert.Equal("other bepinex", File.ReadAllText(P(@"BepInEx\core\BepInEx.dll")));
+            Assert.True(File.Exists(P(@"BepInEx\core\0Harmony.dll")));
             installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
             Assert.True(InstallRecord.Read(game).BepInExBefore); // carried along by updates
+            Assert.Equal("other bepinex", File.ReadAllText(P("winhttp.dll")));
+            Assert.Equal("other bepinex", File.ReadAllText(P(@"BepInEx\core\BepInEx.dll")));
             installer.Uninstall(false, null);
             Assert.True(File.Exists(P("winhttp.dll")));
             Assert.True(File.Exists(P(@"BepInEx\core\BepInEx.dll")));
@@ -322,14 +330,245 @@ namespace ShipbreakerVR.Launcher.Tests
             var before = Snapshot();
 
             // A file of the new version cannot be written: a folder stands where it would go.
-            var broken = Zip("0.35.0", false, @"Blocked\file.txt");
-            Directory.CreateDirectory(P(@"Blocked\file.txt"));
+            var broken = Zip("0.35.0", false, @"images\blocked.svg");
+            Directory.CreateDirectory(P(@"images\blocked.svg"));
             Assert.ThrowsAny<Exception>(() => installer.Install(broken, "0.35.0", "test", null));
-            Directory.Delete(P(@"Blocked\file.txt"));
-            Directory.Delete(P("Blocked"));
+            Directory.Delete(P(@"images\blocked.svg"));
             Assert.Equal(before, Snapshot());
             Assert.Equal("0.34.0", installer.Status().Version.ToString());
             Assert.False(Directory.Exists(P(FileTransaction.BackupFolderName)));
+        }
+
+        // --- Safety: only the mod's own places, whatever a ZIP, the record or a journal says ---
+
+        [Theory]
+        [InlineData("Shipbreaker.exe")]
+        [InlineData(@"Shipbreaker_Data\Managed\Assembly-CSharp.dll")]
+        [InlineData(@"Shipbreaker_Data\Plugins\x86_64\steam_api64.dll")]
+        [InlineData(@"BepInEx\plugins\OtherMod\Other.dll")]
+        [InlineData(@"BepInEx\patchers\Other.dll")]
+        [InlineData(@"readme.txt")]
+        [InlineData(@"images\sub\picture.svg")]
+        public void RefusesAZipWithAFileOutsideTheModsPlaces(string foreign)
+        {
+            Directory.CreateDirectory(P(@"BepInEx\plugins\OtherMod"));
+            File.WriteAllText(P(@"BepInEx\plugins\OtherMod\Other.dll"), "other");
+            var before = Snapshot();
+            Assert.Throws<LauncherException>(() => new ModInstaller(game).Install(Zip("0.35.0", false, foreign), "0.35.0", "test", null));
+            Assert.Equal(before, Snapshot()); // nothing changed at all
+        }
+
+        [Fact]
+        public void ATamperedRecordCannotReachAnythingElse()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Directory.CreateDirectory(P(@"BepInEx\plugins\OtherMod"));
+            File.WriteAllText(P(@"BepInEx\plugins\OtherMod\Other.dll"), "other");
+            var precious = Path.Combine(root, "precious.txt");
+            File.WriteAllText(precious, "mine");
+
+            var record = InstallRecord.Read(game);
+            foreach (var path in new[] { precious, @"..\precious.txt", @"..\..\precious.txt", "Shipbreaker.exe", @"Shipbreaker_Data\Plugins\x86_64\steam_api64.dll",
+                         @"BepInEx\plugins\OtherMod\Other.dll", @"BepInEx\config\BepInEx.cfg", @"C:\Windows\win.ini", @"BepInEx\plugins\ShipbreakerVR\..\..\..\Shipbreaker.exe", null, "" })
+                record.Files.Add(new InstalledFile { Path = path, Size = 1, Sha256 = "x" });
+            record.WriteJson(game);
+            UserFiles();
+
+            Assert.True(installer.Status().Installed); // reading it does not fail either
+            installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
+            foreach (var path in new[] { precious, P("Shipbreaker.exe"), P(@"Shipbreaker_Data\Plugins\x86_64\steam_api64.dll"), P(@"BepInEx\plugins\OtherMod\Other.dll"), P(@"BepInEx\config\BepInEx.cfg") })
+                Assert.True(File.Exists(path), path);
+
+            record = InstallRecord.Read(game);
+            record.Files.Add(new InstalledFile { Path = precious, Size = 1, Sha256 = "x" });
+            record.Files.Add(new InstalledFile { Path = "Shipbreaker.exe", Size = 1, Sha256 = "x" });
+            record.WriteJson(game);
+            installer.Uninstall(true, null);
+            foreach (var path in new[] { precious, P("Shipbreaker.exe"), P(@"Shipbreaker_Data\Plugins\x86_64\steam_api64.dll"), P(@"BepInEx\plugins\OtherMod\Other.dll"), P(@"BepInEx\config\BepInEx.cfg") })
+                Assert.True(File.Exists(path), path);
+            Assert.True(File.Exists(@"C:\Windows\win.ini") || !Directory.Exists(@"C:\Windows")); // of course
+            Assert.False(Directory.Exists(P(ModInstaller.PluginFolder)));
+        }
+
+        [Fact]
+        public void EveryStepIsCheckedWhoeverAsks()
+        {
+            new ModInstaller(game).Install(Zip("0.34.0"), "0.34.0", "test", null);
+            UserFiles();
+            var before = Snapshot();
+            var tx = new FileTransaction(game);
+            foreach (var path in new[] { "Shipbreaker.exe", @"..\x.txt", @"C:\Windows\win.ini", @"\Windows\win.ini", @"Shipbreaker_Data\Managed\x.dll", @"BepInEx\config\BepInEx.cfg",
+                         @"BepInEx\plugins\Other\x.dll", @"BepInEx\plugins\ShipbreakerVR\..\Other\x.dll", "winhttp.dll:stream", "winhttp.dll.", "NUL", @"BepInEx\core\CON.dll", "" })
+            {
+                Assert.Throws<LauncherException>(() => tx.RemoveFile(path));
+                Assert.Throws<LauncherException>(() => tx.BeforeWrite(path));
+            }
+            foreach (var folder in new[] { "BepInEx", @"BepInEx\plugins", @"BepInEx\config", "Shipbreaker_Data", @"Shipbreaker_Data\Plugins", ".", "..", "", @"BepInEx\ShipbreakerVR-Poster" })
+                Assert.Throws<LauncherException>(() => tx.RemoveFolder(folder));
+            // The settings: created when missing, never replaced; of them only the mod's own file ever goes.
+            Assert.Throws<LauncherException>(() => tx.BeforeWrite(@"BepInEx\config\de.marczahn.shipbreakervr.cfg"));
+            tx.Rollback();
+            Assert.Equal(before, Snapshot());
+            Assert.False(Directory.Exists(P(FileTransaction.BackupFolderName)));
+        }
+
+        [Fact]
+        public void TheGameFolderIsNeverWindowsADriveOrTheUsersFolder()
+        {
+            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (var folder in new[] { windows, Path.Combine(windows, "System32"), Path.Combine(windows, @"System32\drivers"), Path.GetPathRoot(windows),
+                         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                         Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "", null })
+            {
+                Assert.Throws<LauncherException>(() => new FileTransaction(folder));
+                if (!string.IsNullOrEmpty(folder)) Assert.Throws<LauncherException>(() => new ModInstaller(folder).Uninstall(true, null));
+            }
+        }
+
+        [Fact]
+        public void NothingIsDoneThroughALink()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            // BepInEx\core is a link to a folder elsewhere on the PC, with files of the same names in it.
+            var elsewhere = Path.Combine(root, "Elsewhere");
+            Directory.CreateDirectory(elsewhere);
+            File.WriteAllText(Path.Combine(elsewhere, "BepInEx.dll"), "precious");
+            File.WriteAllText(Path.Combine(elsewhere, "0Harmony.dll"), "precious");
+            FileOps.DeleteTree(P(@"BepInEx\core"));
+            PosterFolder.CreateJunction(P(@"BepInEx\core"), elsewhere);
+
+            Assert.Throws<LauncherException>(() => installer.Uninstall(false, null));
+            Assert.Throws<LauncherException>(() => installer.Install(Zip("0.35.0"), "0.35.0", "test", null));
+            Assert.Equal("precious", File.ReadAllText(Path.Combine(elsewhere, "BepInEx.dll")));
+            Assert.Equal("precious", File.ReadAllText(Path.Combine(elsewhere, "0Harmony.dll")));
+            Assert.True(File.Exists(P(ModInstaller.PluginDll))); // put back as it was
+
+            // The plugin folder itself a link: it is left where it is, what it points to stays whole.
+            Directory.Delete(P(@"BepInEx\core"));
+            Directory.CreateDirectory(P(@"BepInEx\core"));
+            File.WriteAllText(P(@"BepInEx\core\BepInEx.dll"), "x");
+            File.WriteAllText(Path.Combine(elsewhere, "ShipbreakerVR.dll"), "precious");
+            FileOps.DeleteTree(P(ModInstaller.PluginFolder));
+            PosterFolder.CreateJunction(P(ModInstaller.PluginFolder), elsewhere);
+            installer.Uninstall(false, null);
+            Assert.Equal("precious", File.ReadAllText(Path.Combine(elsewhere, "ShipbreakerVR.dll")));
+            Assert.Equal("precious", File.ReadAllText(Path.Combine(elsewhere, "BepInEx.dll")));
+        }
+
+        [Fact]
+        public void OtherModsKeepTheirBepInExAsItIs()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Directory.CreateDirectory(P(@"BepInEx\plugins\OtherMod"));
+            File.WriteAllText(P(@"BepInEx\plugins\OtherMod\Other.dll"), "other");
+            File.WriteAllText(P("doorstop_config.ini"), "tuned for the other mod");
+            File.WriteAllText(P(@"BepInEx\core\BepInEx.dll"), "a newer BepInEx");
+
+            installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
+            Assert.Equal("tuned for the other mod", File.ReadAllText(P("doorstop_config.ini")));
+            Assert.Equal("a newer BepInEx", File.ReadAllText(P(@"BepInEx\core\BepInEx.dll")));
+            Assert.Equal("other", File.ReadAllText(P(@"BepInEx\plugins\OtherMod\Other.dll")));
+            Assert.Equal(@"BepInEx\plugins\ShipbreakerVR\ShipbreakerVR.dll 0.35.0", File.ReadAllText(P(ModInstaller.PluginDll)));
+
+            // The loader the mod once brought is still listed as its own, though it was not written this time.
+            Assert.Contains(InstallRecord.Read(game).Files, f => f.Path == "doorstop_config.ini");
+
+            // The other mod gone later: the loader goes with the mod, nothing of it is left behind.
+            FileOps.DeleteTree(P(@"BepInEx\plugins\OtherMod"));
+            installer.Uninstall(false, null);
+            Assert.False(File.Exists(P("winhttp.dll")));
+            Assert.False(File.Exists(P("doorstop_config.ini")));
+            Assert.False(Directory.Exists(P("BepInEx")));
+        }
+
+        [Fact]
+        public void RemovingTheModLeavesOtherModsEverything()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Directory.CreateDirectory(P(@"BepInEx\plugins\OtherMod"));
+            File.WriteAllText(P(@"BepInEx\plugins\OtherMod\Other.dll"), "other");
+            Directory.CreateDirectory(P(@"BepInEx\patchers"));
+            File.WriteAllText(P(@"BepInEx\patchers\Patch.dll"), "other");
+            Directory.CreateDirectory(P(@"BepInEx\config"));
+            File.WriteAllText(P(@"BepInEx\config\other.mod.cfg"), "other");
+            File.WriteAllText(P("doorstop_config.ini"), "tuned for the other mod");
+
+            installer.Uninstall(true, null);
+            Assert.Equal("tuned for the other mod", File.ReadAllText(P("doorstop_config.ini")));
+            Assert.True(File.Exists(P("winhttp.dll")));
+            Assert.True(File.Exists(P(".doorstop_version")));
+            Assert.True(File.Exists(P(@"BepInEx\core\BepInEx.dll")));
+            Assert.True(File.Exists(P(@"BepInEx\core\0Harmony.dll")));
+            Assert.Equal("other", File.ReadAllText(P(@"BepInEx\plugins\OtherMod\Other.dll")));
+            Assert.Equal("other", File.ReadAllText(P(@"BepInEx\patchers\Patch.dll")));
+            Assert.Equal("other", File.ReadAllText(P(@"BepInEx\config\other.mod.cfg")));
+            Assert.False(Directory.Exists(P(ModInstaller.PluginFolder)));
+        }
+
+        [Fact]
+        public void ARunThatWasCutShortIsPutBack()
+        {
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            UserFiles();
+            var before = Snapshot();
+
+            // An update that stops half way and never gets to commit or roll back (the PC goes off).
+            var tx = new FileTransaction(game);
+            tx.RemoveFolder(ModInstaller.PluginFolder);
+            tx.RemoveFile("winhttp.dll");
+            File.WriteAllText(tx.BeforeWrite(ModInstaller.PluginDll), "half of 0.35.0");
+            File.WriteAllText(tx.BeforeWrite(@"images\new.svg"), "new");
+            Assert.NotEqual(before, Snapshot());
+
+            Assert.True(FileTransaction.Interrupted(game));
+            Assert.True(new ModInstaller(game).Status().LeftoverBackup);
+            Assert.Equal(1, new ModInstaller(game).Recover());
+            Assert.Equal(before, Snapshot());
+            Assert.False(FileTransaction.Interrupted(game));
+            Assert.False(Directory.Exists(P(FileTransaction.BackupFolderName)));
+
+            // Without being asked: the next change puts it back first, then does its own work on a whole folder.
+            tx = new FileTransaction(game);
+            tx.RemoveFolder(ModInstaller.PluginFolder);
+            installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
+            Assert.Equal("0.35.0", installer.Status().Version.ToString());
+            Assert.Empty(installer.Status().ChangedFiles);
+            Assert.False(Directory.Exists(P(FileTransaction.BackupFolderName)));
+
+            // A journal that names other files is no way out of the mod's places either.
+            tx = new FileTransaction(game);
+            tx.RemoveFile("winhttp.dll");
+            File.AppendAllText(Path.Combine(tx.BackupRoot, "journal.txt"), "C|Shipbreaker.exe\nC|..\\..\\precious.txt\nD|Shipbreaker_Data\nF|C:\\Windows\\win.ini\n");
+            File.WriteAllText(Path.Combine(root, "precious.txt"), "mine");
+            Assert.Throws<LauncherException>(() => new ModInstaller(game).Recover());
+            Assert.True(File.Exists(P("Shipbreaker.exe")));
+            Assert.True(File.Exists(Path.Combine(root, "precious.txt")));
+            Assert.True(Directory.Exists(P(@"Shipbreaker_Data\Managed")));
+            Assert.True(File.Exists(P("winhttp.dll"))); // what the journal rightly named is back
+        }
+
+        [Fact]
+        public void SomeoneElsesDocumentOfTheSameNameStays()
+        {
+            // Another mod's INSTALL.md and a picture of its own lie in the game folder.
+            File.WriteAllText(P("INSTALL.md"), "another mod's guide");
+            Directory.CreateDirectory(P("images"));
+            File.WriteAllText(P(@"images\hands.svg"), "another mod's picture");
+            File.WriteAllText(P(@"images\theirs.svg"), "another mod's picture");
+            var installer = new ModInstaller(game);
+            installer.Install(Zip("0.34.0"), "0.34.0", "test", null);
+            Assert.Equal("another mod's guide", File.ReadAllText(P("INSTALL.md")));
+            Assert.Equal("another mod's picture", File.ReadAllText(P(@"images\hands.svg")));
+            installer.Install(Zip("0.35.0"), "0.35.0", "test", null);
+            installer.Uninstall(true, null);
+            Assert.Equal("another mod's guide", File.ReadAllText(P("INSTALL.md")));
+            Assert.Equal("another mod's picture", File.ReadAllText(P(@"images\hands.svg")));
+            Assert.Equal("another mod's picture", File.ReadAllText(P(@"images\theirs.svg")));
         }
 
         private string Snapshot() => string.Join("\n", Directory.GetFiles(game, "*", SearchOption.AllDirectories)

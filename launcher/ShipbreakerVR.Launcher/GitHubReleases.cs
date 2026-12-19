@@ -92,9 +92,12 @@ namespace ShipbreakerVR.Launcher
                 .OrderByDescending(f => f.Version)
                 .ToList();
 
-        // The launcher exes of all releases, newest first; the version comes from the tag (launcher-v1.2.0).
+        // The launcher exes of the launcher's own releases, newest first; the version comes from the tag (launcher-v1.2.0).
+        // Only releases tagged launcher-v...: an exe attached to a mod release (alpha-v0.35.0) is not "launcher 0.35.0",
+        // which every launcher would be offered as an update again and again.
         public static List<ReleaseFile> LauncherFiles(IEnumerable<GitHubRelease> releases) =>
-            releases.SelectMany(r => (r.Assets ?? new List<GitHubAsset>())
+            releases.Where(r => r.Tag != null && r.Tag.StartsWith(LauncherConfig.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(r => (r.Assets ?? new List<GitHubAsset>())
                     .Where(a => string.Equals(a.Name, LauncherConfig.LauncherAsset, StringComparison.OrdinalIgnoreCase))
                     .Select(a => new ReleaseFile { Version = ModVersion.Find(r.Tag), Release = r, Asset = a }))
                 .Where(f => f.Version != null)

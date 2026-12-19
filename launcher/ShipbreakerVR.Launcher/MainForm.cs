@@ -158,7 +158,7 @@ namespace ShipbreakerVR.Launcher
             Setup(installButton, Loc.T("Installieren", "Install"), (s, e) => InstallSelected());
             Setup(uninstallButton, Loc.T("Deinstallieren …", "Uninstall …"), (s, e) => Uninstall());
             Setup(zipButton, Loc.T("ZIP-Datei installieren …", "Install ZIP file …"), (s, e) => InstallZip());
-            Setup(reloadButton, Loc.T("Neu prüfen", "Refresh"), (s, e) => { RefreshStatus(); FetchReleases(); });
+            Setup(reloadButton, Loc.T("Neu prüfen", "Refresh"), (s, e) => { RefreshStatus(); FetchReleases(); OfferToPutBack(); });
             tips.SetToolTip(reloadButton, Loc.T("Neu prüfen: Spielordner und GitHub erneut nach Versionen durchsuchen",
                 "Refresh: look at the game folder and GitHub for versions again"));
             modRow.Controls.AddRange(new Control[] { installButton, uninstallButton, zipButton, reloadButton });
@@ -267,6 +267,41 @@ namespace ShipbreakerVR.Launcher
             Close();
         }
 
+        // The game folder is being changed right now (install, update, removal, putting an interrupted run back).
+        private bool changingFiles;
+        // The window is gone: what still comes back from GitHub or a download must not touch its controls any more
+        // (the language switch closes this window and opens the next one in the same program).
+        private bool closed;
+
+        // While the game folder is being changed the window stays open: ending the program then would leave the change
+        // half done. It takes a moment only; a download before it can be left at any time.
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (changingFiles)
+            {
+                e.Cancel = true;
+                if (e.CloseReason == CloseReason.UserClosing)
+                    MessageBox.Show(this, Loc.T("Der Launcher ändert gerade Dateien im Spielordner. Bitte einen Moment warten, bis er fertig ist.",
+                        "The launcher is changing files in the game folder right now. Please wait a moment until it has finished."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            closed = true;
+            base.OnFormClosed(e);
+        }
+
+        // Work on the game folder, off the window's thread; the window cannot be closed meanwhile.
+        private async Task ChangeFiles(Action work)
+        {
+            changingFiles = true;
+            try { await Task.Run(work); }
+            finally { changingFiles = false; }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
@@ -280,6 +315,31 @@ namespace ShipbreakerVR.Launcher
             else if (saved != null && GameLocator.IsGameFolder(saved)) SetGame(saved, false);
             else FindGame(false);
             FetchReleases();
+            OfferToPutBack();
+        }
+
+        // An earlier run was cut short (the PC went off, the program was ended): the game folder is half changed. The
+        // launcher puts it back before its next change in any case; here it offers to do so at once.
+        private async void OfferToPutBack()
+        {
+            if (game == null || status?.LeftoverBackup != true || busy) return;
+            if (ModInstaller.GameRunning())
+            {
+                Log(Loc.T("Ein früherer Vorgang wurde unterbrochen. Sobald das Spiel beendet ist, stellt der Launcher den Zustand davor wieder her (Neu prüfen).",
+                    "An earlier run was interrupted. Once the game is closed, the launcher puts the game folder back as it was before (Refresh)."));
+                return;
+            }
+            if (MessageBox.Show(this, Loc.T("Ein früherer Vorgang des Launchers wurde unterbrochen, der Spielordner ist nur halb geändert.\nSoll der Launcher jetzt den Zustand davor wiederherstellen? (Empfohlen. Sonst tut er es vor der nächsten Änderung.)",
+                    "An earlier run of the launcher was interrupted, the game folder is only half changed.\nPut it back now as it was before that run? (Recommended. Otherwise the launcher does it before its next change.)"),
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            await RunBusy(async () =>
+            {
+                progress.Style = ProgressBarStyle.Marquee;
+                var installer = new ModInstaller(game);
+                var undone = 0;
+                await ChangeFiles(() => undone = installer.Recover());
+                Log(Loc.T($"Wiederhergestellt: {undone} unterbrochene(r) Vorgang/Vorgänge zurückgenommen.", $"Put back: {undone} interrupted run(s) undone."));
+            });
         }
 
         private string ArgValue(string name)
@@ -372,8 +432,8 @@ namespace ShipbreakerVR.Launcher
                 warnings.Add(Loc.T("In BepInEx\\scripts liegt eine Entwickler-Version (ShipbreakerVR.dll). Sie wird zusätzlich geladen; der Launcher lässt sie unberührt.",
                     "There is a developer build in BepInEx\\scripts (ShipbreakerVR.dll). It loads in addition; the launcher leaves it alone."));
             if (status?.LeftoverBackup == true)
-                warnings.Add(Loc.T($"Im Spielordner liegt eine Sicherung von einem abgebrochenen Vorgang ({FileTransaction.BackupFolderName}). Sie kann gelöscht werden, wenn das Spiel läuft.",
-                    $"The game folder holds a backup from an interrupted run ({FileTransaction.BackupFolderName}). It can be deleted once the game works."));
+                warnings.Add(Loc.T("Ein früherer Vorgang des Launchers wurde unterbrochen, der Spielordner ist nur halb geändert. Der Launcher stellt den Zustand davor wieder her, bevor er etwas ändert (oder gleich: „Neu prüfen“).",
+                    "An earlier run of the launcher was interrupted, the game folder is only half changed. The launcher puts it back as it was before it changes anything (or right away: \"Refresh\")."));
             if (status?.ChangedFiles.Count > 0)
                 warnings.Add(Loc.T($"{status.ChangedFiles.Count} Datei(en) der Mod fehlen oder wurden verändert (z. B. {status.ChangedFiles[0]}). „Neu installieren“ repariert das.",
                     $"{status.ChangedFiles.Count} file(s) of the mod are missing or changed (e.g. {status.ChangedFiles[0]}). \"Reinstall\" repairs that."));
@@ -476,15 +536,29 @@ namespace ShipbreakerVR.Launcher
             try
             {
                 var mod = await GitHubReleases.List(config.ModRepo, CancellationToken.None);
+                // The window may be gone by now (closed, or built anew in the other language): nothing of it is touched.
+                if (closed) return;
                 modFiles = GitHubReleases.ModFiles(mod);
                 Log(Loc.T($"{modFiles.Count} Versionen gefunden.", $"Found {modFiles.Count} versions."));
                 var launcher = config.LauncherRepo == config.ModRepo ? mod : await GitHubReleases.List(config.LauncherRepo, CancellationToken.None);
+                if (closed) return;
                 var newest = GitHubReleases.LauncherFiles(launcher).FirstOrDefault(f => !f.Prerelease || prereleaseBox.Checked);
                 launcherUpdate = newest != null && newest.Version > SelfUpdater.Current ? newest : null;
+                // A release whose exe still calls itself older after it was installed is not offered again: it would be
+                // downloaded on every start for nothing.
+                if (launcherUpdate != null && args.Contains(SelfUpdater.AfterUpdateArgument) && settings.Get("LauncherUpdateTried") == launcherUpdate.Version.ToString())
+                    settings.Set("LauncherUpdateMismatch", SelfUpdater.Mismatch(launcherUpdate.Version));
+                if (launcherUpdate != null && settings.Get("LauncherUpdateMismatch") == SelfUpdater.Mismatch(launcherUpdate.Version))
+                {
+                    Log(Loc.T($"Die Launcher-Release {launcherUpdate.Version} enthält ein Programm, das sich {SelfUpdater.Current} nennt; sie wird nicht erneut angeboten.",
+                        $"The launcher release {launcherUpdate.Version} holds a program that calls itself {SelfUpdater.Current}; it is not offered again."));
+                    launcherUpdate = null;
+                }
                 if (launcherUpdate != null) Log(Loc.T($"Neue Launcher-Version: {launcherUpdate.Version}", $"New launcher version: {launcherUpdate.Version}"));
             }
             catch (LauncherException ex) { Log(ex.Message); }
             catch (Exception ex) { Log(Loc.T("GitHub nicht erreichbar: ", "GitHub not reachable: ") + ex.GetBaseException().Message); }
+            if (closed) return;
             FillVersions();
         }
 
@@ -516,7 +590,7 @@ namespace ShipbreakerVR.Launcher
                 progress.Style = ProgressBarStyle.Marquee;
                 var installer = new ModInstaller(game);
                 var log = new Progress<string>(Log);
-                await Task.Run(() => installer.Install(zip, file.Version.ToString(), file.Release.Page, log));
+                await ChangeFiles(() => installer.Install(zip, file.Version.ToString(), file.Release.Page, log));
             });
         }
 
@@ -534,7 +608,7 @@ namespace ShipbreakerVR.Launcher
                 progress.Style = ProgressBarStyle.Marquee;
                 var installer = new ModInstaller(game);
                 var log = new Progress<string>(Log);
-                await Task.Run(() => installer.Install(zip, ModVersion.Find(Path.GetFileName(zip))?.ToString(), zip, log));
+                await ChangeFiles(() => installer.Install(zip, ModVersion.Find(Path.GetFileName(zip))?.ToString(), zip, log));
             });
         }
 
@@ -552,7 +626,7 @@ namespace ShipbreakerVR.Launcher
                 progress.Style = ProgressBarStyle.Marquee;
                 var installer = new ModInstaller(game);
                 var log = new Progress<string>(Log);
-                await Task.Run(() => installer.Uninstall(removeSettings, log));
+                await ChangeFiles(() => installer.Uninstall(removeSettings, log));
             });
         }
 
@@ -563,6 +637,8 @@ namespace ShipbreakerVR.Launcher
             await RunBusy(async () =>
             {
                 Log(Loc.T($"Lade Launcher {launcherUpdate.Version} herunter …", $"Downloading launcher {launcherUpdate.Version} …"));
+                // Remembered before the new program starts and reads it (it only counts together with --after-update).
+                settings.Set("LauncherUpdateTried", launcherUpdate.Version.ToString());
                 await SelfUpdater.Update(launcherUpdate, new Progress<double>(p => progress.Value = (int)(p * 100)), CancellationToken.None);
                 ok = true;
             });
@@ -650,8 +726,11 @@ namespace ShipbreakerVR.Launcher
             finally
             {
                 busy = false;
-                RefreshStatus();
-                FillVersions();
+                if (!closed)
+                {
+                    RefreshStatus();
+                    FillVersions();
+                }
             }
         }
 
@@ -671,14 +750,15 @@ namespace ShipbreakerVR.Launcher
             else message = ex.GetBaseException().Message;
             Log(Loc.T("Fehler: ", "Error: ") + message);
             File.AppendAllText(logFile, ex + Environment.NewLine);
+            if (closed) return;
             MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void Log(string line)
         {
-            if (InvokeRequired) { BeginInvoke(new Action<string>(Log), line); return; }
+            if (!closed && !IsDisposed && InvokeRequired) { BeginInvoke(new Action<string>(Log), line); return; }
             var stamped = DateTime.Now.ToString("HH:mm:ss") + "  " + line;
-            logBox.AppendText(stamped + Environment.NewLine);
+            if (!closed && !logBox.IsDisposed) logBox.AppendText(stamped + Environment.NewLine);
             try { File.AppendAllText(logFile, DateTime.Now.ToString("yyyy-MM-dd ") + stamped + Environment.NewLine); }
             catch (Exception) { }
         }

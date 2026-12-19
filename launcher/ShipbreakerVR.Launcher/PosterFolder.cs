@@ -52,6 +52,10 @@ namespace ShipbreakerVR.Launcher
         public static string Redirect(string game, string target)
         {
             target = Path.GetFullPath(target).TrimEnd('\\');
+            // A folder, not a whole drive: checked before anything is moved.
+            if (target.Length < 4 || target[1] != ':')
+                throw new LauncherException(Loc.T("Bitte einen Ordner auf einem Laufwerk dieses PCs wählen, kein ganzes Laufwerk und keinen Netzwerkordner.",
+                    "Please choose a folder on a drive of this PC, not a whole drive and not a network folder."));
             var link = GamePath(game);
             var gameFull = Path.GetFullPath(game).TrimEnd('\\');
             if (target.StartsWith(gameFull + "\\", StringComparison.OrdinalIgnoreCase))
@@ -105,7 +109,10 @@ namespace ShipbreakerVR.Launcher
         {
             var folder = Current(game);
             Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
+            // Windows' own Explorer by its full path: a bare "explorer.exe" is looked for next to the launcher and in the
+            // current folder first, where anything could lie under that name.
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer, "\"" + folder + "\"") { UseShellExecute = false });
         }
 
         // A shortcut to the poster folder on the desktop. Only this one shortcut, by its name, is ever written or deleted.
@@ -149,25 +156,56 @@ namespace ShipbreakerVR.Launcher
 
         // --- Junctions ---
 
-        private static void CreateJunction(string link, string target)
+        // Makes `link` (which must not exist) a junction to `target`, through Windows itself (FSCTL_SET_REPARSE_POINT):
+        // no other program is started for it. (It was `cmd /c mklink /J`; a bare "cmd.exe" is looked for next to the
+        // launcher first, and the command line would have expanded a folder name like %NAME%.)
+        internal static void CreateJunction(string link, string target)
         {
-            var info = new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            const uint GenericWrite = 0x40000000, ShareAll = 7, OpenExisting = 3;
+            const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+            if (Directory.Exists(link) || File.Exists(link))
+                throw new LauncherException(Loc.T($"Der Poster-Ordner konnte nicht verknüpft werden: {link} gibt es schon.", $"Could not link the poster folder: {link} exists already."));
+            target = Path.GetFullPath(target).TrimEnd('\\');
+            if (target.Length < 3 || target[1] != ':' || !char.IsLetter(target[0]))
+                throw new LauncherException(Loc.T("Bitte einen Ordner auf einem Laufwerk dieses PCs wählen, kein ganzes Laufwerk.", "Please choose a folder on a drive of this PC, not a whole drive."));
+            Directory.CreateDirectory(link);
+            try
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            using (var p = Process.Start(info))
+                // REPARSE_DATA_BUFFER for a mount point: tag(4) length(2) reserved(2), then the substitute name's and
+                // the print name's offset and length (2 bytes each), then both names, each with its end mark.
+                var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
+                var print = Encoding.Unicode.GetBytes(target);
+                var names = substitute.Length + 2 + print.Length + 2;
+                var buffer = new byte[16 + names];
+                BitConverter.GetBytes(IoReparseTagMountPoint).CopyTo(buffer, 0);
+                BitConverter.GetBytes((ushort)(8 + names)).CopyTo(buffer, 4);
+                BitConverter.GetBytes((ushort)0).CopyTo(buffer, 8);
+                BitConverter.GetBytes((ushort)substitute.Length).CopyTo(buffer, 10);
+                BitConverter.GetBytes((ushort)(substitute.Length + 2)).CopyTo(buffer, 12);
+                BitConverter.GetBytes((ushort)print.Length).CopyTo(buffer, 14);
+                substitute.CopyTo(buffer, 16);
+                print.CopyTo(buffer, 16 + substitute.Length + 2);
+                using (var handle = CreateFile(link, GenericWrite, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero))
+                {
+                    if (handle.IsInvalid) throw new Win32Exception();
+                    if (!SetReparsePoint(handle, FsctlSetReparsePoint, buffer, buffer.Length, IntPtr.Zero, 0, out _, IntPtr.Zero)) throw new Win32Exception();
+                }
+                if (!FileOps.IsLink(link)) throw new IOException("no junction was made");
+            }
+            catch (Exception e) when (e is Win32Exception || e is IOException || e is UnauthorizedAccessException)
             {
-                var error = p.StandardError.ReadToEnd();
-                p.StandardOutput.ReadToEnd();
-                p.WaitForExit();
-                if (p.ExitCode != 0 || !Directory.Exists(link))
-                    throw new LauncherException(Loc.T($"Der Poster-Ordner konnte nicht verknüpft werden: {error.Trim()}",
-                        $"Could not link the poster folder: {error.Trim()}"));
+                // The empty folder made for it goes again; a plain folder is put there by the caller's next step or by Reset.
+                try { if (Directory.Exists(link) && !FileOps.IsLink(link) && !Directory.EnumerateFileSystemEntries(link).Any()) Directory.Delete(link, false); }
+                catch (Exception) { }
+                Directory.CreateDirectory(link);
+                throw new LauncherException(Loc.T($"Der Poster-Ordner konnte nicht verknüpft werden: {e.Message}", $"Could not link the poster folder: {e.Message}"));
             }
         }
+
+        private const uint FsctlSetReparsePoint = 0x000900A4;
+
+        [DllImport("kernel32.dll", EntryPoint = "DeviceIoControl", SetLastError = true)]
+        private static extern bool SetReparsePoint(SafeFileHandle device, uint code, byte[] inBuffer, int inSize, IntPtr outBuffer, int outSize, out int returned, IntPtr overlapped);
 
         private const uint FsctlGetReparsePoint = 0x000900A8;
         private const uint IoReparseTagMountPoint = 0xA0000003;

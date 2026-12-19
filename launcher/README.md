@@ -36,8 +36,43 @@ The window is in English; the flag at the top right switches to German and back 
   `%USERPROFILE%\AppData\LocalLow\Blackbird Interactive`). Settings files a ZIP might carry never overwrite existing ones.
 - Every file that is removed or overwritten is first moved to `ShipbreakerVR-launcher-backup` in the game folder. If
   anything fails, the game folder is put back as it was; on success the backup is deleted.
-- Nothing happens while the game is running.
+- Nothing happens while the game is running, and the window cannot be closed while the game folder is being changed.
 - A developer build in `BepInEx\scripts` (ScriptEngine) is left alone; the launcher warns that it would load twice.
+
+## Safety: what the launcher can touch at all
+
+The launcher changes files in a folder full of other people's files (the game's, other mods'), sometimes as
+administrator. So which paths it may touch is decided in one place (`GamePaths`) and enforced for every single file
+and folder by `FileTransaction`, whatever asks for it: a release ZIP, the installation record or a journal.
+
+- **Only the mod's places.** `BepInEx\plugins\ShipbreakerVR`, `Shipbreaker_Data\UnitySubsystems\UnityOpenXR`, the two
+  OpenXR DLLs in `Shipbreaker_Data\Plugins\x86_64`, the three documents and `images\*.svg` in the game folder, the
+  installation record, BepInEx's loader (`winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, `BepInEx\core`,
+  `BepInEx\cache`, `BepInEx\LogOutput.log`) and, to create only, `BepInEx\config`. Anything else is refused: the game's
+  own files, other mods' folders, every path outside the game folder.
+- **Plain paths only.** No drive letter, no `..`, no wildcards, no device names, nothing that ends in a dot or space;
+  the resolved path must lie inside the game folder, and no folder on the way to it may be a junction or symbolic link
+  (a link could lead anywhere on the PC). The game folder itself is never a drive, a Windows folder, the programs
+  folder or the user's folder.
+- **A release ZIP** with a single file outside those places is not installed at all, and nothing changes. A newer
+  release with a new kind of file therefore needs a newer launcher first; the message says so.
+- **The installation record** lies in the game folder, where anything can write. Entries that do not name one of the
+  mod's places are passed over, so a damaged or tampered record can at worst name the mod's own files.
+- **Someone else's BepInEx stays as it is.** When BepInEx was there before the mod, or other plugins, patchers or
+  scripts use it, the ZIP's loader files do not replace the existing ones (only missing ones are added), and removal
+  leaves the loader. What the mod itself once brought stays listed as its own, so it goes with the mod once nobody
+  else uses it.
+- **Someone else's document of the same name stays.** An `INSTALL.md` or `images\...svg` that is in the game folder
+  without having been the mod's is neither replaced nor removed later.
+- **Settings** are created when missing and never replaced; of them only the mod's own file is ever deleted, on request.
+- **A run that was cut short** (the PC went off, the program was ended): each step is written to a journal in the
+  backup folder before it is done. The next launcher finds the journal, offers to put the game folder back as it was
+  before that run, and does so in any case before its next change.
+- **No other programs for file work.** The poster folder's junction is made through Windows itself, not with
+  `cmd /c mklink`; Explorer is started by its full path.
+
+The tests in `LauncherTests.cs` under "Safety" try each of these against a made-up game folder: foreign files in a
+ZIP, a tampered record, a tampered journal, links in the way, Windows and drive roots as the "game folder".
 
 ## Own posters
 
@@ -58,7 +93,7 @@ LauncherRepo=owner/name
 
 - **Mod:** a release with an asset `ShipbreakerVR-<version>.zip` (e.g. `ShipbreakerVR-0.35.0.zip`). Releases marked as
   pre-release, or with a suffix (`ShipbreakerVR-0.35.0-test.zip`), show only with "Show test versions".
-- **Launcher:** a release tagged `launcher-v<version>` (e.g. `launcher-v0.2.0`) with an asset
+- **Launcher:** only a release tagged `launcher-v<version>` (e.g. `launcher-v0.2.0`) with an asset
   `ShipbreakerVR-Launcher.exe`. The launcher offers the update when that version is higher than its own
   (`<Version>` in the csproj). If both live in one repository, mark launcher releases so they do not become GitHub's
   "Latest" release of the mod (or keep the launcher in its own repository).
