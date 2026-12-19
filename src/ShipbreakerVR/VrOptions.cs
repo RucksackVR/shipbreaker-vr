@@ -176,8 +176,8 @@ namespace ShipbreakerVR
         private static Preset GameplayPreset() => new Preset
         {
             NamesEn = new[] { "Vanilla", "Extended", "Realistic" }, NamesDe = new[] { "Vanilla", "Erweitert", "Realistisch" },
-            HintEn = "Sets the rows below at once. Vanilla: close to the game: one tool at a time, tools stay on the body, simple climbing, no walking in the station. Extended: two tools, stowing over the shoulder, realistic climbing, walking in the station. Realistic: a shorter line, charges placed by hand, climbing with the trigger and the wrist (Hachimaki), realistic thrust. Yours alone stays (how you fly, dead zones). Custom: a row differs from all three.",
-            HintDe = "Setzt die Zeilen darunter auf einmal. Vanilla: nah am Spiel: ein Werkzeug zur Zeit, Werkzeuge bleiben am Körper, einfaches Hangeln, kein Gehen in der Station. Erweitert: zwei Werkzeuge, Einpacken über die Schulter, realistisches Hangeln, Gehen in der Station. Realistisch: kürzere Leine, Sprengsätze von Hand, Hangeln mit Trigger und Handgelenk (Hachimaki), realistischer Schub. Was nur dich betrifft, bleibt (wie du fliegst, Totzonen). Eigene: Eine Zeile weicht von allen dreien ab.",
+            HintEn = "Sets the rows below at once. Vanilla: close to the game: one tool at a time, tools stay on the body, simple climbing, no walking in the station. Extended: two tools, stowing over the shoulder, realistic climbing, walking in the station. Realistic: a shorter line, charges placed by hand, realistic climbing, realistic thrust. Yours alone stays (how you fly, dead zones). Custom: a row differs from all three.",
+            HintDe = "Setzt die Zeilen darunter auf einmal. Vanilla: nah am Spiel: ein Werkzeug zur Zeit, Werkzeuge bleiben am Körper, einfaches Hangeln, kein Gehen in der Station. Erweitert: zwei Werkzeuge, Einpacken über die Schulter, realistisches Hangeln, Gehen in der Station. Realistisch: kürzere Leine, Sprengsätze von Hand, realistisches Hangeln, realistischer Schub. Was nur dich betrifft, bleibt (wie du fliegst, Totzonen). Eigene: Eine Zeile weicht von allen dreien ab.",
             Sets = new[]
             {
                 S(VrSettings.AimWithHand, true, true, true),
@@ -186,7 +186,7 @@ namespace ShipbreakerVR
                 S(VrSettings.ShoulderStow, false, true, true),
                 S(VrSettings.ChargePlacing, VrChargeByHand.Placing.Automatisch, VrChargeByHand.Placing.Automatisch, VrChargeByHand.Placing.Manuell),
                 S(VrSettings.Climbing, true, true, true),
-                S(VrSettings.ClimbTurning, VrClimb.Turning.Einfach, VrClimb.Turning.Realistisch, VrClimb.Turning.Hachimaki),
+                S(VrSettings.ClimbTurning, VrClimb.Turning.Einfach, VrClimb.Turning.Realistisch, VrClimb.Turning.Realistisch),
                 S(VrSettings.ThrustMode, VrFlightComfort.Thrust.Standard, VrFlightComfort.Thrust.Standard, VrFlightComfort.Thrust.Realistisch),
                 S(VrSettings.FreeWalking, false, true, true),
             },
@@ -322,7 +322,7 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Target display (grapple)", "Zielanzeige (Greifer)"), Entry = VrSettings.GrappleTargetDisplay },
                 Sub(L("Climbing and hands", "Hangeln und Hände")),
                 new BoolRow { Label = L("Hold on and climb", "Festhalten und Hangeln"), Entry = VrSettings.Climbing },
-                EnumRow(L("Climbing", "Hangeln"), VrSettings.ClimbTurning),
+                SomeOf(L("Climbing", "Hangeln"), VrSettings.ClimbTurning, VrClimb.Turning.Einfach, VrClimb.Turning.Realistisch),
                 new SliderRow { Label = L("Climbing turn dead zone (cm)", "Dead Zone für Hangelrotation (cm)"), Entry = VrSettings.ClimbTurnDeadzone, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Throw aid (%)", "Wurf-Zielhilfe (%)"), Entry = VrSettings.ThrowAim, Format = "0", Step = 10f },
                 Sub(L("Flying", "Fliegen")),
