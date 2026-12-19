@@ -2733,6 +2733,10 @@ The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four thi
   part (they gave the body up to climbing, which a part in the hand does not do), so the body glided on. Now only a
   hand on something fixed (`HoldsFirm`, as `Fixed`) does. And the place held follows a moving floor while the head is
   over its edge (`GetPointVelocity`), so a drifting girder is not taken for gone.
+- Its fourth look: with that, a part carried before the chest was hit by the boots' rays (the edge ahead, the floor
+  under the head). `Nearest` passes over what a hand holds (`VrClimb.HeldBody`).
+- The review read the code only; nothing of it was built or tried in the headset there. To test: X at the kiosk,
+  brake assist on the boots, cutting a plate free under the feet, leaning over an edge, carrying a part while walking.
 Untested in the headset.
 
 ## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)

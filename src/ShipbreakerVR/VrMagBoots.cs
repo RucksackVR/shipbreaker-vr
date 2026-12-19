@@ -1361,17 +1361,23 @@ namespace ShipbreakerVR
 
         private static bool Fixed(Rigidbody body) => body == null || body.isKinematic || body.mass >= FixedMass;
 
-        // The nearest hit along a ray that is not the player, a loose tool or a trigger.
+        // The nearest hit along a ray that is not the player, a loose tool, what a hand holds or a trigger.
         private static bool Nearest(Rigidbody player, Vector3 from, Vector3 dir, float length, out RaycastHit nearest)
         {
             nearest = default;
             var count = Physics.RaycastNonAlloc(from, dir, Hits, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             var best = float.MaxValue;
             var root = player != null ? player.transform.root : null;
+            // What the hands hold is carried, not stood on nor an edge (review of 0.35.0: a part carried before the chest
+            // stopped the walk as a loose edge ahead). Loose parts lying about stay what they are.
+            var left = VrClimb.HeldBody(VrInput.Left);
+            var right = VrClimb.HeldBody(VrInput.Right);
             for (var i = 0; i < count; i++)
             {
                 var collider = Hits[i].collider;
                 if (collider == null || (root != null && collider.transform.root == root) || VrLooseTools.Owns(collider)) continue;
+                var body = collider.attachedRigidbody;
+                if (body != null && (body == left || body == right)) continue;
                 if (Hits[i].distance >= best) continue;
                 best = Hits[i].distance;
                 nearest = Hits[i];
