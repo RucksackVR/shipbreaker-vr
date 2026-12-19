@@ -1009,8 +1009,9 @@ namespace ShipbreakerVR
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
             if (player == null || vr == null || !eyeKnown) return;
-            // Climbing holds the body itself.
-            if (VrClimb.TryGetHold(VrInput.Left, out _) || VrClimb.TryGetHold(VrInput.Right, out _))
+            // Climbing holds the body itself: a hand on something fixed. A loose part in the hand is carried, the boots
+            // go on holding and walking (review of 0.35.0: with one in the hand the body glided on over the edge).
+            if (HoldsFirm(VrInput.Left) || HoldsFirm(VrInput.Right))
             {
                 walk = wanted = Vector3.zero;
                 climbed = Attached;
@@ -1081,6 +1082,8 @@ namespace ShipbreakerVR
             // The surface under the feet again; followed, smoothly, while it turns no more than Follow and is no more
             // than a step up or down.
             var found = Under(player, eye, surfaceNormal, scale, out var under);
+            // Not found under the head (over an edge): the place held goes with the floor, as on a drifting girder.
+            if (!found && surfaceBody != null) surfacePoint += surfaceBody.GetPointVelocity(surfacePoint) * Time.fixedDeltaTime;
             // Only the head over an edge (leaning out to look down or reach): the feet still stand where the boots hold
             // them, so the floor is not gone (review of ea6b897).
             if (FloorGone(found || StillStands(player, scale), surface != null && surface.enabled && surface.gameObject.activeInHierarchy, ref lostSince, Time.time))
@@ -1347,6 +1350,9 @@ namespace ShipbreakerVR
 
         private static bool Under(Rigidbody player, Vector3 head, Vector3 normal, float scale, out RaycastHit hit) =>
             Nearest(player, head, -normal, standHeight + LookFurther * scale, out hit) && Fixed(hit.rigidbody);
+
+        // A hand of the climbing holds on to something fixed (a wall, or a part too heavy to carry).
+        private static bool HoldsFirm(VrInput.Hand input) => VrClimb.TryGetHold(input, out _) && Fixed(VrClimb.HeldBody(input));
 
         // Something firm still under the place the boots hold, looked for from a little above it.
         private static bool StillStands(Rigidbody player, float scale) =>

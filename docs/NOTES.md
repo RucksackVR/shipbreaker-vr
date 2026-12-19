@@ -2729,6 +2729,10 @@ The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four thi
 - Its second look found that the third fix let go with only the head over an edge: the floor is looked for from the
   head. So before the half second runs, a second ray looks under the place the boots hold (`StillStands`, from 25 cm
   above it); a plate cut free (no longer fixed) or a door gone still lets go.
+- Its third look: the boots stopped holding and walking whenever a hand of the climbing held anything, also a loose
+  part (they gave the body up to climbing, which a part in the hand does not do), so the body glided on. Now only a
+  hand on something fixed (`HoldsFirm`, as `Fixed`) does. And the place held follows a moving floor while the head is
+  over its edge (`GetPointVelocity`), so a drifting girder is not taken for gone.
 Untested in the headset.
 
 ## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)
