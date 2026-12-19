@@ -229,7 +229,7 @@ namespace ShipbreakerVR.Launcher
                 };
                 g.FillRectangle(side, r);
             }
-            var fade = new Rectangle(0, r.Height - 70, r.Width, 70);
+            var fade = new Rectangle(0, r.Height - 40, r.Width, 40);
             using (var bottom = new LinearGradientBrush(new Rectangle(fade.X, fade.Y - 1, fade.Width, fade.Height + 2), Color.FromArgb(0, Theme.Background), Theme.Background, 90f))
                 g.FillRectangle(bottom, fade);
 
@@ -263,8 +263,8 @@ namespace ShipbreakerVR.Launcher
             var scale = Math.Max((float)r.Width / image.Width, (float)r.Height / image.Height);
             var w = image.Width * scale;
             var h = image.Height * scale;
-            // A little above the middle: the interesting part of a screenshot is rarely at the very bottom.
-            g.DrawImage(image, (r.Width - w) / 2f, (r.Height - h) * 0.4f, w, h);
+            // Centred: a header picture is cut to the header's shape already, so only a wider or narrower window trims it.
+            g.DrawImage(image, (r.Width - w) / 2f, (r.Height - h) / 2f, w, h);
         }
 
         private static void DrawSpace(Graphics g, Rectangle r)
