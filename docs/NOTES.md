@@ -2726,6 +2726,9 @@ The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four thi
   let go after 0.5 s with nothing firm under the feet, at once when what they stood on is gone (`FloorGone`).
 - The HUD signs gave up after 20 tries in all, never counted anew: after some shifts without a restart they were gone.
   The count starts again for each HUD and once nothing is missing.
+- Its second look found that the third fix let go with only the head over an edge: the floor is looked for from the
+  head. So before the half second runs, a second ray looks under the place the boots hold (`StillStands`, from 25 cm
+  above it); a plate cut free (no longer fixed) or a door gone still lets go.
 Untested in the headset.
 
 ## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)

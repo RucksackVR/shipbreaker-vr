@@ -1081,7 +1081,9 @@ namespace ShipbreakerVR
             // The surface under the feet again; followed, smoothly, while it turns no more than Follow and is no more
             // than a step up or down.
             var found = Under(player, eye, surfaceNormal, scale, out var under);
-            if (FloorGone(found, surface != null && surface.enabled && surface.gameObject.activeInHierarchy, ref lostSince, Time.time))
+            // Only the head over an edge (leaning out to look down or reach): the feet still stand where the boots hold
+            // them, so the floor is not gone (review of ea6b897).
+            if (FloorGone(found || StillStands(player, scale), surface != null && surface.enabled && surface.gameObject.activeInHierarchy, ref lostSince, Time.time))
             {
                 Detach("nothing under the feet");
                 return;
@@ -1345,6 +1347,11 @@ namespace ShipbreakerVR
 
         private static bool Under(Rigidbody player, Vector3 head, Vector3 normal, float scale, out RaycastHit hit) =>
             Nearest(player, head, -normal, standHeight + LookFurther * scale, out hit) && Fixed(hit.rigidbody);
+
+        // Something firm still under the place the boots hold, looked for from a little above it.
+        private static bool StillStands(Rigidbody player, float scale) =>
+            Nearest(player, surfacePoint + surfaceNormal * (StandCheck * scale), -surfaceNormal, 2f * StandCheck * scale, out var hit) && Fixed(hit.rigidbody);
+        private const float StandCheck = 0.25f;
 
         private static bool Fixed(Rigidbody body) => body == null || body.isKinematic || body.mass >= FixedMass;
 
