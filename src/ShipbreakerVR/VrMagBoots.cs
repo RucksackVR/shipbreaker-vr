@@ -1088,7 +1088,7 @@ namespace ShipbreakerVR
             // them, so the floor is not gone (review of ea6b897).
             if (FloorGone(found || StillStands(player, scale), surface != null && surface.enabled && surface.gameObject.activeInHierarchy, ref lostSince, Time.time))
             {
-                Detach("nothing under the feet");
+                Detach(KeepsLevel && surfaceBody != null && !surfaceBody.isKinematic ? "keep level: the floor can move" : "nothing under the feet");
                 return;
             }
             if (found && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
@@ -1359,7 +1359,14 @@ namespace ShipbreakerVR
             Nearest(player, surfacePoint + surfaceNormal * (StandCheck * scale), -surfaceNormal, 2f * StandCheck * scale, out var hit) && Fixed(hit.rigidbody);
         private const float StandCheck = 0.25f;
 
-        private static bool Fixed(Rigidbody body) => body == null || body.isKinematic || body.mass >= FixedMass;
+        // What the boots stand on: no body or a kinematic one (the whole ship shares one, NOTES "Impacts"), or a part of
+        // FixedMass and more. With Keep level on only the first: a part cut free can move, and whoever keeps level is
+        // let go to float level rather than be turned with it (Raik, 2026-12-19: "if keep level is on, someone is more
+        // sensitive; standing on a part he cuts free, the boots let go, so that he floats, kept level").
+        private static bool Fixed(Rigidbody body) => Holds(body != null, body != null && body.isKinematic, body != null ? body.mass : 0f, KeepsLevel);
+        internal static bool Holds(bool hasBody, bool kinematic, float mass, bool keepLevel) =>
+            !hasBody || kinematic || (!keepLevel && mass >= FixedMass);
+        private static bool KeepsLevel => VrSettings.Stabilized != null && VrSettings.Stabilized.Value;
 
         // The nearest hit along a ray that is not the player, a loose tool, what a hand holds or a trigger.
         private static bool Nearest(Rigidbody player, Vector3 from, Vector3 dir, float length, out RaycastHit nearest)

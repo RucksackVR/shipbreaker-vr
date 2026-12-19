@@ -705,5 +705,16 @@ namespace ShipbreakerVR.Tests
             since = -1f;
             Assert.True(VrMagBoots.FloorGone(true, false, ref since, 12f));
         }
+
+        // The ship and heavy parts hold; with Keep level only what cannot move, so a part cut free lets go.
+        [Fact]
+        public void WithKeepLevelOnlyWhatCannotMoveHolds()
+        {
+            Assert.True(VrMagBoots.Holds(false, false, 0f, true));
+            Assert.True(VrMagBoots.Holds(true, true, 100000f, true));
+            Assert.True(VrMagBoots.Holds(true, false, 5000f, false));
+            Assert.False(VrMagBoots.Holds(true, false, 5000f, true));
+            Assert.False(VrMagBoots.Holds(true, false, 120f, false));
+        }
     }
 }

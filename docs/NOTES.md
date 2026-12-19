@@ -2735,6 +2735,10 @@ The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four thi
   over its edge (`GetPointVelocity`), so a drifting girder is not taken for gone.
 - Its fourth look: with that, a part carried before the chest was hit by the boots' rays (the edge ahead, the floor
   under the head). `Nearest` passes over what a hand holds (`VrClimb.HeldBody`).
+- Raik, after the review (2026-12-19): with Keep level on (the sign of someone sensitive, also the Gentle preset)
+  standing on a part that is cut free and can move, the boots let go and he floats on level, rather than the part being
+  steadied. `Holds`: with Keep level only no body or a kinematic one counts (the uncut ship shares one kinematic body),
+  not the 300 kg rule; so the boots also take no hold on loose parts then.
 - The review read the code only; nothing of it was built or tried in the headset there. To test: X at the kiosk,
   brake assist on the boots, cutting a plate free under the feet, leaning over an edge, carrying a part while walking.
 Untested in the headset.
