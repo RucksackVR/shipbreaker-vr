@@ -71,6 +71,7 @@ namespace ShipbreakerVR
         private const float Every = 0.25f;
 
         private static float nextTry;
+        private static Component lastHud;
         private static int tries;
 
         private Kind kind;
@@ -88,10 +89,18 @@ namespace ShipbreakerVR
         // the speed's display upwards, in the nearest thing that holds both.
         public static void Ensure(Component hud)
         {
-            if (hud == null || Time.unscaledTime < nextTry || tries >= 20) return;
+            if (hud == null || Time.unscaledTime < nextTry) return;
+            if (tries >= 20 && hud != lastHud) tries = 0;
+            lastHud = hud;
+            if (tries >= 20) return;
             var missing = false;
             foreach (var kind in Kinds) missing |= kind.Sign == null && kind.There();
-            if (!missing) return;
+            // Every shift builds the HUD anew: the count is for one HUD (review of 0.35.0: after 20 shifts no signs).
+            if (!missing)
+            {
+                tries = 0;
+                return;
+            }
             nextTry = Time.unscaledTime + 1f;
             tries++;
             foreach (var kind in Kinds)

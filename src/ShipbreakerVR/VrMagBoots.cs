@@ -360,6 +360,10 @@ namespace ShipbreakerVR
         private static float nextTold;
         private static bool climbed;
         private static float higherSince = -1f;
+        // Since when nothing firm has been under the feet (review of 0.35.0: a plate cut free or a door gone under them
+        // held the body to the old plane in the air until X); -1 while there is.
+        private static float lostSince = -1f;
+        internal const float LostAfter = 0.5f;
         private static Vector3 surfaceNormal = Vector3.up;
         private static Vector3 surfacePoint;
         // The tracked head from the body, and how far below standing tall it is (world units).
@@ -930,6 +934,13 @@ namespace ShipbreakerVR
             if (!VrInput.Left.Primary.Down) heldSince = false;
             if (VrInput.Left.Primary.Pressed && VrHand.Left.State == HandState.Empty && !VrClimb.TryGetHold(VrInput.Left, out _) && !VrHandDisplay.Open && !VrChargeDisarm.Ringing)
             {
+                // The same press is the game's Interact (VrToolInput.Interact): with something to use in view, a kiosk
+                // or a door, it is that and not the boots (review of 0.35.0: X used the door and dropped the hold).
+                if (Offered())
+                {
+                    if (logs++ < 200) Plugin.Log.LogInfo("Magnetic boots: X left to the game, it offers something to use");
+                    return;
+                }
                 Switch(!On, "X");
                 if (On)
                 {
@@ -937,6 +948,20 @@ namespace ShipbreakerVR
                     heldSince = true;
                 }
             }
+        }
+
+        private static BBI.Unity.Game.InteractionController interaction;
+        private static float nextInteractionSearch;
+
+        // Whether the game offers something to use just now (its prompt shows).
+        private static bool Offered()
+        {
+            if (interaction == null && Time.unscaledTime >= nextInteractionSearch)
+            {
+                nextInteractionSearch = Time.unscaledTime + 1f;
+                interaction = Object.FindObjectOfType<BBI.Unity.Game.InteractionController>();
+            }
+            return interaction != null && interaction.CurrentInteractable != null;
         }
 
         private static void Switch(bool on, string why)
@@ -962,6 +987,7 @@ namespace ShipbreakerVR
         {
             if (!Attached) return;
             Attached = false;
+            lostSince = -1f;
             surface = null;
             surfaceBody = null;
             frame = null;
@@ -1013,6 +1039,7 @@ namespace ShipbreakerVR
                     if (catching && sole > Reach && logs++ < 200)
                         Plugin.Log.LogInfo($"Magnetic boots: caught from {sole * 100f:0} cm ({(heldSince ? "X held" : $"{Time.time - switchedOn:0.0} s after switching on")})");
                     Attached = true;
+                    lostSince = -1f;
                     VrBootSteps.Clamp(hit.point, "taking hold");
                     SetSurface(hit.collider, hit.rigidbody);
                     lastSet = player.velocity;
@@ -1053,7 +1080,13 @@ namespace ShipbreakerVR
             }
             // The surface under the feet again; followed, smoothly, while it turns no more than Follow and is no more
             // than a step up or down.
-            if (Under(player, eye, surfaceNormal, scale, out var under) && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
+            var found = Under(player, eye, surfaceNormal, scale, out var under);
+            if (FloorGone(found, surface != null && surface.enabled && surface.gameObject.activeInHierarchy, ref lostSince, Time.time))
+            {
+                Detach("nothing under the feet");
+                return;
+            }
+            if (found && Vector3.Angle(under.normal, surfaceNormal) <= Follow)
             {
                 var jump = Vector3.Dot(under.point - surfacePoint, surfaceNormal);
                 if (Mathf.Abs(jump) <= StepHeight * scale)
@@ -1091,6 +1124,16 @@ namespace ShipbreakerVR
             player.velocity = lastSet;
         }
 
+        // Whether the boots let go: nothing found under the feet for LostAfter seconds, or what they stood on is gone.
+        // A gap walked over for a moment keeps them.
+        internal static bool FloorGone(bool found, bool surfaceThere, ref float since, float now)
+        {
+            if (!surfaceThere) return true;
+            if (found) { since = -1f; return false; }
+            if (since < 0f) since = now;
+            return now - since > LostAfter;
+        }
+
         // The surface under the feet taken as it is found, at once, the feet set down on it anew.
         private static void Reseat(RaycastHit hit, string why)
         {
@@ -1101,6 +1144,7 @@ namespace ShipbreakerVR
             FootAt[0].Placed = FootAt[1].Placed = false;
             FootAt[0].Stepping = FootAt[1].Stepping = false;
             higherSince = -1f;
+            lostSince = -1f;
             if (logs++ < 200) Plugin.Log.LogInfo($"Magnetic boots: the surface taken anew ({why}): '{hit.collider.name}', {jump / VrCamera.WorldScale * 100f:0} cm {(jump >= 0f ? "above" : "below")} the one before");
         }
 

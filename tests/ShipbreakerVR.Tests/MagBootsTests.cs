@@ -689,5 +689,21 @@ namespace ShipbreakerVR.Tests
             Assert.False(VrHandJoints.Counts(2));
             Assert.False(VrHandJoints.Counts(0));
         }
+
+        // Nothing under the feet for a moment keeps the boots (a gap walked over); half a second lets them go, at once
+        // when what they stood on is gone (review of 0.35.0).
+        [Fact]
+        public void TheBootsLetGoWhenTheFloorIsGone()
+        {
+            var since = -1f;
+            Assert.False(VrMagBoots.FloorGone(false, true, ref since, 10f));
+            Assert.False(VrMagBoots.FloorGone(false, true, ref since, 10.4f));
+            Assert.False(VrMagBoots.FloorGone(true, true, ref since, 10.45f));
+            Assert.Equal(-1f, since);
+            Assert.False(VrMagBoots.FloorGone(false, true, ref since, 11f));
+            Assert.True(VrMagBoots.FloorGone(false, true, ref since, 11.6f));
+            since = -1f;
+            Assert.True(VrMagBoots.FloorGone(true, false, ref since, 12f));
+        }
     }
 }

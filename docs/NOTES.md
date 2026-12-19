@@ -2714,6 +2714,20 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Code review of 0.35.0 (2026-12-19)
+
+The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four things, all fixed:
+- X switched the magnetic boots and was also the game's Interact (`VrToolInput.Interact`): at a kiosk or a door both
+  happened and the hold was gone. The boots leave X to the game while it offers something to use
+  (`InteractionController.CurrentInteractable`, `VrMagBoots.Offered`).
+- The brake assist braked against the boots, which set the body's speed every physics step, and took fuel for it:
+  `BrakeAssistPatch.Brakes` does nothing while `VrMagBoots.Attached`.
+- With the floor gone (a plate cut free, a door) the boots held the body to the old plane in the air until X. Now they
+  let go after 0.5 s with nothing firm under the feet, at once when what they stood on is gone (`FloorGone`).
+- The HUD signs gave up after 20 tries in all, never counted anew: after some shifts without a restart they were gone.
+  The count starts again for each HUD and once nothing is missing.
+Untested in the headset.
+
 ## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)
 
 Raik: the options "clearer; just now it is all too small and unhandy". The laser pointers of the campaign's screen in
