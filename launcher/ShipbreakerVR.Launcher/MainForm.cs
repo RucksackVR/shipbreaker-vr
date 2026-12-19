@@ -66,14 +66,15 @@ namespace ShipbreakerVR.Launcher
         // --- Layout ---
 
         private const int TextWidth = 860;
+        private bool fitting;
 
         private void BuildLayout()
         {
             Text = $"ShipbreakerVR Launcher {SelfUpdater.Current}";
             Theme.Apply(this);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(960, 900);
-            MinimumSize = new Size(860, 720);
+            ClientSize = new Size(960, 960);
+            MinimumSize = new Size(860, 480);
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
 
@@ -85,11 +86,35 @@ namespace ShipbreakerVR.Launcher
             header.LanguageClicked += (s, e) => SwitchLanguage();
             outer.Controls.Add(header);
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(24, 8, 24, 20), Margin = new Padding(0), BackColor = Theme.Background };
+            // The trademark notice, in small print right under the header's stripes.
+            var trademark = new Label
+            {
+                Text = Loc.T("Hardspace: Shipbreaker ist eine Marke von Blackbird Interactive. ShipbreakerVR ist eine inoffizielle Fan-Mod und steht in keiner Verbindung zu Blackbird Interactive; sie wird von Blackbird Interactive weder unterstützt noch geprüft.",
+                    "Hardspace: Shipbreaker is a trademark of Blackbird Interactive. ShipbreakerVR is an unofficial fan mod and is not affiliated with, endorsed or reviewed by Blackbird Interactive."),
+                AutoSize = true, MaximumSize = new Size(TextWidth + 40, 0), ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(24, 6, 24, 0),
+            };
+            outer.Controls.Add(trademark);
+
+            // The rest scrolls when the window is lower than its content (laptops, large Windows scaling); on a big
+            // enough window the log takes the room that is left.
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0), BackColor = Theme.Background };
+            var root = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(24, 8, 24, 20), Margin = new Padding(0), BackColor = Theme.Background };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            outer.Controls.Add(root);
+            scroll.Controls.Add(root);
+            Theme.DarkScrollBars(scroll);
+            outer.Controls.Add(scroll);
             outer.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
+            outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            void FitRoot()
+            {
+                var width = scroll.ClientSize.Width;
+                if (width <= 0) return;
+                var needed = root.GetPreferredSize(new Size(width, 0)).Height;
+                root.Size = new Size(width, Math.Max(needed, scroll.ClientSize.Height));
+            }
+            scroll.Resize += (s, e) => FitRoot();
+            root.Layout += (s, e) => { if (!fitting) { fitting = true; try { FitRoot(); } finally { fitting = false; } } };
 
             // New versions: of the launcher, and of the mod
             Setup(launcherNotice.Action, Loc.T("Launcher aktualisieren", "Update launcher"), (s, e) => UpdateLauncher());
@@ -189,7 +214,7 @@ namespace ShipbreakerVR.Launcher
             progress.Dock = DockStyle.Fill;
             progress.Margin = new Padding(0, 0, 0, 8);
             root.Controls.Add(progress);
-            var logFrame = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Field, Padding = new Padding(12, 8, 6, 8), Margin = new Padding(0) };
+            var logFrame = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Field, Padding = new Padding(12, 8, 6, 8), Margin = new Padding(0), MinimumSize = new Size(0, 120) };
             logBox.Multiline = true;
             logBox.ReadOnly = true;
             logBox.ScrollBars = ScrollBars.Vertical;
@@ -199,6 +224,7 @@ namespace ShipbreakerVR.Launcher
             logBox.ForeColor = Theme.Muted;
             logBox.Font = new Font("Consolas", 9f);
             logFrame.Controls.Add(logBox);
+            Theme.DarkScrollBars(logBox);
             root.Controls.Add(logFrame);
 
             for (var i = 0; i < root.Controls.Count - 1; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -311,8 +337,9 @@ namespace ShipbreakerVR.Launcher
 
             var fromArgs = ArgValue("--game");
             var saved = settings.Get("GameFolder");
-            if (fromArgs != null && GameLocator.Normalize(fromArgs) != null) SetGame(GameLocator.Normalize(fromArgs), false);
-            else if (saved != null && GameLocator.IsGameFolder(saved)) SetGame(saved, false);
+            var argFolder = fromArgs != null ? GameLocator.Normalize(fromArgs) : null;
+            if (argFolder != null && GameLocator.IsAllowedGameFolder(argFolder)) SetGame(argFolder, false);
+            else if (saved != null && GameLocator.IsGameFolder(saved) && GameLocator.IsAllowedGameFolder(saved)) SetGame(saved, false);
             else FindGame(false);
             FetchReleases();
             OfferToPutBack();
@@ -381,6 +408,13 @@ namespace ShipbreakerVR.Launcher
                     MessageBox.Show(this, GameLocator.IsProtectedStoreFolder(dialog.SelectedPath)
                             ? Loc.T("Die Xbox-/Game-Pass-Version lässt sich leider nicht modden.", "The Xbox / Game Pass version cannot be modded.")
                             : Loc.T("In diesem Ordner liegt kein Hardspace: Shipbreaker (Shipbreaker.exe fehlt).", "This folder does not hold Hardspace: Shipbreaker (Shipbreaker.exe is missing)."),
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (!GameLocator.IsAllowedGameFolder(folder))
+                {
+                    MessageBox.Show(this, Loc.T("Dieser Ordner liegt in Windows, in einem Systemordner oder ist ein ganzes Laufwerk oder ein Benutzerordner. Dort installiert der Launcher aus Sicherheitsgründen nichts.",
+                            "This folder is inside Windows, a system folder, or is a whole drive or a user folder. For safety the launcher installs nothing there."),
                         Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -592,6 +626,17 @@ namespace ShipbreakerVR.Launcher
                 var log = new Progress<string>(Log);
                 await ChangeFiles(() => installer.Install(zip, file.Version.ToString(), file.Release.Page, log));
             });
+            MakePosterFolder();
+        }
+
+        // The posters' default folder in the game folder (BepInEx\ShipbreakerVR-Poster), there from the first install
+        // on, so that everything of the mod is together; another folder can be chosen below.
+        private void MakePosterFolder()
+        {
+            if (closed || game == null || status?.Installed != true) return;
+            try { Directory.CreateDirectory(PosterFolder.Current(game)); }
+            catch (Exception ex) { Log(ex.Message); }
+            RefreshStatus();
         }
 
         private async void InstallZip()
@@ -610,6 +655,7 @@ namespace ShipbreakerVR.Launcher
                 var log = new Progress<string>(Log);
                 await ChangeFiles(() => installer.Install(zip, ModVersion.Find(Path.GetFileName(zip))?.ToString(), zip, log));
             });
+            MakePosterFolder();
         }
 
         private async void Uninstall()

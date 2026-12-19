@@ -105,6 +105,17 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
+        // Dark scroll bars on a control (Windows 10 1809 and later; ignored elsewhere).
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr hwnd, string appName, string idList);
+
+        public static void DarkScrollBars(Control control)
+        {
+            void Set() { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (Exception) { } }
+            if (control.IsHandleCreated) Set();
+            else control.HandleCreated += (s, e) => Set();
+        }
+
         // A dark title bar (Windows 10 20H1 and later) in the panel colour (Windows 11).
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);

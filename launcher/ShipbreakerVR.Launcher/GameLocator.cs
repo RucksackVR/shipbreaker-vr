@@ -33,6 +33,14 @@ namespace ShipbreakerVR.Launcher
         public static bool IsProtectedStoreFolder(string folder) =>
             folder != null && folder.IndexOf(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) >= 0;
 
+        // A folder the launcher may work in at all (GamePaths.Root): never a drive, Windows or one of its subfolders,
+        // the programs folder itself or the user's folders. A game folder there is refused, wherever it came from.
+        public static bool IsAllowedGameFolder(string folder)
+        {
+            try { GamePaths.Root(folder); return true; }
+            catch (Exception) { return false; }
+        }
+
         // Whether a folder the user picked is the game folder, or holds it one level down.
         public static string Normalize(string folder)
         {
@@ -50,7 +58,7 @@ namespace ShipbreakerVR.Launcher
             var found = new List<GameLocation>();
             void Add(string folder, GameStore store)
             {
-                if (!IsGameFolder(folder) || IsProtectedStoreFolder(folder)) return;
+                if (!IsGameFolder(folder) || IsProtectedStoreFolder(folder) || !IsAllowedGameFolder(folder)) return;
                 var full = Path.GetFullPath(folder).TrimEnd('\\');
                 if (found.Any(f => string.Equals(f.Folder, full, StringComparison.OrdinalIgnoreCase))) return;
                 found.Add(new GameLocation(full, store));
@@ -64,6 +72,9 @@ namespace ShipbreakerVR.Launcher
                 Add(Path.Combine(drive, @"Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker"), GameStore.Steam);
                 Add(Path.Combine(drive, @"SteamLibrary\steamapps\common\Hardspace Shipbreaker"), GameStore.Steam);
                 Add(Path.Combine(drive, @"GOG Games\Hardspace Shipbreaker"), GameStore.Gog);
+                Add(Path.Combine(drive, @"GOG Games\Hardspace - Shipbreaker"), GameStore.Gog);
+                Add(Path.Combine(drive, @"Program Files (x86)\GOG Galaxy\Games\Hardspace Shipbreaker"), GameStore.Gog);
+                Add(Path.Combine(drive, @"Program Files (x86)\GOG Galaxy\Games\Hardspace - Shipbreaker"), GameStore.Gog);
                 Add(Path.Combine(drive, @"Program Files\Epic Games\HardspaceShipbreaker"), GameStore.Epic);
             }
             return found;
@@ -135,7 +146,7 @@ namespace ShipbreakerVR.Launcher
                         {
                             var name = game?.GetValue("gameName") as string;
                             var path = game?.GetValue("path") as string;
-                            if (name != null && path != null && name.IndexOf("Shipbreaker", StringComparison.OrdinalIgnoreCase) >= 0)
+                            if (name != null && path != null && (name.IndexOf("Shipbreaker", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Hardspace", StringComparison.OrdinalIgnoreCase) >= 0))
                                 yield return path;
                         }
                     }

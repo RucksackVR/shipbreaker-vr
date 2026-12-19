@@ -113,6 +113,17 @@ something new:
 "What's new?" opens the release page. So the launcher can be the one download people get; new mod and launcher
 versions reach them from there.
 
+## Trademark notice, small screens, game search
+
+- Under the header's stripes: a small-print notice that Hardspace: Shipbreaker is a trademark of Blackbird
+  Interactive and that ShipbreakerVR is an unofficial fan mod, not affiliated with or endorsed by them.
+- The window scrolls when it is lower than its content (laptops, large Windows scaling); on a big screen the log
+  takes the room that is left.
+- The game is searched in Steam (every library), GOG (registry and the usual GOG Games / GOG Galaxy folders) and
+  Epic; a folder can be chosen by hand. A folder in Windows or one of its subfolders, a whole drive or a user folder
+  is never taken, whether found, saved or chosen (GamePaths.Root).
+- The posters' default folder is `BepInEx\ShipbreakerVR-Poster` in the game folder, created with the first install.
+
 ## Language
 
 English by default. The flag at the top right of the header shows the language in use; a click switches between

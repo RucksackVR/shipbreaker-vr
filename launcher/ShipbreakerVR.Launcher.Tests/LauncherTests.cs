@@ -604,5 +604,16 @@ namespace ShipbreakerVR.Launcher.Tests
 
             Assert.Throws<LauncherException>(() => PosterFolder.Redirect(game, P(@"BepInEx\inside")));
         }
+
+        [Fact]
+        public void AGameFolderInWindowsIsNeverFoundOrAccepted()
+        {
+            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            Assert.False(GameLocator.IsAllowedGameFolder(Path.Combine(windows, @"System32\Hardspace Shipbreaker")));
+            Assert.False(GameLocator.IsAllowedGameFolder(Path.Combine(windows, @"SysWOW64\Games\Hardspace Shipbreaker")));
+            Assert.False(GameLocator.IsAllowedGameFolder(Path.GetPathRoot(windows)));
+            Assert.True(GameLocator.IsAllowedGameFolder(Path.Combine(Path.GetPathRoot(windows), @"Program Files (x86)\GOG Galaxy\Games\Hardspace Shipbreaker")));
+            Assert.True(GameLocator.IsAllowedGameFolder(@"G:\SteamLibrary\steamapps\common\Hardspace Shipbreaker"));
+        }
     }
 }
