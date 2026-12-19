@@ -1,0 +1,304 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ShipbreakerVR.Launcher
+{
+    // A flat button in the launcher's colours, its text in capitals and Rajdhani. Primary buttons are yellow.
+    internal sealed class FlatButton : Button
+    {
+        private bool hover, pressed;
+        private const float Spacing = 1.2f;
+
+        public bool Primary { get; set; }
+
+        public FlatButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            Cursor = Cursors.Hand;
+            Font = Theme.Display(10.5f);
+            Margin = new Padding(0, 0, 8, 0);
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        }
+
+        public override Size GetPreferredSize(Size proposed)
+        {
+            using (var g = CreateGraphics())
+                return new Size((int)Math.Ceiling(Theme.MeasureSpaced(g, Text.ToUpperInvariant(), Font, Spacing)) + 36, 34);
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            Parent?.PerformLayout();
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = pressed = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { pressed = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.Clear(Parent?.BackColor ?? Theme.Panel);
+
+            Color fill, border, text;
+            if (!Enabled) { fill = Theme.Panel; border = Theme.PanelBorder; text = Color.FromArgb(90, 96, 104); }
+            else if (Primary) { fill = hover ? Theme.AccentHover : Theme.Accent; border = fill; text = Theme.AccentText; }
+            else { fill = hover ? Theme.ButtonHover : Theme.Button; border = hover ? Theme.Accent : Theme.ButtonBorder; text = Theme.Text; }
+            if (pressed && Enabled) fill = ControlPaint.Dark(fill, 0.05f);
+
+            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var path = Rounded(rect, 3))
+            using (var brush = new SolidBrush(fill))
+            using (var pen = new Pen(border))
+            {
+                g.FillPath(brush, path);
+                g.DrawPath(pen, path);
+            }
+            if (Focused && ShowFocusCues)
+                using (var pen = new Pen(Primary ? Theme.AccentText : Theme.Accent) { DashStyle = DashStyle.Dot })
+                    g.DrawRectangle(pen, 3, 3, Width - 7, Height - 7);
+
+            var label = Text.ToUpperInvariant();
+            var width = Theme.MeasureSpaced(g, label, Font, Spacing);
+            var height = g.MeasureString(label, Font, PointF.Empty, StringFormat.GenericTypographic).Height;
+            Theme.DrawSpaced(g, label, Font, text, (Width - width) / 2f, (Height - height) / 2f + 1, Spacing);
+        }
+
+        internal static GraphicsPath Rounded(Rectangle r, int radius)
+        {
+            var path = new GraphicsPath();
+            var d = radius * 2;
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+
+    // A panel with a title in capitals and a yellow mark, holding one section of the window.
+    internal sealed class Section : Panel
+    {
+        public string Title { get; }
+        private readonly Font titleFont = Theme.Display(12.5f);
+
+        public Section(string title)
+        {
+            Title = title;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.Panel;
+            ForeColor = Theme.Text;
+            Padding = new Padding(18, 42, 18, 16);
+            Margin = new Padding(0, 0, 0, 12);
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            Dock = DockStyle.Fill;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using (var pen = new Pen(Theme.PanelBorder)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var brush = new SolidBrush(Theme.Accent)) g.FillRectangle(brush, 0, 14, 3, 18);
+            Theme.DrawSpaced(g, Title.ToUpperInvariant(), titleFont, Theme.Text, 18, 12, 1.8f);
+        }
+    }
+
+    // A thin yellow progress line; Marquee runs a short bar back and forth.
+    internal sealed class ThinProgress : Control
+    {
+        private readonly Timer timer = new Timer { Interval = 30 };
+        private int value;
+        private ProgressBarStyle style = ProgressBarStyle.Continuous;
+        private float phase;
+
+        public ThinProgress()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = 4;
+            timer.Tick += (s, e) => { phase = (phase + 0.015f) % 1f; Invalidate(); };
+        }
+
+        public int Value
+        {
+            get => value;
+            set { this.value = Math.Max(0, Math.Min(100, value)); Invalidate(); }
+        }
+
+        public ProgressBarStyle Style
+        {
+            get => style;
+            set { style = value; timer.Enabled = value == ProgressBarStyle.Marquee; Invalidate(); }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            using (var back = new SolidBrush(Theme.PanelBorder)) g.FillRectangle(back, ClientRectangle);
+            using (var bar = new SolidBrush(Theme.Accent))
+            {
+                if (style == ProgressBarStyle.Marquee)
+                {
+                    var w = Width / 4f;
+                    var x = (float)((Math.Sin(phase * Math.PI * 2) + 1) / 2 * (Width - w));
+                    g.FillRectangle(bar, x, 0, w, Height);
+                }
+                else g.FillRectangle(bar, 0, 0, Width * value / 100f, Height);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) timer.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    // The top of the window: a picture with the title "HARDSPACE SHIPBREAKER VR / MOD LAUNCHER" over it.
+    // The picture is header.jpg or header.png next to the launcher or in its data folder, if there is one; otherwise a
+    // space scene drawn here (made for the launcher, no game assets).
+    internal sealed class HeaderBanner : Control
+    {
+        private readonly Image picture;
+        private readonly Font titleFont = Theme.Display(30f, heavy: true);
+        private readonly Font subFont = Theme.Display(15f);
+        private readonly Font versionFont = Theme.Display(10f);
+
+        public string Version { get; set; }
+
+        public HeaderBanner()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = 220;
+            Dock = DockStyle.Fill;
+            Margin = new Padding(0);
+            picture = LoadPicture();
+        }
+
+        internal static string PictureFile()
+        {
+            var folders = new[] { Path.GetDirectoryName(typeof(HeaderBanner).Assembly.Location), LauncherConfig.DataFolder };
+            return folders.SelectMany(f => new[] { Path.Combine(f, "header.jpg"), Path.Combine(f, "header.png") }).FirstOrDefault(File.Exists);
+        }
+
+        private static Image LoadPicture()
+        {
+            try
+            {
+                var file = PictureFile();
+                if (file == null) return null;
+                using (var stream = new MemoryStream(File.ReadAllBytes(file))) return new Bitmap(stream);
+            }
+            catch (Exception) { return null; }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            var r = ClientRectangle;
+            if (r.Width <= 0 || r.Height <= 0) return;
+
+            if (picture != null) DrawCover(g, picture, r);
+            else DrawSpace(g, r);
+
+            // Darker on the left for the title, and fading into the window at the bottom.
+            using (var side = new LinearGradientBrush(r, Color.FromArgb(225, Theme.Background), Color.FromArgb(0, Theme.Background), 0f))
+            {
+                side.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { Color.FromArgb(225, Theme.Background), Color.FromArgb(150, Theme.Background), Color.FromArgb(10, Theme.Background) },
+                    Positions = new[] { 0f, 0.45f, 1f },
+                };
+                g.FillRectangle(side, r);
+            }
+            var fade = new Rectangle(0, r.Height - 70, r.Width, 70);
+            using (var bottom = new LinearGradientBrush(new Rectangle(fade.X, fade.Y - 1, fade.Width, fade.Height + 2), Color.FromArgb(0, Theme.Background), Theme.Background, 90f))
+                g.FillRectangle(bottom, fade);
+
+            // Title
+            var x = 40f;
+            var titleY = r.Height / 2f - 52;
+            const float titleSpacing = 2.5f;
+            Theme.DrawSpaced(g, "HARDSPACE SHIPBREAKER", titleFont, Color.White, x, titleY, titleSpacing);
+            var after = x + Theme.MeasureSpaced(g, "HARDSPACE SHIPBREAKER", titleFont, titleSpacing) + 16;
+            Theme.DrawSpaced(g, "VR", titleFont, Theme.Accent, after, titleY, titleSpacing);
+            Theme.DrawSpaced(g, "MOD LAUNCHER", subFont, Theme.Accent, x + 2, titleY + 52, 9f);
+
+            if (!string.IsNullOrEmpty(Version))
+            {
+                var text = "V" + Version;
+                var w = Theme.MeasureSpaced(g, text, versionFont, 1.5f);
+                Theme.DrawSpaced(g, text, versionFont, Theme.Muted, r.Width - w - 24, r.Height - 30, 1.5f);
+            }
+
+            // Warning stripes along the bottom edge.
+            var stripe = new Rectangle(0, r.Height - 5, r.Width, 5);
+            using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Theme.Accent, Color.FromArgb(30, 26, 10)))
+            {
+                g.RenderingOrigin = new Point(0, stripe.Y);
+                g.FillRectangle(hatch, stripe);
+            }
+        }
+
+        private static void DrawCover(Graphics g, Image image, Rectangle r)
+        {
+            var scale = Math.Max((float)r.Width / image.Width, (float)r.Height / image.Height);
+            var w = image.Width * scale;
+            var h = image.Height * scale;
+            // A little above the middle: the interesting part of a screenshot is rarely at the very bottom.
+            g.DrawImage(image, (r.Width - w) / 2f, (r.Height - h) * 0.4f, w, h);
+        }
+
+        private static void DrawSpace(Graphics g, Rectangle r)
+        {
+            using (var sky = new LinearGradientBrush(r, Color.FromArgb(5, 7, 11), Color.FromArgb(18, 26, 40), 20f))
+                g.FillRectangle(sky, r);
+            var random = new Random(1161580);
+            for (var i = 0; i < r.Width * r.Height / 900; i++)
+            {
+                var a = random.Next(40, 230);
+                var size = random.NextDouble() < 0.06 ? 2f : 1.2f;
+                using (var star = new SolidBrush(Color.FromArgb(a, 220, 230, 255)))
+                    g.FillEllipse(star, (float)random.NextDouble() * r.Width, (float)random.NextDouble() * r.Height, size, size);
+            }
+            // A planet's rim at the lower right, its atmosphere lit in the mod's yellow.
+            var radius = r.Height * 2.2f;
+            var cx = r.Width * 0.86f;
+            var cy = r.Height + radius * 0.62f;
+            for (var i = 14; i >= 1; i--)
+            {
+                var grow = i * 3f;
+                using (var glow = new Pen(Color.FromArgb(Math.Max(4, 60 - i * 4), 255, 170, 40), 4f))
+                    g.DrawEllipse(glow, cx - radius - grow, cy - radius - grow, (radius + grow) * 2, (radius + grow) * 2);
+            }
+            using (var body = new SolidBrush(Color.FromArgb(8, 11, 17)))
+                g.FillEllipse(body, cx - radius, cy - radius, radius * 2, radius * 2);
+            using (var rim = new Pen(Color.FromArgb(200, 255, 196, 80), 1.6f))
+                g.DrawEllipse(rim, cx - radius, cy - radius, radius * 2, radius * 2);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) picture?.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

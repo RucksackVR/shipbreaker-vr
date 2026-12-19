@@ -65,6 +65,19 @@ LauncherRepo=owner/name
 - GitHub's SHA-256 of an asset is checked after the download (assets uploaded since mid-2025 have one).
 - The public API allows 60 requests per hour per computer; the launcher makes one or two per start.
 
+## Look
+
+Dark panels with the yellow and the typeface of the mod's title card (Rajdhani, Indian Type Foundry, SIL Open Font
+License 1.1; the fonts and `Fonts/Rajdhani-OFL.txt` are built into the exe). The header shows
+"HARDSPACE SHIPBREAKER VR / MOD LAUNCHER" over a picture:
+
+- `header.jpg` or `header.png` next to the exe or in `%APPDATA%\ShipbreakerVR-Launcher`, if there is one;
+- otherwise a space scene drawn in code (made for the launcher).
+
+No picture is built into the exe. A screenshot of the game shows the game's assets: do not put one into the repository
+or a release without clearing that first (see "No game files" in `CLAUDE.md`); the file next to the exe is meant for
+local testing. The game's logo is not used, only its name in the launcher's own typeface.
+
 ## Building and testing
 
 ```

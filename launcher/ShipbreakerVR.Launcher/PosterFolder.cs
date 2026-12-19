@@ -108,12 +108,27 @@ namespace ShipbreakerVR.Launcher
             Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
         }
 
-        // A shortcut to the poster folder on the desktop.
+        // A shortcut to the poster folder on the desktop. Only this one shortcut, by its name, is ever written or deleted.
+        public static string ShortcutPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "ShipbreakerVR Poster.lnk");
+
+        public static bool ShortcutExists => File.Exists(ShortcutPath);
+
+        public static void DeleteShortcut()
+        {
+            if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath);
+        }
+
+        // After the folder moved: an existing shortcut follows it.
+        public static void UpdateShortcut(string game)
+        {
+            if (ShortcutExists) DesktopShortcut(game);
+        }
+
         public static string DesktopShortcut(string game)
         {
             var folder = Current(game);
             Directory.CreateDirectory(folder);
-            var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "ShipbreakerVR Poster.lnk");
+            var lnk = ShortcutPath;
             var shellType = Type.GetTypeFromProgID("WScript.Shell");
             var shell = Activator.CreateInstance(shellType);
             try

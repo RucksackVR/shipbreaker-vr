@@ -26,32 +26,33 @@ namespace ShipbreakerVR.Launcher
         private bool busy;
 
         // Controls
+        private readonly HeaderBanner header = new HeaderBanner();
         private readonly Panel updateBanner = new Panel();
         private readonly Label updateLabel = new Label();
-        private readonly Button updateButton = new Button();
+        private readonly FlatButton updateButton = new FlatButton();
 
         private readonly Label gameLabel = new Label();
-        private readonly Button findGameButton = new Button();
-        private readonly Button chooseGameButton = new Button();
-        private readonly Button startGameButton = new Button();
+        private readonly FlatButton findGameButton = new FlatButton();
+        private readonly FlatButton chooseGameButton = new FlatButton();
+        private readonly FlatButton startGameButton = new FlatButton { Primary = true };
 
         private readonly Label installedLabel = new Label();
         private readonly Label warningLabel = new Label();
         private readonly ComboBox versionBox = new ComboBox();
         private readonly CheckBox prereleaseBox = new CheckBox();
         private readonly LinkLabel notesLink = new LinkLabel();
-        private readonly Button installButton = new Button();
-        private readonly Button uninstallButton = new Button();
-        private readonly Button zipButton = new Button();
-        private readonly Button reloadButton = new Button();
+        private readonly FlatButton installButton = new FlatButton { Primary = true };
+        private readonly FlatButton uninstallButton = new FlatButton();
+        private readonly FlatButton zipButton = new FlatButton();
+        private readonly FlatButton reloadButton = new FlatButton();
 
         private readonly Label posterLabel = new Label();
-        private readonly Button posterOpenButton = new Button();
-        private readonly Button posterChooseButton = new Button();
-        private readonly Button posterShortcutButton = new Button();
-        private readonly Button posterResetButton = new Button();
+        private readonly FlatButton posterOpenButton = new FlatButton { Primary = true };
+        private readonly FlatButton posterChooseButton = new FlatButton();
+        private readonly FlatButton posterShortcutButton = new FlatButton();
+        private readonly FlatButton posterResetButton = new FlatButton();
 
-        private readonly ProgressBar progress = new ProgressBar();
+        private readonly ThinProgress progress = new ThinProgress();
         private readonly TextBox logBox = new TextBox();
 
         public MainForm(string[] args)
@@ -63,150 +64,200 @@ namespace ShipbreakerVR.Launcher
 
         // --- Layout ---
 
+        private const int TextWidth = 860;
+
         private void BuildLayout()
         {
             Text = $"ShipbreakerVR Launcher {SelfUpdater.Current}";
-            Font = new Font("Segoe UI", 9f);
+            Theme.Apply(this);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(760, 640);
-            MinimumSize = new Size(640, 560);
+            ClientSize = new Size(960, 900);
+            MinimumSize = new Size(860, 720);
             StartPosition = FormStartPosition.CenterScreen;
+            DoubleBuffered = true;
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10), AutoSize = false };
+            var outer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(0), Margin = new Padding(0), BackColor = Theme.Background };
+            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            Controls.Add(outer);
+            header.Version = SelfUpdater.Current?.ToString();
+            outer.Controls.Add(header);
+
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(24, 8, 24, 20), Margin = new Padding(0), BackColor = Theme.Background };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            Controls.Add(root);
+            outer.Controls.Add(root);
+            outer.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
+            outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             // Launcher update
-            updateBanner.BackColor = Color.FromArgb(255, 244, 200);
-            updateBanner.Padding = new Padding(8);
+            updateBanner.BackColor = Theme.Accent;
+            updateBanner.Padding = new Padding(14, 8, 10, 8);
+            updateBanner.Margin = new Padding(0, 0, 0, 12);
             updateBanner.Dock = DockStyle.Fill;
             updateBanner.AutoSize = true;
             updateBanner.Visible = false;
             var bannerRow = Row();
             updateLabel.AutoSize = true;
-            updateLabel.Margin = new Padding(3, 8, 12, 3);
+            updateLabel.ForeColor = Theme.AccentText;
+            updateLabel.Font = Theme.BodyBold;
+            updateLabel.Margin = new Padding(0, 8, 14, 0);
             Setup(updateButton, Loc.T("Launcher aktualisieren", "Update launcher"), (s, e) => UpdateLauncher());
             bannerRow.Controls.AddRange(new Control[] { updateLabel, updateButton });
             updateBanner.Controls.Add(bannerRow);
             root.Controls.Add(updateBanner);
 
             // Game
-            var gameBox = Group(Loc.T("Spiel", "Game"));
+            var gameBox = new Section(Loc.T("Spiel", "Game"));
             var gameTable = Stack();
-            gameLabel.AutoSize = true;
-            gameLabel.MaximumSize = new Size(700, 0);
+            Style(gameLabel, Theme.Text);
             gameTable.Controls.Add(gameLabel);
             var gameRow = Row();
+            Setup(startGameButton, Loc.T("Spiel starten", "Start game"), (s, e) => StartGame());
             Setup(findGameButton, Loc.T("Automatisch suchen", "Find automatically"), (s, e) => FindGame(true));
             Setup(chooseGameButton, Loc.T("Ordner wählen …", "Choose folder …"), (s, e) => ChooseGame());
-            Setup(startGameButton, Loc.T("Spiel starten", "Start game"), (s, e) => StartGame());
-            gameRow.Controls.AddRange(new Control[] { findGameButton, chooseGameButton, startGameButton });
+            gameRow.Controls.AddRange(new Control[] { startGameButton, findGameButton, chooseGameButton });
             gameTable.Controls.Add(gameRow);
             gameBox.Controls.Add(gameTable);
             root.Controls.Add(gameBox);
 
             // Mod
-            var modBox = Group("ShipbreakerVR");
+            var modBox = new Section("ShipbreakerVR");
             var modTable = Stack();
-            installedLabel.AutoSize = true;
-            installedLabel.Font = new Font(Font, FontStyle.Bold);
-            warningLabel.AutoSize = true;
-            warningLabel.MaximumSize = new Size(700, 0);
-            warningLabel.ForeColor = Color.FromArgb(170, 60, 0);
+            Style(installedLabel, Theme.Text);
+            installedLabel.Font = new Font("Segoe UI Semibold", 11f);
+            Style(warningLabel, Theme.Warning);
             warningLabel.Visible = false;
             modTable.Controls.Add(installedLabel);
             modTable.Controls.Add(warningLabel);
             var versionRow = Row();
-            var versionLabel = new Label { Text = Loc.T("Version:", "Version:"), AutoSize = true, Margin = new Padding(3, 7, 3, 3) };
+            var versionLabel = new Label { Text = Loc.T("Version", "Version"), AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 8, 8, 0) };
             versionBox.DropDownStyle = ComboBoxStyle.DropDownList;
-            versionBox.Width = 230;
-            versionBox.Margin = new Padding(3, 4, 8, 3);
+            versionBox.FlatStyle = FlatStyle.Flat;
+            versionBox.BackColor = Theme.Field;
+            versionBox.ForeColor = Theme.Text;
+            versionBox.DrawMode = DrawMode.OwnerDrawFixed;
+            versionBox.ItemHeight = 24;
+            versionBox.DrawItem += DrawVersionItem;
+            versionBox.Width = 260;
+            versionBox.Margin = new Padding(0, 2, 16, 0);
             versionBox.SelectedIndexChanged += (s, e) => UpdateButtons();
             prereleaseBox.Text = Loc.T("Testversionen zeigen", "Show test versions");
             prereleaseBox.AutoSize = true;
-            prereleaseBox.Margin = new Padding(3, 6, 8, 3);
+            prereleaseBox.ForeColor = Theme.Text;
+            prereleaseBox.FlatStyle = FlatStyle.Flat;
+            prereleaseBox.FlatAppearance.BorderColor = Theme.ButtonBorder;
+            prereleaseBox.FlatAppearance.CheckedBackColor = Theme.Accent;
+            prereleaseBox.Margin = new Padding(0, 7, 16, 0);
             prereleaseBox.Checked = settings.GetBool("ShowPrereleases");
             prereleaseBox.CheckedChanged += (s, e) => { settings.Set("ShowPrereleases", prereleaseBox.Checked ? "true" : null); FillVersions(); };
             notesLink.Text = Loc.T("Versionshinweise", "Release notes");
             notesLink.AutoSize = true;
-            notesLink.Margin = new Padding(3, 7, 3, 3);
+            notesLink.LinkColor = notesLink.ActiveLinkColor = Theme.Accent;
+            notesLink.VisitedLinkColor = Theme.Accent;
+            notesLink.DisabledLinkColor = Theme.Muted;
+            notesLink.LinkBehavior = LinkBehavior.HoverUnderline;
+            notesLink.Margin = new Padding(0, 8, 0, 0);
             notesLink.LinkClicked += (s, e) => { if (SelectedFile != null) OpenUrl(SelectedFile.Release.Page); };
             versionRow.Controls.AddRange(new Control[] { versionLabel, versionBox, prereleaseBox, notesLink });
+            versionRow.Margin = new Padding(0, 12, 0, 0);
             modTable.Controls.Add(versionRow);
             var modRow = Row();
             Setup(installButton, Loc.T("Installieren", "Install"), (s, e) => InstallSelected());
-            installButton.Font = new Font(Font, FontStyle.Bold);
             Setup(uninstallButton, Loc.T("Deinstallieren …", "Uninstall …"), (s, e) => Uninstall());
             Setup(zipButton, Loc.T("ZIP-Datei installieren …", "Install ZIP file …"), (s, e) => InstallZip());
             Setup(reloadButton, Loc.T("Neu laden", "Reload"), (s, e) => { RefreshStatus(); FetchReleases(); });
             modRow.Controls.AddRange(new Control[] { installButton, uninstallButton, zipButton, reloadButton });
             modTable.Controls.Add(modRow);
-            modTable.Controls.Add(new Label
-            {
-                Text = Loc.T("Einstellungen, eigene Poster und Spielstände bleiben beim Aktualisieren und Deinstallieren erhalten.",
-                    "Settings, own posters and save games are kept when updating or uninstalling."),
-                AutoSize = true, MaximumSize = new Size(700, 0), ForeColor = SystemColors.GrayText,
-            });
+            modTable.Controls.Add(Hint(Loc.T("Einstellungen, eigene Poster und Spielstände bleiben beim Aktualisieren und Deinstallieren erhalten.",
+                "Settings, own posters and save games are kept when updating or uninstalling.")));
             modBox.Controls.Add(modTable);
             root.Controls.Add(modBox);
 
             // Posters
-            var posterBox = Group(Loc.T("Eigene Poster in der Station", "Own posters in the station"));
+            var posterBox = new Section(Loc.T("Eigene Poster in der Station", "Own posters in the station"));
             var posterTable = Stack();
-            posterLabel.AutoSize = true;
-            posterLabel.MaximumSize = new Size(700, 0);
+            Style(posterLabel, Theme.Text);
             posterTable.Controls.Add(posterLabel);
             var posterRow = Row();
             Setup(posterOpenButton, Loc.T("Ordner öffnen", "Open folder"), (s, e) => Run(() => PosterFolder.Open(game)));
             Setup(posterChooseButton, Loc.T("Anderen Ordner wählen …", "Choose another folder …"), (s, e) => ChoosePosterFolder());
-            Setup(posterShortcutButton, Loc.T("Verknüpfung auf dem Desktop", "Shortcut on the desktop"), (s, e) => PosterShortcut());
+            Setup(posterShortcutButton, Loc.T("Desktop-Verknüpfung anlegen", "Create desktop shortcut"), (s, e) => TogglePosterShortcut());
             Setup(posterResetButton, Loc.T("Standardordner", "Default folder"), (s, e) => ResetPosterFolder());
             posterRow.Controls.AddRange(new Control[] { posterOpenButton, posterChooseButton, posterShortcutButton, posterResetButton });
             posterTable.Controls.Add(posterRow);
-            posterTable.Controls.Add(new Label
-            {
-                Text = Loc.T("Bilder als PNG oder JPG hineinlegen; sie erscheinen nach dem nächsten Spielstart an den Postern der Station.",
-                    "Put pictures (PNG or JPG) in there; they show up on the station's posters after the next game start."),
-                AutoSize = true, MaximumSize = new Size(700, 0), ForeColor = SystemColors.GrayText,
-            });
+            posterTable.Controls.Add(Hint(Loc.T("Bilder als PNG oder JPG hineinlegen; sie erscheinen nach dem nächsten Spielstart an den Postern der Station.",
+                "Put pictures (PNG or JPG) in there; they show up on the station's posters after the next game start.")));
             posterBox.Controls.Add(posterTable);
             root.Controls.Add(posterBox);
 
             // Progress and log
             progress.Dock = DockStyle.Fill;
-            progress.Height = 16;
-            progress.Margin = new Padding(3, 8, 3, 3);
+            progress.Margin = new Padding(0, 0, 0, 8);
             root.Controls.Add(progress);
+            var logFrame = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Field, Padding = new Padding(12, 8, 6, 8), Margin = new Padding(0) };
             logBox.Multiline = true;
             logBox.ReadOnly = true;
             logBox.ScrollBars = ScrollBars.Vertical;
             logBox.Dock = DockStyle.Fill;
-            logBox.BackColor = SystemColors.Window;
-            root.Controls.Add(logBox);
+            logBox.BorderStyle = BorderStyle.None;
+            logBox.BackColor = Theme.Field;
+            logBox.ForeColor = Theme.Muted;
+            logBox.Font = new Font("Consolas", 9f);
+            logFrame.Controls.Add(logBox);
+            root.Controls.Add(logFrame);
 
             for (var i = 0; i < root.Controls.Count - 1; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         }
 
-        private static GroupBox Group(string title) =>
-            new GroupBox { Text = title, Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(8), Margin = new Padding(3, 3, 3, 8) };
+        private static void Style(Label label, Color color)
+        {
+            label.AutoSize = true;
+            label.MaximumSize = new Size(TextWidth, 0);
+            label.ForeColor = color;
+            label.Margin = new Padding(0, 0, 0, 4);
+        }
+
+        private static Label Hint(string text) => new Label
+        {
+            Text = text, AutoSize = true, MaximumSize = new Size(TextWidth, 0), ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 10, 0, 0),
+        };
+
+        private void DrawVersionItem(object sender, DrawItemEventArgs e)
+        {
+            var selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+            using (var back = new SolidBrush(selected ? Theme.ButtonHover : Theme.Field)) e.Graphics.FillRectangle(back, e.Bounds);
+            if (e.Index < 0) return;
+            var text = versionBox.Items[e.Index].ToString();
+            TextRenderer.DrawText(e.Graphics, text, versionBox.Font, new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 6, e.Bounds.Height),
+                versionBox.Enabled ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        }
 
         private static FlowLayoutPanel Stack() =>
-            new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Dock = DockStyle.Fill };
+            new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Dock = DockStyle.Fill, BackColor = Color.Transparent };
 
         private static FlowLayoutPanel Row() =>
-            new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, WrapContents = true, AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+            new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, WrapContents = true, AutoSize = true, Margin = new Padding(0, 12, 0, 0), BackColor = Color.Transparent };
 
         private static void Setup(Button button, string text, EventHandler click)
         {
             button.Text = text;
-            button.AutoSize = true;
-            button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            button.Padding = new Padding(6, 2, 6, 2);
             button.Click += click;
         }
 
         // --- Start ---
+
+        // Smaller screens (or a large Windows scaling): the window never grows past the screen; the log gives way.
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            var area = Screen.FromControl(this).WorkingArea;
+            MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+            if (Height > area.Height || Width > area.Width)
+            {
+                Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+                Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            }
+        }
 
         protected override void OnShown(EventArgs e)
         {
@@ -382,6 +433,9 @@ namespace ShipbreakerVR.Launcher
             notesLink.Enabled = selected != null;
             posterOpenButton.Enabled = posterChooseButton.Enabled = posterShortcutButton.Enabled = hasGame;
             posterResetButton.Enabled = hasGame && PosterFolder.IsRedirected(game);
+            posterShortcutButton.Text = PosterFolder.ShortcutExists
+                ? Loc.T("Desktop-Verknüpfung löschen", "Delete desktop shortcut")
+                : Loc.T("Desktop-Verknüpfung anlegen", "Create desktop shortcut");
             updateButton.Enabled = !busy;
         }
 
@@ -506,6 +560,7 @@ namespace ShipbreakerVR.Launcher
                     var report = PosterFolder.Redirect(game, dialog.SelectedPath);
                     Log(Loc.T($"Poster-Ordner: {dialog.SelectedPath}", $"Poster folder: {dialog.SelectedPath}"));
                     if (report.Length > 0) Log(report);
+                    PosterFolder.UpdateShortcut(game);
                     new ModInstaller(game).RefreshRecordText();
                 });
                 RefreshStatus();
@@ -521,18 +576,30 @@ namespace ShipbreakerVR.Launcher
             Run(() =>
             {
                 PosterFolder.Reset(game);
+                PosterFolder.UpdateShortcut(game);
                 new ModInstaller(game).RefreshRecordText();
             });
             RefreshStatus();
         }
 
-        private void PosterShortcut()
+        // Creates the desktop shortcut to the poster folder, or deletes it when it is there.
+        private void TogglePosterShortcut()
         {
+            if (game == null) return;
             Run(() =>
             {
-                var lnk = PosterFolder.DesktopShortcut(game);
-                Log(Loc.T($"Verknüpfung angelegt: {lnk}", $"Shortcut created: {lnk}"));
+                if (PosterFolder.ShortcutExists)
+                {
+                    PosterFolder.DeleteShortcut();
+                    Log(Loc.T("Desktop-Verknüpfung gelöscht.", "Desktop shortcut deleted."));
+                }
+                else
+                {
+                    var lnk = PosterFolder.DesktopShortcut(game);
+                    Log(Loc.T($"Desktop-Verknüpfung angelegt: {lnk}", $"Desktop shortcut created: {lnk}"));
+                }
             });
+            UpdateButtons();
         }
 
         // --- Helpers ---
@@ -608,7 +675,7 @@ namespace ShipbreakerVR.Launcher
         public UninstallDialog()
         {
             Text = Loc.T("ShipbreakerVR deinstallieren", "Uninstall ShipbreakerVR");
-            Font = new Font("Segoe UI", 9f);
+            Theme.Apply(this);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
@@ -626,10 +693,13 @@ namespace ShipbreakerVR.Launcher
             });
             settingsBox.Text = Loc.T("Auch die Einstellungen der Mod löschen", "Also delete the mod's settings");
             settingsBox.AutoSize = true;
+            settingsBox.ForeColor = Theme.Text;
+            settingsBox.FlatStyle = FlatStyle.Flat;
+            settingsBox.FlatAppearance.CheckedBackColor = Theme.Accent;
             stack.Controls.Add(settingsBox);
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
-            var cancel = new Button { Text = Loc.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
-            var ok = new Button { Text = Loc.T("Deinstallieren", "Uninstall"), DialogResult = DialogResult.OK, AutoSize = true };
+            var cancel = new FlatButton { Text = Loc.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel };
+            var ok = new FlatButton { Text = Loc.T("Deinstallieren", "Uninstall"), DialogResult = DialogResult.OK, Primary = true };
             buttons.Controls.AddRange(new Control[] { cancel, ok });
             stack.Controls.Add(buttons);
             Controls.Add(stack);

@@ -20,6 +20,11 @@
     <InternalsVisibleTo Include="ShipbreakerVR.Launcher.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Rajdhani (SIL Open Font License 1.1, Fonts/Rajdhani-OFL.txt), the typeface of the mod's title card -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Fonts\Rajdhani-OFL.txt" LogicalName="Fonts/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
