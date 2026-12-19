@@ -12,7 +12,7 @@ players download and put anywhere. It
   the desktop,
 - starts the game (through Steam for a Steam copy).
 
-The window speaks German on a German Windows and English everywhere else (`--german` / `--english` force one).
+The window is in English; the flag at the top right switches to German and back (see "Language" below).
 
 ## What installing and removing do
 
@@ -77,6 +77,12 @@ something new:
 
 "What's new?" opens the release page. So the launcher can be the one download people get; new mod and launcher
 versions reach them from there.
+
+## Language
+
+English by default. The flag at the top right of the header shows the language in use; a click switches between
+English and German, rebuilds the window in the same place and saves `Language=de` (or `en`) in `settings.ini`.
+`--german` and `--english` on the command line override it for one start.
 
 ## Look
 

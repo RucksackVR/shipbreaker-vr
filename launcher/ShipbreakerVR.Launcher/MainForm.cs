@@ -80,6 +80,8 @@ namespace ShipbreakerVR.Launcher
             outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(outer);
             header.Version = SelfUpdater.Current?.ToString();
+            header.German = Loc.German;
+            header.LanguageClicked += (s, e) => SwitchLanguage();
             outer.Controls.Add(header);
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(24, 8, 24, 20), Margin = new Padding(0), BackColor = Theme.Background };
@@ -248,6 +250,18 @@ namespace ShipbreakerVR.Launcher
                 Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
                 Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
             }
+        }
+
+        // Set when the window closes to come back in the other language.
+        public bool LanguageChanged { get; private set; }
+
+        private void SwitchLanguage()
+        {
+            if (busy) return;
+            Loc.German = !Loc.German;
+            settings.Set("Language", Loc.German ? "de" : "en");
+            LanguageChanged = true;
+            Close();
         }
 
         protected override void OnShown(EventArgs e)
@@ -447,6 +461,7 @@ namespace ShipbreakerVR.Launcher
                 ? Loc.T("Desktop-Verknüpfung löschen", "Delete desktop shortcut")
                 : Loc.T("Desktop-Verknüpfung anlegen", "Create desktop shortcut");
             launcherNotice.Action.Enabled = modNotice.Action.Enabled = !busy;
+            if (header.LanguageEnabled != !busy) { header.LanguageEnabled = !busy; header.Invalidate(); }
             modNotice.Action.Enabled &= hasGame;
         }
 

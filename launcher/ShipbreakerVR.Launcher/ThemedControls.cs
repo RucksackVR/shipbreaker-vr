@@ -229,6 +229,14 @@ namespace ShipbreakerVR.Launcher
         private readonly Font titleFont = Theme.Display(30f, heavy: true);
         private readonly Font subFont = Theme.Display(15f);
         private readonly Font versionFont = Theme.Display(10f);
+        private readonly Font languageFont = Theme.Display(10.5f);
+        private bool languageHover;
+        private const int FlagWidth = 34, FlagHeight = 20;
+
+        // The language switch at the top right: the flag of the language in use, a click changes it.
+        public bool German { get; set; }
+        public bool LanguageEnabled { get; set; } = true;
+        public event EventHandler LanguageClicked;
 
         public string Version { get; set; }
 
@@ -300,6 +308,8 @@ namespace ShipbreakerVR.Launcher
                 Theme.DrawSpaced(g, text, versionFont, Theme.Muted, r.Width - w - 24, r.Height - 30, 1.5f);
             }
 
+            DrawLanguage(g);
+
             // Warning stripes along the bottom edge.
             var stripe = new Rectangle(0, r.Height - 5, r.Width, 5);
             using (var hatch = new HatchBrush(HatchStyle.WideUpwardDiagonal, Theme.Accent, Color.FromArgb(30, 26, 10)))
@@ -307,6 +317,90 @@ namespace ShipbreakerVR.Launcher
                 g.RenderingOrigin = new Point(0, stripe.Y);
                 g.FillRectangle(hatch, stripe);
             }
+        }
+
+        private string LanguageName => German ? "DEUTSCH" : "ENGLISH";
+
+        private Rectangle LanguageArea()
+        {
+            using (var g = CreateGraphics())
+            {
+                var textWidth = (int)Math.Ceiling(Theme.MeasureSpaced(g, LanguageName, languageFont, 1.5f));
+                var width = 10 + textWidth + 10 + FlagWidth + 8;
+                return new Rectangle(ClientSize.Width - 18 - width, 14, width, FlagHeight + 12);
+            }
+        }
+
+        private void DrawLanguage(Graphics g)
+        {
+            var area = LanguageArea();
+            using (var back = new SolidBrush(Color.FromArgb(languageHover && LanguageEnabled ? 200 : 140, Theme.Background))) g.FillRectangle(back, area);
+            using (var pen = new Pen(languageHover && LanguageEnabled ? Theme.Accent : Color.FromArgb(90, 255, 255, 255))) g.DrawRectangle(pen, area.X, area.Y, area.Width - 1, area.Height - 1);
+            Theme.DrawSpaced(g, LanguageName, languageFont, LanguageEnabled ? Theme.Text : Theme.Muted, area.X + 10, area.Y + 7, 1.5f);
+            var flag = new Rectangle(area.Right - 8 - FlagWidth, area.Y + 6, FlagWidth, FlagHeight);
+            if (German) DrawGermanFlag(g, flag); else DrawUnionFlag(g, flag);
+            using (var edge = new Pen(Color.FromArgb(80, 0, 0, 0))) g.DrawRectangle(edge, flag);
+        }
+
+        private static void DrawGermanFlag(Graphics g, Rectangle r)
+        {
+            var band = r.Height / 3f;
+            using (var black = new SolidBrush(Color.FromArgb(20, 20, 20))) g.FillRectangle(black, r.X, r.Y, r.Width, band);
+            using (var red = new SolidBrush(Color.FromArgb(221, 0, 0))) g.FillRectangle(red, r.X, r.Y + band, r.Width, band);
+            using (var gold = new SolidBrush(Color.FromArgb(255, 206, 0))) g.FillRectangle(gold, r.X, r.Y + 2 * band, r.Width, r.Height - 2 * band);
+        }
+
+        // The Union Flag, simplified for its small size (the red diagonals are not offset).
+        private static void DrawUnionFlag(Graphics g, Rectangle r)
+        {
+            var state = g.Save();
+            g.SetClip(r);
+            var red = Color.FromArgb(200, 16, 46);
+            using (var blue = new SolidBrush(Color.FromArgb(1, 33, 105))) g.FillRectangle(blue, r);
+            var unit = r.Height / 30f;
+            using (var white = new Pen(Color.White, 6 * unit))
+            {
+                g.DrawLine(white, r.Left, r.Top, r.Right, r.Bottom);
+                g.DrawLine(white, r.Left, r.Bottom, r.Right, r.Top);
+            }
+            using (var thin = new Pen(red, 2 * unit))
+            {
+                g.DrawLine(thin, r.Left, r.Top, r.Right, r.Bottom);
+                g.DrawLine(thin, r.Left, r.Bottom, r.Right, r.Top);
+            }
+            var cx = r.Left + r.Width / 2f;
+            var cy = r.Top + r.Height / 2f;
+            using (var white = new SolidBrush(Color.White))
+            {
+                g.FillRectangle(white, cx - 5 * unit, r.Top, 10 * unit, r.Height);
+                g.FillRectangle(white, r.Left, cy - 5 * unit, r.Width, 10 * unit);
+            }
+            using (var cross = new SolidBrush(red))
+            {
+                g.FillRectangle(cross, cx - 3 * unit, r.Top, 6 * unit, r.Height);
+                g.FillRectangle(cross, r.Left, cy - 3 * unit, r.Width, 6 * unit);
+            }
+            g.Restore(state);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var over = LanguageArea().Contains(e.Location);
+            Cursor = over && LanguageEnabled ? Cursors.Hand : Cursors.Default;
+            if (over != languageHover) { languageHover = over; Invalidate(LanguageArea()); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (languageHover) { languageHover = false; Invalidate(); }
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button == MouseButtons.Left && LanguageEnabled && LanguageArea().Contains(e.Location)) LanguageClicked?.Invoke(this, EventArgs.Empty);
         }
 
         private static void DrawCover(Graphics g, Image image, Rectangle r)
