@@ -67,7 +67,7 @@ LauncherRepo=owner/name
 
 ## Update notices
 
-On start (and with "Reload") the launcher asks GitHub for releases. Two bars appear above the sections when there is
+On start (and with the refresh button, a circular arrow) the launcher asks GitHub for releases. Two bars appear above the sections when there is
 something new:
 
 - **Mod-Update**: the newest release (test versions only when "Show test versions" is on) is newer than the installed

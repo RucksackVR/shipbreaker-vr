@@ -44,7 +44,8 @@ namespace ShipbreakerVR.Launcher
         private readonly FlatButton installButton = new FlatButton { Primary = true };
         private readonly FlatButton uninstallButton = new FlatButton();
         private readonly FlatButton zipButton = new FlatButton();
-        private readonly FlatButton reloadButton = new FlatButton();
+        private readonly FlatButton reloadButton = new FlatButton { RefreshIcon = true };
+        private readonly ToolTip tips = new ToolTip { InitialDelay = 300, ReshowDelay = 100, AutoPopDelay = 8000 };
 
         private readonly Label posterLabel = new Label();
         private readonly FlatButton posterOpenButton = new FlatButton { Primary = true };
@@ -157,7 +158,9 @@ namespace ShipbreakerVR.Launcher
             Setup(installButton, Loc.T("Installieren", "Install"), (s, e) => InstallSelected());
             Setup(uninstallButton, Loc.T("Deinstallieren …", "Uninstall …"), (s, e) => Uninstall());
             Setup(zipButton, Loc.T("ZIP-Datei installieren …", "Install ZIP file …"), (s, e) => InstallZip());
-            Setup(reloadButton, Loc.T("Neu laden", "Reload"), (s, e) => { RefreshStatus(); FetchReleases(); });
+            Setup(reloadButton, Loc.T("Neu prüfen", "Refresh"), (s, e) => { RefreshStatus(); FetchReleases(); });
+            tips.SetToolTip(reloadButton, Loc.T("Neu prüfen: Spielordner und GitHub erneut nach Versionen durchsuchen",
+                "Refresh: look at the game folder and GitHub for versions again"));
             modRow.Controls.AddRange(new Control[] { installButton, uninstallButton, zipButton, reloadButton });
             modTable.Controls.Add(modRow);
             modTable.Controls.Add(Hint(Loc.T("Einstellungen, eigene Poster und Spielstände bleiben beim Aktualisieren und Deinstallieren erhalten.",

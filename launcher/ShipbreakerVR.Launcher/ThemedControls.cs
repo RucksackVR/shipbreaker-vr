@@ -15,6 +15,9 @@ namespace ShipbreakerVR.Launcher
 
         public bool Primary { get; set; }
 
+        // Shows a circular arrow instead of its text (the text stays as the accessible name).
+        public bool RefreshIcon { get; set; }
+
         public FlatButton()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -29,6 +32,7 @@ namespace ShipbreakerVR.Launcher
 
         public override Size GetPreferredSize(Size proposed)
         {
+            if (RefreshIcon) return new Size(40, 34);
             using (var g = CreateGraphics())
                 return new Size((int)Math.Ceiling(Theme.MeasureSpaced(g, Text.ToUpperInvariant(), Font, Spacing)) + 36, 34);
         }
@@ -71,10 +75,38 @@ namespace ShipbreakerVR.Launcher
                 using (var pen = new Pen(Primary ? Theme.AccentText : Theme.Accent) { DashStyle = DashStyle.Dot })
                     g.DrawRectangle(pen, 3, 3, Width - 7, Height - 7);
 
+            if (RefreshIcon)
+            {
+                DrawRefresh(g, text);
+                return;
+            }
+
             var label = Text.ToUpperInvariant();
             var width = Theme.MeasureSpaced(g, label, Font, Spacing);
             var height = g.MeasureString(label, Font, PointF.Empty, StringFormat.GenericTypographic).Height;
             Theme.DrawSpaced(g, label, Font, text, (Width - width) / 2f, (Height - height) / 2f + 1, Spacing);
+        }
+
+        // A circular arrow turning clockwise, like a browser's refresh button.
+        private void DrawRefresh(Graphics g, Color color)
+        {
+            var cx = Width / 2f;
+            var cy = Height / 2f;
+            const float radius = 7.5f;
+            const float start = 40f, sweep = 285f;
+            using (var pen = new Pen(color, 2f) { StartCap = LineCap.Round })
+                g.DrawArc(pen, cx - radius, cy - radius, radius * 2, radius * 2, start, sweep);
+            var angle = (start + sweep) * Math.PI / 180;
+            var end = new PointF(cx + radius * (float)Math.Cos(angle), cy + radius * (float)Math.Sin(angle));
+            var tangent = new PointF(-(float)Math.Sin(angle), (float)Math.Cos(angle));
+            var normal = new PointF((float)Math.Cos(angle), (float)Math.Sin(angle));
+            var head = new[]
+            {
+                new PointF(end.X + tangent.X * 5f, end.Y + tangent.Y * 5f),
+                new PointF(end.X + normal.X * 4f - tangent.X * 1f, end.Y + normal.Y * 4f - tangent.Y * 1f),
+                new PointF(end.X - normal.X * 4f - tangent.X * 1f, end.Y - normal.Y * 4f - tangent.Y * 1f),
+            };
+            using (var brush = new SolidBrush(color)) g.FillPolygon(brush, head);
         }
 
         internal static GraphicsPath Rounded(Rectangle r, int radius)
