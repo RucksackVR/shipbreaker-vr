@@ -4,7 +4,7 @@ Play **Hardspace: Shipbreaker** in VR: look around your cutting bay with your ow
 take your tools off your suit and aim them with your hands, hold on and climb along the ship, and use the menus with
 your motion controllers.
 
-**[Download the latest version](https://github.com/marczahn/shipbreaker-vr/releases/latest)**
+**[Download the latest version](https://github.com/RucksackVR/shipbreaker-vr/releases/latest)**
 
 > **Early test version (alpha).** The mod is playable, but expect rough edges and missing pieces. This is an
 > unofficial fan project, not made or supported by the game's developers. Use it at your own risk, see the
@@ -72,7 +72,7 @@ The game does not run in a standalone headset (a Quest without a PC).
 
 Before you start, make a copy of your save games, just in case.
 
-1. **Download** the ZIP file from the [latest release](https://github.com/marczahn/shipbreaker-vr/releases/latest)
+1. **Download** the ZIP file from the [latest release](https://github.com/RucksackVR/shipbreaker-vr/releases/latest)
    (the file called `ShipbreakerVR-<version>.zip`).
 2. **Open the game folder:** in your Steam library, right-click Hardspace: Shipbreaker, then choose
    **Manage → Browse local files**. A folder opens that contains `Shipbreaker.exe`.
@@ -364,14 +364,14 @@ That has not been tested.
 - During loading screens the view can go dark for a moment.
 - Above 1.0, the render resolution can crash the game after loading (see above).
 
-The [release notes](https://github.com/marczahn/shipbreaker-vr/releases) of each version list the known issues in
+The [release notes](https://github.com/RucksackVR/shipbreaker-vr/releases) of each version list the known issues in
 detail.
 
 ## Getting help and reporting bugs
 
-1. Look through the [existing reports](https://github.com/marczahn/shipbreaker-vr/issues?q=is%3Aissue) first. If
+1. Look through the [existing reports](https://github.com/RucksackVR/shipbreaker-vr/issues?q=is%3Aissue) first. If
    your problem is already there, add what you saw.
-2. Otherwise [open a new report](https://github.com/marczahn/shipbreaker-vr/issues/new) (needs a free GitHub
+2. Otherwise [open a new report](https://github.com/RucksackVR/shipbreaker-vr/issues/new) (needs a free GitHub
    account). Describe what you did and what happened.
 3. Please attach the file `LogOutput.log`. You find it in the game folder (see step 2 of
    [Installing](#installing)), inside the folder `BepInEx`. It is rewritten every time you start the game, so copy it
