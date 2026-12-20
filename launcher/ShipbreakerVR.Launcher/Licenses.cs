@@ -240,7 +240,7 @@ namespace ShipbreakerVR.Launcher
 
         private int lastIndex = -1;
         private readonly Font mono = new Font("Consolas", 9.5f);
-        private readonly Font prose = new Font("Segoe UI", 10f);
+        private readonly Font prose = Theme.Ui(10f);
 
         private void ShowSelected()
         {
@@ -308,7 +308,7 @@ namespace ShipbreakerVR.Launcher
             var text = new TextBox
             {
                 Multiline = true, ReadOnly = true, WordWrap = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill,
-                BorderStyle = BorderStyle.None, BackColor = Theme.Field, ForeColor = Theme.Text, Font = new Font("Segoe UI", 10f),
+                BorderStyle = BorderStyle.None, BackColor = Theme.Field, ForeColor = Theme.Text, Font = Theme.Ui(10f),
                 Text = LicenseTexts.Disclaimer ?? "",
             };
             frame.Controls.Add(text);

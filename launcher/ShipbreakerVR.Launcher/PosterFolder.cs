@@ -85,11 +85,11 @@ namespace ShipbreakerVR.Launcher
                         moved++;
                     }
                     if (kept > 0 || Directory.EnumerateFileSystemEntries(link).Any())
-                        throw new LauncherException(Loc.T(
+                        throw new LauncherException(Loc.F(
                             $"Im bisherigen Poster-Ordner liegen noch Dateien, die es im neuen Ordner schon gibt ({kept}). Bitte im Ordner\n{link}\naufräumen und erneut versuchen.",
                             $"The old poster folder still holds files that already exist in the new folder ({kept}). Please tidy up\n{link}\nand try again."));
                     Directory.Delete(link, false);
-                    if (moved > 0) report = Loc.T($"{moved} Datei(en) in den neuen Ordner verschoben.", $"Moved {moved} file(s) to the new folder.");
+                    if (moved > 0) report = Loc.F($"{moved} Datei(en) in den neuen Ordner verschoben.", $"Moved {moved} file(s) to the new folder.");
                 }
             }
             Directory.CreateDirectory(Path.GetDirectoryName(link));
@@ -164,7 +164,7 @@ namespace ShipbreakerVR.Launcher
             const uint GenericWrite = 0x40000000, ShareAll = 7, OpenExisting = 3;
             const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
             if (Directory.Exists(link) || File.Exists(link))
-                throw new LauncherException(Loc.T($"Der Poster-Ordner konnte nicht verknüpft werden: {link} gibt es schon.", $"Could not link the poster folder: {link} exists already."));
+                throw new LauncherException(Loc.F($"Der Poster-Ordner konnte nicht verknüpft werden: {link} gibt es schon.", $"Could not link the poster folder: {link} exists already."));
             target = Path.GetFullPath(target).TrimEnd('\\');
             if (target.Length < 3 || target[1] != ':' || !char.IsLetter(target[0]))
                 throw new LauncherException(Loc.T("Bitte einen Ordner auf einem Laufwerk dieses PCs wählen, kein ganzes Laufwerk.", "Please choose a folder on a drive of this PC, not a whole drive."));
@@ -198,7 +198,7 @@ namespace ShipbreakerVR.Launcher
                 try { if (Directory.Exists(link) && !FileOps.IsLink(link) && !Directory.EnumerateFileSystemEntries(link).Any()) Directory.Delete(link, false); }
                 catch (Exception) { }
                 Directory.CreateDirectory(link);
-                throw new LauncherException(Loc.T($"Der Poster-Ordner konnte nicht verknüpft werden: {e.Message}", $"Could not link the poster folder: {e.Message}"));
+                throw new LauncherException(Loc.F($"Der Poster-Ordner konnte nicht verknüpft werden: {e.Message}", $"Could not link the poster folder: {e.Message}"));
             }
         }
 

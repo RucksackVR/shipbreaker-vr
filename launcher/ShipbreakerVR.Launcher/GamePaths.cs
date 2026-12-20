@@ -95,20 +95,20 @@ namespace ShipbreakerVR.Launcher
         // The game folder itself: a folder of its own, never a drive, Windows, the programs folder or the user's folder.
         public static string Root(string game)
         {
-            if (string.IsNullOrWhiteSpace(game)) throw Refused(game, "no game folder");
+            if (string.IsNullOrWhiteSpace(game)) throw Refused(game, Loc.T("kein Spielordner", "no game folder"));
             var root = Path.GetFullPath(game).TrimEnd('\\');
-            if (root.Length < 4 || Is(Path.GetPathRoot(root).TrimEnd('\\'), root)) throw Refused(root, "a whole drive");
+            if (root.Length < 4 || Is(Path.GetPathRoot(root).TrimEnd('\\'), root)) throw Refused(root, Loc.T("ein ganzes Laufwerk", "a whole drive"));
             foreach (var folder in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.System, Environment.SpecialFolder.SystemX86 })
             {
                 var system = Trimmed(folder);
-                if (system != null && (Is(root, system) || Below(root, system) || Below(system, root))) throw Refused(root, "a Windows folder");
+                if (system != null && (Is(root, system) || Below(root, system) || Below(system, root))) throw Refused(root, Loc.T("ein Windows-Ordner", "a Windows folder"));
             }
             foreach (var folder in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonApplicationData,
                          Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments,
                          Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
             {
                 var own = Trimmed(folder);
-                if (own != null && (Is(root, own) || Below(own, root))) throw Refused(root, "not a game's own folder");
+                if (own != null && (Is(root, own) || Below(own, root))) throw Refused(root, Loc.T("kein eigener Ordner eines Spiels", "not a game's own folder"));
             }
             return root;
         }
@@ -125,39 +125,24 @@ namespace ShipbreakerVR.Launcher
         {
             var root = Root(game);
             clean = Clean(rel);
-            if (clean == null) throw Refused(rel, "not a plain path inside the game folder");
+            if (clean == null) throw Refused(rel, Loc.T("kein einfacher Pfad im Spielordner", "not a plain path inside the game folder"));
             place = IsWholeFolder(clean) ? PlaceOf(clean + "\\x") : PlaceOf(clean);
-            if (place == Place.None) throw Refused(clean, "not one of the mod's places");
+            if (place == Place.None) throw Refused(clean, Loc.T("kein Ort der Mod", "not one of the mod's places"));
             var full = Path.GetFullPath(Path.Combine(root, clean));
-            if (!Below(full, root)) throw Refused(clean, "outside the game folder");
+            if (!Below(full, root)) throw Refused(clean, Loc.T("außerhalb des Spielordners", "outside the game folder"));
             // No link on the way: each folder between the game folder and the file.
             var parts = clean.Split('\\');
             var at = root;
             for (var i = 0; i < parts.Length - 1; i++)
             {
                 at = Path.Combine(at, parts[i]);
-                if (Directory.Exists(at) && FileOps.IsLink(at)) throw Refused(clean, $"'{string.Join("\\", parts.Take(i + 1))}' is a link to another place");
+                if (Directory.Exists(at) && FileOps.IsLink(at)) throw Refused(clean, Loc.F($"'{string.Join("\\", parts.Take(i + 1))}' ist eine Verknüpfung an einen anderen Ort", $"'{string.Join("\\", parts.Take(i + 1))}' is a link to another place"));
             }
             return full;
         }
 
-        private static LauncherException Refused(string what, string why) => new LauncherException(Loc.T(
-            $"Aus Sicherheitsgründen nicht angefasst: {what} ({German(why)}).",
-            $"Left alone for safety: {what} ({why})."));
-
-        private static string German(string why)
-        {
-            switch (why)
-            {
-                case "no game folder": return "kein Spielordner";
-                case "a whole drive": return "ein ganzes Laufwerk";
-                case "a Windows folder": return "ein Windows-Ordner";
-                case "not a game's own folder": return "kein eigener Ordner eines Spiels";
-                case "not a plain path inside the game folder": return "kein einfacher Pfad im Spielordner";
-                case "not one of the mod's places": return "kein Ort der Mod";
-                case "outside the game folder": return "außerhalb des Spielordners";
-                default: return why.EndsWith("is a link to another place") ? why.Replace("is a link to another place", "ist eine Verknüpfung an einen anderen Ort") : why;
-            }
-        }
+        private static LauncherException Refused(string what, string reason) => new LauncherException(Loc.F(
+            $"Aus Sicherheitsgründen nicht angefasst: {what} ({reason}).",
+            $"Left alone for safety: {what} ({reason})."));
     }
 }

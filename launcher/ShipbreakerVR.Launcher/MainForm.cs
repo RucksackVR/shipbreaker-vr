@@ -82,8 +82,8 @@ namespace ShipbreakerVR.Launcher
             outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(outer);
             header.Version = SelfUpdater.Current?.ToString();
-            header.German = Loc.German;
-            header.LanguageClicked += (s, e) => SwitchLanguage();
+            header.Language = Loc.Current;
+            header.LanguageClicked += (s, e) => ShowLanguageMenu();
             outer.Controls.Add(header);
 
             // The trademark notice, in small print right under the header's stripes.
@@ -148,7 +148,7 @@ namespace ShipbreakerVR.Launcher
             var modBox = new Section("ShipbreakerVR");
             var modTable = Stack();
             Style(installedLabel, Theme.Text);
-            installedLabel.Font = new Font("Segoe UI Semibold", 11f);
+            installedLabel.Font = Theme.Ui(11f, semibold: true);
             Style(warningLabel, Theme.Warning);
             warningLabel.Visible = false;
             modTable.Controls.Add(installedLabel);
@@ -325,14 +325,31 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
-        // Set when the window closes to come back in the other language.
+        // Set when the window closes to come back in another language.
         public bool LanguageChanged { get; private set; }
 
-        private void SwitchLanguage()
+        // The menu under the flag: every language with its flag and its own name.
+        private void ShowLanguageMenu()
         {
             if (busy) return;
-            Loc.German = !Loc.German;
-            settings.Set("Language", Loc.German ? "de" : "en");
+            var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = true, ImageScalingSize = new Size(HeaderBanner.FlagWidth, HeaderBanner.FlagHeight), Font = Theme.Body };
+            foreach (var info in Loc.All)
+            {
+                var language = info.Language;
+                var item = new ToolStripMenuItem(info.Name, HeaderBanner.FlagImage(language)) { Checked = language == Loc.Current, Padding = new Padding(0, 4, 12, 4) };
+                item.Click += (s, e) => SwitchLanguage(language);
+                menu.Items.Add(item);
+            }
+            menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+            var area = header.LanguageBounds;
+            menu.Show(header, new Point(area.Right - menu.GetPreferredSize(Size.Empty).Width, area.Bottom + 2));
+        }
+
+        private void SwitchLanguage(Language language)
+        {
+            if (busy || language == Loc.Current) return;
+            Loc.Current = language;
+            settings.Set("Language", Loc.Of(language).Code);
             LanguageChanged = true;
             Close();
         }
@@ -377,7 +394,7 @@ namespace ShipbreakerVR.Launcher
             base.OnShown(e);
             Task.Run(() => SelfUpdater.CleanUp());
             if (args.Contains(SelfUpdater.AfterUpdateArgument))
-                Log(Loc.T($"Launcher auf {SelfUpdater.Current} aktualisiert.", $"Launcher updated to {SelfUpdater.Current}."));
+                Log(Loc.F($"Launcher auf {SelfUpdater.Current} aktualisiert.", $"Launcher updated to {SelfUpdater.Current}."));
 
             var fromArgs = ArgValue("--game");
             var saved = settings.Get("GameFolder");
@@ -409,7 +426,7 @@ namespace ShipbreakerVR.Launcher
                 var installer = new ModInstaller(game);
                 var undone = 0;
                 await ChangeFiles(() => undone = installer.Recover());
-                Log(Loc.T($"Wiederhergestellt: {undone} unterbrochene(r) Vorgang/Vorgänge zurückgenommen.", $"Put back: {undone} interrupted run(s) undone."));
+                Log(Loc.F($"Wiederhergestellt: {undone} unterbrochene(r) Vorgang/Vorgänge zurückgenommen.", $"Put back: {undone} interrupted run(s) undone."));
             });
         }
 
@@ -432,7 +449,7 @@ namespace ShipbreakerVR.Launcher
                 SetGame(null, false);
                 return;
             }
-            if (found.Count > 1) Log(Loc.T($"{found.Count} Spielordner gefunden, nehme den ersten.", $"Found {found.Count} game folders, using the first."));
+            if (found.Count > 1) Log(Loc.F($"{found.Count} Spielordner gefunden, nehme den ersten.", $"Found {found.Count} game folders, using the first."));
             SetGame(found[0].Folder, true);
         }
 
@@ -470,7 +487,7 @@ namespace ShipbreakerVR.Launcher
         {
             game = folder;
             if (save) settings.Set("GameFolder", folder);
-            if (folder != null) Log(Loc.T($"Spielordner: {folder}", $"Game folder: {folder}"));
+            if (folder != null) Log(Loc.F($"Spielordner: {folder}", $"Game folder: {folder}"));
             RefreshStatus();
         }
 
@@ -513,7 +530,7 @@ namespace ShipbreakerVR.Launcher
                 warnings.Add(Loc.T("Ein früherer Vorgang des Launchers wurde unterbrochen, der Spielordner ist nur halb geändert. Der Launcher stellt den Zustand davor wieder her, bevor er etwas ändert (oder gleich: „Neu prüfen“).",
                     "An earlier run of the launcher was interrupted, the game folder is only half changed. The launcher puts it back as it was before it changes anything (or right away: \"Refresh\")."));
             if (status?.ChangedFiles.Count > 0)
-                warnings.Add(Loc.T($"{status.ChangedFiles.Count} Datei(en) der Mod fehlen oder wurden verändert (z. B. {status.ChangedFiles[0]}). „Neu installieren“ repariert das.",
+                warnings.Add(Loc.F($"{status.ChangedFiles.Count} Datei(en) der Mod fehlen oder wurden verändert (z. B. {status.ChangedFiles[0]}). „Neu installieren“ repariert das.",
                     $"{status.ChangedFiles.Count} file(s) of the mod are missing or changed (e.g. {status.ChangedFiles[0]}). \"Reinstall\" repairs that."));
             warningLabel.Text = string.Join("\n", warnings);
             warningLabel.Visible = warnings.Count > 0;
@@ -522,7 +539,7 @@ namespace ShipbreakerVR.Launcher
             {
                 var folder = PosterFolder.Current(game);
                 var count = PosterFolder.PictureCount(folder);
-                posterLabel.Text = folder + "\n" + Loc.T($"{count} Bild(er)", $"{count} picture(s)")
+                posterLabel.Text = folder + "\n" + Loc.F($"{count} Bild(er)", $"{count} picture(s)")
                     + (PosterFolder.IsRedirected(game) ? "" : Loc.T("  ·  Standardordner im Spielordner", "  ·  default folder in the game folder"));
             }
             else posterLabel.Text = "";
@@ -572,14 +589,14 @@ namespace ShipbreakerVR.Launcher
         {
             launcherNotice.Visible = launcherUpdate != null;
             if (launcherUpdate != null)
-                launcherNotice.Message.Text = Loc.T($"Launcher {launcherUpdate.Version} ist da (du hast {SelfUpdater.Current}). Er startet danach neu.",
+                launcherNotice.Message.Text = Loc.F($"Launcher {launcherUpdate.Version} ist da (du hast {SelfUpdater.Current}). Er startet danach neu.",
                     $"Launcher {launcherUpdate.Version} is out (you have {SelfUpdater.Current}). It restarts afterwards.");
 
             var newest = modFiles.FirstOrDefault(f => prereleaseBox.Checked || !IsTestVersion(f));
             modUpdate = newest != null && status?.Installed == true && status.Version != null && newest.Version > status.Version ? newest : null;
             modNotice.Visible = modUpdate != null;
             if (modUpdate != null)
-                modNotice.Message.Text = Loc.T($"ShipbreakerVR {modUpdate.Version} ist da (installiert: {status.Version}).",
+                modNotice.Message.Text = Loc.F($"ShipbreakerVR {modUpdate.Version} ist da (installiert: {status.Version}).",
                     $"ShipbreakerVR {modUpdate.Version} is out (installed: {status.Version}).");
         }
 
@@ -591,9 +608,9 @@ namespace ShipbreakerVR.Launcher
             var selected = SelectedFile;
             installButton.Enabled = hasGame && selected != null;
             if (selected == null || status == null || !status.Installed) installButton.Text = Loc.T("Installieren", "Install");
-            else if (selected.Version > status.Version) installButton.Text = Loc.T($"Aktualisieren auf {selected.Version}", $"Update to {selected.Version}");
+            else if (selected.Version > status.Version) installButton.Text = Loc.F($"Aktualisieren auf {selected.Version}", $"Update to {selected.Version}");
             else if (selected.Version.Same(status.Version)) installButton.Text = Loc.T("Neu installieren", "Reinstall");
-            else installButton.Text = Loc.T($"Zurück auf {selected.Version}", $"Go back to {selected.Version}");
+            else installButton.Text = Loc.F($"Zurück auf {selected.Version}", $"Go back to {selected.Version}");
             uninstallButton.Enabled = hasGame && status?.Installed == true;
             zipButton.Enabled = hasGame;
             reloadButton.Enabled = !busy;
@@ -613,14 +630,14 @@ namespace ShipbreakerVR.Launcher
 
         private async void FetchReleases()
         {
-            Log(Loc.T($"Suche Versionen auf GitHub ({config.ModRepo}) …", $"Looking for versions on GitHub ({config.ModRepo}) …"));
+            Log(Loc.F($"Suche Versionen auf GitHub ({config.ModRepo}) …", $"Looking for versions on GitHub ({config.ModRepo}) …"));
             try
             {
                 var mod = await GitHubReleases.List(config.ModRepo, CancellationToken.None);
                 // The window may be gone by now (closed, or built anew in the other language): nothing of it is touched.
                 if (closed) return;
                 modFiles = GitHubReleases.ModFiles(mod);
-                Log(Loc.T($"{modFiles.Count} Versionen gefunden.", $"Found {modFiles.Count} versions."));
+                Log(Loc.F($"{modFiles.Count} Versionen gefunden.", $"Found {modFiles.Count} versions."));
                 var launcher = config.LauncherRepo == config.ModRepo ? mod : await GitHubReleases.List(config.LauncherRepo, CancellationToken.None);
                 if (closed) return;
                 var newest = GitHubReleases.LauncherFiles(launcher).FirstOrDefault(f => !f.Prerelease || prereleaseBox.Checked);
@@ -631,11 +648,11 @@ namespace ShipbreakerVR.Launcher
                     settings.Set("LauncherUpdateMismatch", SelfUpdater.Mismatch(launcherUpdate.Version));
                 if (launcherUpdate != null && settings.Get("LauncherUpdateMismatch") == SelfUpdater.Mismatch(launcherUpdate.Version))
                 {
-                    Log(Loc.T($"Die Launcher-Release {launcherUpdate.Version} enthält ein Programm, das sich {SelfUpdater.Current} nennt; sie wird nicht erneut angeboten.",
+                    Log(Loc.F($"Die Launcher-Release {launcherUpdate.Version} enthält ein Programm, das sich {SelfUpdater.Current} nennt; sie wird nicht erneut angeboten.",
                         $"The launcher release {launcherUpdate.Version} holds a program that calls itself {SelfUpdater.Current}; it is not offered again."));
                     launcherUpdate = null;
                 }
-                if (launcherUpdate != null) Log(Loc.T($"Neue Launcher-Version: {launcherUpdate.Version}", $"New launcher version: {launcherUpdate.Version}"));
+                if (launcherUpdate != null) Log(Loc.F($"Neue Launcher-Version: {launcherUpdate.Version}", $"New launcher version: {launcherUpdate.Version}"));
             }
             catch (LauncherException ex) { Log(ex.Message); }
             catch (Exception ex) { Log(Loc.T("GitHub nicht erreichbar: ", "GitHub not reachable: ") + ex.GetBaseException().Message); }
@@ -684,7 +701,7 @@ namespace ShipbreakerVR.Launcher
                     Log(Loc.T("Download liegt schon vor.", "Download already there."));
                 else
                 {
-                    Log(Loc.T($"Lade {file.Asset.Name} herunter …", $"Downloading {file.Asset.Name} …"));
+                    Log(Loc.F($"Lade {file.Asset.Name} herunter …", $"Downloading {file.Asset.Name} …"));
                     await GitHubReleases.Download(file.Asset, zip, new Progress<double>(p => progress.Value = (int)(p * 100)), CancellationToken.None);
                 }
                 progress.Style = ProgressBarStyle.Marquee;
@@ -748,7 +765,7 @@ namespace ShipbreakerVR.Launcher
             var ok = false;
             await RunBusy(async () =>
             {
-                Log(Loc.T($"Lade Launcher {launcherUpdate.Version} herunter …", $"Downloading launcher {launcherUpdate.Version} …"));
+                Log(Loc.F($"Lade Launcher {launcherUpdate.Version} herunter …", $"Downloading launcher {launcherUpdate.Version} …"));
                 // Remembered before the new program starts and reads it (it only counts together with --after-update).
                 settings.Set("LauncherUpdateTried", launcherUpdate.Version.ToString());
                 await SelfUpdater.Update(launcherUpdate, new Progress<double>(p => progress.Value = (int)(p * 100)), CancellationToken.None);
@@ -771,7 +788,7 @@ namespace ShipbreakerVR.Launcher
                 Run(() =>
                 {
                     var report = PosterFolder.Redirect(game, dialog.SelectedPath);
-                    Log(Loc.T($"Poster-Ordner: {dialog.SelectedPath}", $"Poster folder: {dialog.SelectedPath}"));
+                    Log(Loc.F($"Poster-Ordner: {dialog.SelectedPath}", $"Poster folder: {dialog.SelectedPath}"));
                     if (report.Length > 0) Log(report);
                     PosterFolder.UpdateShortcut(game);
                     new ModInstaller(game).RefreshRecordText();
@@ -784,7 +801,7 @@ namespace ShipbreakerVR.Launcher
         {
             if (game == null) return;
             var old = PosterFolder.Current(game);
-            if (MessageBox.Show(this, Loc.T($"Wieder den Standardordner im Spielordner nehmen?\nDie Bilder bleiben in\n{old}",
+            if (MessageBox.Show(this, Loc.F($"Wieder den Standardordner im Spielordner nehmen?\nDie Bilder bleiben in\n{old}",
                     $"Use the default folder in the game folder again?\nThe pictures stay in\n{old}"), Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             Run(() =>
             {
@@ -809,7 +826,7 @@ namespace ShipbreakerVR.Launcher
                 else
                 {
                     var lnk = PosterFolder.DesktopShortcut(game);
-                    Log(Loc.T($"Desktop-Verknüpfung angelegt: {lnk}", $"Desktop shortcut created: {lnk}"));
+                    Log(Loc.F($"Desktop-Verknüpfung angelegt: {lnk}", $"Desktop shortcut created: {lnk}"));
                 }
             });
             UpdateButtons();

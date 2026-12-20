@@ -672,4 +672,178 @@ namespace ShipbreakerVR.Launcher.Tests
             Assert.Equal("• BepInEx\r\n    File: core\\x.dll\r\n", table);
         }
     }
+
+    public class TranslationTests
+    {
+        // Every text the launcher shows (each Loc.T / Loc.F call, and the Line / Header helpers, with written-out texts)
+        // has French, Italian and Chinese in Translations, with the same values ({0}, {1}, …); and the table holds
+        // nothing the code no longer uses.
+        [Fact]
+        public void EveryTextIsTranslated()
+        {
+            var english = SourceTexts().Select(t => t.en).Distinct().ToList();
+            Assert.True(english.Count > 100, $"only {english.Count} texts found");
+            var missing = english.Where(e => !Translations.Table.TryGetValue(e, out var row) || row.Length != 3 || row.Any(string.IsNullOrWhiteSpace)).ToList();
+            Assert.True(missing.Count == 0, "Not translated:\n" + string.Join("\n", missing.Select(Quote)));
+            var unused = Translations.Table.Keys.Except(english).ToList();
+            Assert.True(unused.Count == 0, "Not used any more:\n" + string.Join("\n", unused.Select(Quote)));
+            foreach (var pair in Translations.Table)
+                foreach (var text in pair.Value)
+                    Assert.True(Holes(text).SequenceEqual(Holes(pair.Key)), $"Values differ: {pair.Key} → {text}");
+        }
+
+        [Fact]
+        public void PicksTheLanguage()
+        {
+            var before = Loc.Current;
+            try
+            {
+                Loc.Current = Language.French;
+                Assert.Equal("Installer", Loc.T("Installieren", "Install"));
+                var n = 3;
+                Assert.Contains("3", Loc.F($"{n} Versionen gefunden.", $"Found {n} versions."));
+                Assert.NotEqual("Found 3 versions.", Loc.F($"{n} Versionen gefunden.", $"Found {n} versions."));
+                Assert.Equal("Not in the table", Loc.T("Nicht in der Tabelle", "Not in the table"));
+                Loc.Current = Language.German;
+                Assert.Equal("3 Versionen gefunden.", Loc.F($"{n} Versionen gefunden.", $"Found {n} versions."));
+                Assert.Equal(Language.Chinese, Loc.FromCode("ZH"));
+                Assert.Equal(Language.English, Loc.FromCode("xx"));
+            }
+            finally { Loc.Current = before; }
+        }
+
+        private static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+        private static IEnumerable<string> Holes(string format) =>
+            System.Text.RegularExpressions.Regex.Matches(format.Replace("{{", "").Replace("}}", ""), @"\{(\d+)[^}]*\}")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(v => v);
+
+        private static List<(string de, string en)> SourceTexts()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "launcher", "ShipbreakerVR.Launcher"))) dir = dir.Parent;
+            Assert.NotNull(dir);
+            var found = new List<(string, string)>();
+            var call = new System.Text.RegularExpressions.Regex(@"(?<![\w.])(?:Loc\.T|Loc\.F|Line|Header)\(");
+            foreach (var file in Directory.GetFiles(Path.Combine(dir.FullName, "launcher", "ShipbreakerVR.Launcher"), "*.cs"))
+            {
+                var code = File.ReadAllText(file);
+                foreach (System.Text.RegularExpressions.Match m in call.Matches(code))
+                {
+                    var at = m.Index + m.Length;
+                    var de = Argument(code, ref at);
+                    if (de == null || !Expect(code, ref at, ',')) continue;
+                    var en = Argument(code, ref at);
+                    if (en == null || !Expect(code, ref at, ')')) continue;
+                    found.Add((de, en));
+                }
+            }
+            return found;
+        }
+
+        private static bool Expect(string code, ref int at, char c)
+        {
+            Skip(code, ref at);
+            if (at >= code.Length || code[at] != c) return false;
+            at++;
+            return true;
+        }
+
+        private static void Skip(string code, ref int at)
+        {
+            while (at < code.Length)
+            {
+                if (char.IsWhiteSpace(code[at])) at++;
+                else if (code[at] == '/' && at + 1 < code.Length && code[at + 1] == '/') { while (at < code.Length && code[at] != '\n') at++; }
+                else break;
+            }
+        }
+
+        // One argument made of string literals joined with +, as the compiler sees it: escapes read, and an
+        // interpolated string as its composite format ({0}, {1}, …). Null for anything else.
+        private static string Argument(string code, ref int at)
+        {
+            var text = new StringBuilder();
+            var parts = 0;
+            while (true)
+            {
+                Skip(code, ref at);
+                var part = Literal(code, ref at);
+                if (part == null) return parts == 0 ? null : null;
+                text.Append(part);
+                parts++;
+                var save = at;
+                Skip(code, ref at);
+                if (at < code.Length && code[at] == '+') { at++; continue; }
+                at = save;
+                return text.ToString();
+            }
+        }
+
+        private static string Literal(string code, ref int at)
+        {
+            bool interpolated = false, verbatim = false;
+            var i = at;
+            while (i < code.Length && (code[i] == '$' || code[i] == '@')) { if (code[i] == '$') interpolated = true; else verbatim = true; i++; }
+            if (i >= code.Length || code[i] != '"') return null;
+            i++;
+            var text = new StringBuilder();
+            var hole = 0;
+            while (i < code.Length)
+            {
+                var c = code[i];
+                if (c == '"')
+                {
+                    if (verbatim && i + 1 < code.Length && code[i + 1] == '"') { text.Append('"'); i += 2; continue; }
+                    at = i + 1;
+                    return text.ToString();
+                }
+                if (!verbatim && c == '\\')
+                {
+                    var e = code[i + 1];
+                    switch (e)
+                    {
+                        case 'n': text.Append('\n'); i += 2; break;
+                        case 'r': text.Append('\r'); i += 2; break;
+                        case 't': text.Append('\t'); i += 2; break;
+                        case 'u': text.Append((char)Convert.ToInt32(code.Substring(i + 2, 4), 16)); i += 6; break;
+                        default: text.Append(e); i += 2; break;
+                    }
+                    continue;
+                }
+                if (interpolated && c == '{')
+                {
+                    if (code[i + 1] == '{') { text.Append("{{"); i += 2; continue; }
+                    // A value: skip the expression (brackets and strings in it), keep alignment and format.
+                    i++;
+                    var depth = 0;
+                    while (i < code.Length)
+                    {
+                        var d = code[i];
+                        if (d == '"' || d == '\'')
+                        {
+                            var quote = d;
+                            i++;
+                            while (i < code.Length && code[i] != quote) i += code[i] == '\\' ? 2 : 1;
+                            i++;
+                            continue;
+                        }
+                        if (d == '(' || d == '[' || d == '{') depth++;
+                        else if (d == ')' || d == ']' || (d == '}' && depth > 0)) depth--;
+                        else if (depth == 0 && (d == '}' || d == ',' || d == ':')) break;
+                        i++;
+                    }
+                    var rest = new StringBuilder();
+                    while (i < code.Length && code[i] != '}') rest.Append(code[i++]);
+                    i++;
+                    text.Append('{').Append(hole++).Append(rest).Append('}');
+                    continue;
+                }
+                if (interpolated && c == '}' && i + 1 < code.Length && code[i + 1] == '}') { text.Append("}}"); i += 2; continue; }
+                text.Append(c);
+                i++;
+            }
+            return null;
+        }
+    }
 }

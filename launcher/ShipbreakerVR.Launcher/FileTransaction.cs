@@ -46,7 +46,7 @@ namespace ShipbreakerVR.Launcher
             // The backup is a real folder in the game folder: through a link the files would be moved somewhere else.
             var all = Path.Combine(game, BackupFolderName);
             if ((Directory.Exists(all) && FileOps.IsLink(all)) || (Directory.Exists(BackupRoot) && FileOps.IsLink(BackupRoot)))
-                throw new LauncherException(Loc.T($"Aus Sicherheitsgründen nicht angefasst: {BackupFolderName} ist eine Verknüpfung an einen anderen Ort.",
+                throw new LauncherException(Loc.F($"Aus Sicherheitsgründen nicht angefasst: {BackupFolderName} ist eine Verknüpfung an einen anderen Ort.",
                     $"Left alone for safety: {BackupFolderName} is a link to another place."));
             Directory.CreateDirectory(BackupRoot);
             File.AppendAllText(Path.Combine(BackupRoot, JournalName), $"{(kind == Kind.Created ? 'C' : kind == Kind.MovedFile ? 'F' : 'D')}|{clean}\n", new UTF8Encoding(false));
@@ -58,7 +58,7 @@ namespace ShipbreakerVR.Launcher
         {
             var live = Live(rel, out var clean, out var place);
             if (place == Place.Setting && !string.Equals(clean, Path.Combine(GamePaths.ConfigFolder, LauncherConfig.ConfigFile), StringComparison.OrdinalIgnoreCase))
-                throw new LauncherException(Loc.T($"Aus Sicherheitsgründen nicht angefasst: {clean} (Einstellungen anderer).", $"Left alone for safety: {clean} (someone else's settings)."));
+                throw new LauncherException(Loc.F($"Aus Sicherheitsgründen nicht angefasst: {clean} (Einstellungen anderer).", $"Left alone for safety: {clean} (someone else's settings)."));
             Remove(live, clean);
         }
 
@@ -84,7 +84,7 @@ namespace ShipbreakerVR.Launcher
         {
             var live = Live(rel, out var clean, out _);
             if (!GamePaths.IsWholeFolder(clean))
-                throw new LauncherException(Loc.T($"Aus Sicherheitsgründen nicht angefasst: Ordner {clean}.", $"Left alone for safety: folder {clean}."));
+                throw new LauncherException(Loc.F($"Aus Sicherheitsgründen nicht angefasst: Ordner {clean}.", $"Left alone for safety: folder {clean}."));
             if (!Directory.Exists(live) || FileOps.IsLink(live)) return;
             if (Directory.Exists(Saved(clean)))
             {
@@ -110,7 +110,7 @@ namespace ShipbreakerVR.Launcher
             if (File.Exists(live))
             {
                 if (place == Place.Setting)
-                    throw new LauncherException(Loc.T($"Aus Sicherheitsgründen nicht überschrieben: {clean} (Einstellungen).", $"Not overwritten for safety: {clean} (settings)."));
+                    throw new LauncherException(Loc.F($"Aus Sicherheitsgründen nicht überschrieben: {clean} (Einstellungen).", $"Not overwritten for safety: {clean} (settings)."));
                 Remove(live, clean);
             }
             else Note(Kind.Created, clean);
@@ -231,7 +231,7 @@ namespace ShipbreakerVR.Launcher
                     tx.journal.Add((kind.Value, clean));
                 }
                 tx.Rollback();
-                if (tx.keepBackup) throw new LauncherException(Loc.T(
+                if (tx.keepBackup) throw new LauncherException(Loc.F(
                     $"Ein unterbrochener Vorgang ließ sich nicht ganz zurücknehmen. Die Sicherung liegt in {root}. Bitte das Spiel und andere Programme schließen und es erneut versuchen.",
                     $"An interrupted run could not be undone completely. The backup is in {root}. Please close the game and other programs and try again."));
                 undone++;

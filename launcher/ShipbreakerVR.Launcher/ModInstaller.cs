@@ -200,11 +200,11 @@ namespace ShipbreakerVR.Launcher
             {
                 var rel = GamePaths.Clean(names[i].Substring(prefix.Length));
                 if (rel == null)
-                    throw new LauncherException(Loc.T($"Die ZIP-Datei enthält einen ungültigen Pfad: {names[i]}", $"The ZIP file contains an invalid path: {names[i]}"));
+                    throw new LauncherException(Loc.F($"Die ZIP-Datei enthält einen ungültigen Pfad: {names[i]}", $"The ZIP file contains an invalid path: {names[i]}"));
                 // Only the places a release has: a ZIP that would put a file anywhere else (the game's own files, another
                 // mod's folder) is not installed at all. Posters and the record are in no release and are passed over.
                 if (GamePaths.PlaceOf(rel) == Place.None && !GamePaths.IsPoster(rel))
-                    throw new LauncherException(Loc.T(
+                    throw new LauncherException(Loc.F(
                         $"Die ZIP-Datei enthält eine Datei, die nicht zu einer ShipbreakerVR-Release gehört: {rel}\nSie wird nicht installiert. Ist es eine neuere Release, bitte zuerst den Launcher aktualisieren.",
                         $"The ZIP file contains a file that does not belong to a ShipbreakerVR release: {rel}\nIt is not installed. If it is a newer release, please update the launcher first."));
                 result.Add((files[i], rel));
@@ -230,7 +230,7 @@ namespace ShipbreakerVR.Launcher
                 try
                 {
                     var previous = ReadRecord(out var dropped);
-                    if (dropped > 0) log?.Report(Loc.T($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
+                    if (dropped > 0) log?.Report(Loc.F($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
                         $"{dropped} entries of the installation record name no place of the mod and are passed over."));
                     // BepInEx that is not the mod's alone (it was there before, or other mods use it) stays as it is:
                     // its files are not replaced by the ZIP's, only missing ones are added.
@@ -249,7 +249,7 @@ namespace ShipbreakerVR.Launcher
                         log?.Report(Loc.T("Entferne die alte Version …", "Removing the old version …"));
                         RemoveFiles(tx, removeSettings: false, log, previous, sharedLoader);
                     }
-                    log?.Report(Loc.T($"Installiere {entries.Count} Dateien …", $"Installing {entries.Count} files …"));
+                    log?.Report(Loc.F($"Installiere {entries.Count} Dateien …", $"Installing {entries.Count} files …"));
                     var keptLoader = 0;
                     var keptForeign = 0;
                     foreach (var (entry, rel) in entries)
@@ -278,22 +278,22 @@ namespace ShipbreakerVR.Launcher
                         record.Files.Add(new InstalledFile { Path = rel, Size = new FileInfo(target).Length, Sha256 = GitHubReleases.Sha256(target) });
                     }
                     if (keptLoader > 0)
-                        log?.Report(Loc.T($"BepInEx war schon da oder wird von anderen Mods benutzt: {keptLoader} seiner Dateien bleiben, wie sie sind.",
+                        log?.Report(Loc.F($"BepInEx war schon da oder wird von anderen Mods benutzt: {keptLoader} seiner Dateien bleiben, wie sie sind.",
                             $"BepInEx was there already or is used by other mods: {keptLoader} of its files stay as they are."));
                     if (keptForeign > 0)
-                        log?.Report(Loc.T($"{keptForeign} Dokument(e) oder Bild(er) gleichen Namens lagen schon im Spielordner und gehören nicht zur Mod: Sie bleiben, wie sie sind.",
+                        log?.Report(Loc.F($"{keptForeign} Dokument(e) oder Bild(er) gleichen Namens lagen schon im Spielordner und gehören nicht zur Mod: Sie bleiben, wie sie sind.",
                             $"{keptForeign} document(s) or picture(s) of the same name were in the game folder already and are not the mod's: they stay as they are."));
                     record.Version = version ?? VersionOfDll() ?? "?";
-                    var launcher = Loc.T($"Launcher {record.LauncherVersion}", $"launcher {record.LauncherVersion}");
+                    var launcher = Loc.F($"Launcher {record.LauncherVersion}", $"launcher {record.LauncherVersion}");
                     record.AddHistory(oldVersion == null
-                        ? Loc.T($"{record.Version} installiert ({launcher})", $"installed {record.Version} ({launcher})")
-                        : Loc.T($"{oldVersion} → {record.Version} ({launcher})", $"{oldVersion} → {record.Version} ({launcher})"));
+                        ? Loc.F($"{record.Version} installiert ({launcher})", $"installed {record.Version} ({launcher})")
+                        : Loc.F($"{oldVersion} → {record.Version} ({launcher})", $"{oldVersion} → {record.Version} ({launcher})"));
                     tx.BeforeWrite(InstallRecord.JsonFile);
                     record.WriteJson(Game);
                     tx.BeforeWrite(InstallRecord.TextFile);
                     record.WriteText(Game, Launcher.PosterFolder.Current(Game));
                     tx.Commit();
-                    log?.Report(Loc.T($"ShipbreakerVR {record.Version} ist installiert. Dokumentation: {InstallRecord.TextFile}",
+                    log?.Report(Loc.F($"ShipbreakerVR {record.Version} ist installiert. Dokumentation: {InstallRecord.TextFile}",
                         $"ShipbreakerVR {record.Version} is installed. Record: {InstallRecord.TextFile}"));
                 }
                 catch (Exception)
@@ -342,7 +342,7 @@ namespace ShipbreakerVR.Launcher
             try
             {
                 var record = ReadRecord(out var dropped);
-                if (dropped > 0) log?.Report(Loc.T($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
+                if (dropped > 0) log?.Report(Loc.F($"{dropped} Einträge der Installationsdokumentation nennen keinen Ort der Mod und werden übergangen.",
                     $"{dropped} entries of the installation record name no place of the mod and are passed over."));
                 RemoveFiles(tx, removeSettings, log, record, OtherBepInExMods() || record?.BepInExBefore == true);
                 tx.Commit();

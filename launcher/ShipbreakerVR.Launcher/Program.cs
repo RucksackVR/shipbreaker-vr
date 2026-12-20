@@ -10,9 +10,11 @@ namespace ShipbreakerVR.Launcher
         [STAThread]
         private static void Main(string[] args)
         {
-            Loc.German = Settings.Load().Get("Language") == "de";
-            if (args.Contains("--english")) Loc.German = false;
-            if (args.Contains("--german")) Loc.German = true;
+            Loc.Current = Loc.FromCode(Settings.Load().Get("Language"));
+            if (args.Contains("--english")) Loc.Current = Language.English;
+            if (args.Contains("--german")) Loc.Current = Language.German;
+            var chosen = args.LastOrDefault(a => a.StartsWith("--language=", StringComparison.OrdinalIgnoreCase));
+            if (chosen != null) Loc.Current = Loc.FromCode(chosen.Substring("--language=".Length));
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -25,7 +27,8 @@ namespace ShipbreakerVR.Launcher
                 Application.Run(form);
                 if (!form.LanguageChanged) break;
                 bounds = form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds;
-                args = args.Where(a => a != SelfUpdater.AfterUpdateArgument && a != "--english" && a != "--german").ToArray();
+                args = args.Where(a => a != SelfUpdater.AfterUpdateArgument && a != "--english" && a != "--german"
+                    && !a.StartsWith("--language=", StringComparison.OrdinalIgnoreCase)).ToArray();
             }
         }
     }

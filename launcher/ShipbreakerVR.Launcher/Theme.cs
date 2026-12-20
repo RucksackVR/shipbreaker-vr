@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Text;
 using System.IO;
@@ -25,9 +26,25 @@ namespace ShipbreakerVR.Launcher
         public static readonly Color ButtonBorder = Color.FromArgb(62, 69, 80);
         public static readonly Color Warning = Color.FromArgb(255, 150, 70);
 
-        public static readonly Font Body = new Font("Segoe UI", 9.5f);
-        public static readonly Font BodyBold = new Font("Segoe UI Semibold", 10f);
-        public static readonly Font Small = new Font("Segoe UI", 8.5f);
+        public static Font Body => Ui(9.5f);
+        public static Font BodyBold => Ui(10f, semibold: true);
+        public static Font Small => Ui(8.5f);
+
+        // The window's typeface: Segoe UI, for Chinese Microsoft YaHei UI (Segoe UI would take the characters from
+        // several fonts, some of them Japanese). One font per size and language, kept for the life of the program.
+        private static readonly Dictionary<(Language, float, bool), Font> uiFonts = new Dictionary<(Language, float, bool), Font>();
+
+        public static Font Ui(float size, bool semibold = false)
+        {
+            var key = (Loc.Current, size, semibold);
+            if (!uiFonts.TryGetValue(key, out var font))
+            {
+                var chinese = Loc.Current == Language.Chinese;
+                var family = chinese ? "Microsoft YaHei UI" : semibold ? "Segoe UI Semibold" : "Segoe UI";
+                uiFonts[key] = font = new Font(family, size, chinese && semibold ? FontStyle.Bold : FontStyle.Regular);
+            }
+            return font;
+        }
 
         private static readonly PrivateFontCollection fonts = new PrivateFontCollection();
         private static FontFamily bold, semiBold;
@@ -78,7 +95,8 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
-        // Text with wide letter spacing, like the title card.
+        // Text with wide letter spacing, like the title card. The title card's typeface has no Chinese characters: those
+        // come from Microsoft YaHei, a little smaller and on the same baseline.
         public static void DrawSpaced(Graphics g, string text, Font font, Color color, float x, float y, float spacing)
         {
             using (var brush = new SolidBrush(color))
@@ -88,8 +106,9 @@ namespace ShipbreakerVR.Launcher
                 foreach (var c in text)
                 {
                     var s = c.ToString();
-                    g.DrawString(s, font, brush, x, y, format);
-                    x += g.MeasureString(s, font, PointF.Empty, format).Width + spacing;
+                    var (f, dy) = FontFor(g, c, font);
+                    g.DrawString(s, f, brush, x, y + dy, format);
+                    x += g.MeasureString(s, f, PointF.Empty, format).Width + spacing;
                 }
             }
         }
@@ -100,9 +119,29 @@ namespace ShipbreakerVR.Launcher
             {
                 format.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
                 float width = 0;
-                foreach (var c in text) width += g.MeasureString(c.ToString(), font, PointF.Empty, format).Width + spacing;
+                foreach (var c in text) width += g.MeasureString(c.ToString(), FontFor(g, c, font).font, PointF.Empty, format).Width + spacing;
                 return Math.Max(0, width - spacing);
             }
+        }
+
+        internal static bool IsWide(char c) => c >= '\u2E80' && !(c >= '\uFF61' && c <= '\uFFDC');
+
+        private static readonly Dictionary<(float, FontStyle), Font> wideFonts = new Dictionary<(float, FontStyle), Font>();
+
+        private static (Font font, float dy) FontFor(Graphics g, char c, Font font)
+        {
+            if (!IsWide(c)) return (font, 0);
+            var key = (font.SizeInPoints, font.Style);
+            if (!wideFonts.TryGetValue(key, out var wide))
+                wideFonts[key] = wide = new Font("Microsoft YaHei UI", font.SizeInPoints * 0.82f, FontStyle.Bold, GraphicsUnit.Point);
+            return (wide, Ascent(g, font) - Ascent(g, wide));
+        }
+
+        private static float Ascent(Graphics g, Font font)
+        {
+            var family = font.FontFamily;
+            var style = family.IsStyleAvailable(font.Style) ? font.Style : family.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : FontStyle.Bold;
+            return font.GetHeight(g) * family.GetCellAscent(style) / family.GetLineSpacing(style);
         }
 
         // Dark scroll bars on a control (Windows 10 1809 and later; ignored elsewhere).

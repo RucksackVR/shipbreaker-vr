@@ -288,10 +288,11 @@ namespace ShipbreakerVR.Launcher
         private readonly Font versionFont = Theme.Display(10f);
         private readonly Font languageFont = Theme.Display(10.5f);
         private bool languageHover;
-        private const int FlagWidth = 34, FlagHeight = 20;
+        public const int FlagWidth = 34, FlagHeight = 20;
 
-        // The language switch at the top right: the flag of the language in use, a click changes it.
-        public bool German { get; set; }
+        // The language switch at the top right: the flag of the language in use, a click opens the language menu.
+        public Language Language { get; set; }
+        public Rectangle LanguageBounds => LanguageArea();
         public bool LanguageEnabled { get; set; } = true;
         public event EventHandler LanguageClicked;
 
@@ -376,14 +377,14 @@ namespace ShipbreakerVR.Launcher
             }
         }
 
-        private string LanguageName => German ? "DEUTSCH" : "ENGLISH";
+        private string LanguageName => Loc.Of(Language).Name.ToUpperInvariant();
 
         private Rectangle LanguageArea()
         {
             using (var g = CreateGraphics())
             {
                 var textWidth = (int)Math.Ceiling(Theme.MeasureSpaced(g, LanguageName, languageFont, 1.5f));
-                var width = 10 + textWidth + 10 + FlagWidth + 8;
+                var width = 10 + textWidth + 10 + FlagWidth + 8 + 14;
                 return new Rectangle(ClientSize.Width - 18 - width, 14, width, FlagHeight + 12);
             }
         }
@@ -394,9 +395,75 @@ namespace ShipbreakerVR.Launcher
             using (var back = new SolidBrush(Color.FromArgb(languageHover && LanguageEnabled ? 200 : 140, Theme.Background))) g.FillRectangle(back, area);
             using (var pen = new Pen(languageHover && LanguageEnabled ? Theme.Accent : Color.FromArgb(90, 255, 255, 255))) g.DrawRectangle(pen, area.X, area.Y, area.Width - 1, area.Height - 1);
             Theme.DrawSpaced(g, LanguageName, languageFont, LanguageEnabled ? Theme.Text : Theme.Muted, area.X + 10, area.Y + 7, 1.5f);
-            var flag = new Rectangle(area.Right - 8 - FlagWidth, area.Y + 6, FlagWidth, FlagHeight);
-            if (German) DrawGermanFlag(g, flag); else DrawUnionFlag(g, flag);
-            using (var edge = new Pen(Color.FromArgb(80, 0, 0, 0))) g.DrawRectangle(edge, flag);
+            var flag = new Rectangle(area.Right - 8 - 14 - FlagWidth, area.Y + 6, FlagWidth, FlagHeight);
+            DrawFlag(g, flag, Language);
+            // A small arrow: the click opens a menu.
+            var cx = area.Right - 13f;
+            var cy = area.Y + area.Height / 2f + 1;
+            using (var arrow = new SolidBrush(LanguageEnabled ? Theme.Text : Theme.Muted))
+                g.FillPolygon(arrow, new[] { new PointF(cx - 4, cy - 2), new PointF(cx + 4, cy - 2), new PointF(cx, cy + 3) });
+        }
+
+        public static void DrawFlag(Graphics g, Rectangle r, Language language)
+        {
+            switch (language)
+            {
+                case Language.German: DrawGermanFlag(g, r); break;
+                case Language.French: DrawTricolore(g, r, Color.FromArgb(0, 35, 149), Color.White, Color.FromArgb(237, 41, 57)); break;
+                case Language.Italian: DrawTricolore(g, r, Color.FromArgb(0, 140, 69), Color.FromArgb(244, 245, 240), Color.FromArgb(205, 33, 42)); break;
+                case Language.Chinese: DrawChineseFlag(g, r); break;
+                default: DrawUnionFlag(g, r); break;
+            }
+            using (var edge = new Pen(Color.FromArgb(80, 0, 0, 0))) g.DrawRectangle(edge, r);
+        }
+
+        public static Bitmap FlagImage(Language language)
+        {
+            var image = new Bitmap(FlagWidth + 1, FlagHeight + 1);
+            using (var g = Graphics.FromImage(image))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                DrawFlag(g, new Rectangle(0, 0, FlagWidth, FlagHeight), language);
+            }
+            return image;
+        }
+
+        // Three upright bands (France, Italy).
+        private static void DrawTricolore(Graphics g, Rectangle r, Color left, Color middle, Color right)
+        {
+            var band = r.Width / 3f;
+            using (var a = new SolidBrush(left)) g.FillRectangle(a, r.X, r.Y, band, r.Height);
+            using (var b = new SolidBrush(middle)) g.FillRectangle(b, r.X + band, r.Y, band, r.Height);
+            using (var c = new SolidBrush(right)) g.FillRectangle(c, r.X + 2 * band, r.Y, r.Width - 2 * band, r.Height);
+        }
+
+        // Red with one large and four small yellow stars in the upper left, on the flag's 30 × 20 grid.
+        private static void DrawChineseFlag(Graphics g, Rectangle r)
+        {
+            using (var red = new SolidBrush(Color.FromArgb(238, 28, 37))) g.FillRectangle(red, r);
+            var unit = r.Height / 20f;
+            using (var yellow = new SolidBrush(Color.FromArgb(255, 255, 0)))
+            {
+                Star(g, yellow, r.X + 5 * unit, r.Y + 5 * unit, 3 * unit, -90);
+                foreach (var (x, y) in new[] { (10f, 2f), (12f, 4f), (12f, 7f), (10f, 9f) })
+                {
+                    // The small stars point at the large one.
+                    var toward = (float)(Math.Atan2(5 - y, 5 - x) * 180 / Math.PI);
+                    Star(g, yellow, r.X + x * unit, r.Y + y * unit, 1.1f * unit, toward);
+                }
+            }
+        }
+
+        private static void Star(Graphics g, Brush brush, float cx, float cy, float radius, float pointDegrees)
+        {
+            var points = new PointF[10];
+            for (var i = 0; i < 10; i++)
+            {
+                var angle = (pointDegrees + i * 36) * Math.PI / 180;
+                var length = i % 2 == 0 ? radius : radius * 0.382f;
+                points[i] = new PointF(cx + (float)(Math.Cos(angle) * length), cy + (float)(Math.Sin(angle) * length));
+            }
+            g.FillPolygon(brush, points);
         }
 
         private static void DrawGermanFlag(Graphics g, Rectangle r)
@@ -501,6 +568,42 @@ namespace ShipbreakerVR.Launcher
         {
             if (disposing) picture?.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    // The dark look for the language menu: the window's colours, a yellow bar and yellow text on the language in use.
+    internal sealed class DarkMenuRenderer : ToolStripRenderer
+    {
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using (var back = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(back, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using (var pen = new Pen(Theme.ButtonBorder)) e.Graphics.DrawRectangle(pen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+        }
+
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            var r = new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+            if (e.Item.Selected) using (var hover = new SolidBrush(Theme.ButtonHover)) e.Graphics.FillRectangle(hover, r);
+            if (e.Item is ToolStripMenuItem item && item.Checked)
+                using (var bar = new SolidBrush(Theme.Accent)) e.Graphics.FillRectangle(bar, 2, 3, 3, e.Item.Height - 6);
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            // The flag stays visible; the bar on the left marks the language in use.
+            if (e.Image != null) e.Graphics.DrawImage(e.Image, e.ImageRectangle);
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item is ToolStripMenuItem item && item.Checked ? Theme.Accent : Theme.Text;
+            base.OnRenderItemText(e);
         }
     }
 }

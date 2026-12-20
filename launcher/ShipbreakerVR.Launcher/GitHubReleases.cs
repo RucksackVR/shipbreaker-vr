@@ -68,7 +68,7 @@ namespace ShipbreakerVR.Launcher
             using (var response = await Http.GetAsync(url, cancel).ConfigureAwait(false))
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
-                    throw new LauncherException(Loc.T($"Das Repository {repo} wurde nicht gefunden.", $"Repository {repo} was not found."));
+                    throw new LauncherException(Loc.F($"Das Repository {repo} wurde nicht gefunden.", $"Repository {repo} was not found."));
                 if ((int)response.StatusCode == 403 || (int)response.StatusCode == 429)
                     throw new LauncherException(Loc.T("GitHub lässt gerade keine weiteren Abfragen zu (Limit pro Stunde). Bitte später erneut versuchen.",
                         "GitHub allows no more requests right now (hourly limit). Please try again later."));
