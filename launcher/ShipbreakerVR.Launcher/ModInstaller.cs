@@ -32,7 +32,7 @@ namespace ShipbreakerVR.Launcher
     // %USERPROFILE%\AppData\LocalLow\Blackbird Interactive). An update is a removal plus an installation in one step:
     // if anything fails, the game folder is put back as it was.
     //
-    // Safety comes first (Raik, 2026-12-19: "there must be no way to delete a Windows system file by accident", and
+    // Safety comes first ("there must be no way to delete a Windows system file by accident", and
     // nothing other mods use). Which paths may be touched at all is decided in one place, GamePaths, and enforced by
     // FileTransaction for every single step: only the mod's own places inside the game folder, never through a link.
     // A release ZIP with a file anywhere else is refused before anything changes; entries of the installation record
