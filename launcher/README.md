@@ -145,7 +145,7 @@ local testing. The game's logo is not used, only its name in the launcher's own 
 
 ## Licenses and disclaimer
 
-A small link at the bottom of the window ("Licenses and disclaimer") opens a window with every license that matters
+A button framed in yellow at the bottom of the window ("Licenses and disclaimer") opens a window with every license that matters
 for launcher and mod, built into the exe from the repository at build time, so the exe handed on alone carries them:
 
 - ShipbreakerVR (mod and launcher): `LICENSE` (MIT), `DISCLAIMER.md`, the trademark notice;

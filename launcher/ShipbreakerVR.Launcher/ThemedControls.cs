@@ -15,6 +15,12 @@ namespace ShipbreakerVR.Launcher
 
         public bool Primary { get; set; }
 
+        // A yellow frame and yellow text on the dark button: stands out without being an action like the yellow ones.
+        public bool Outlined { get; set; }
+
+        // Draws a small page with lines in front of the text (the licenses button).
+        public bool DocumentIcon { get; set; }
+
         // Shows a circular arrow instead of its text (the text stays as the accessible name).
         public bool RefreshIcon { get; set; }
 
@@ -34,7 +40,7 @@ namespace ShipbreakerVR.Launcher
         {
             if (RefreshIcon) return new Size(40, 34);
             using (var g = CreateGraphics())
-                return new Size((int)Math.Ceiling(Theme.MeasureSpaced(g, Text.ToUpperInvariant(), Font, Spacing)) + 36, 34);
+                return new Size((int)Math.Ceiling(Theme.MeasureSpaced(g, Text.ToUpperInvariant(), Font, Spacing)) + 36 + (DocumentIcon ? 22 : 0), 34);
         }
 
         protected override void OnTextChanged(EventArgs e)
@@ -60,6 +66,7 @@ namespace ShipbreakerVR.Launcher
             Color fill, border, text;
             if (!Enabled) { fill = Theme.Panel; border = Theme.PanelBorder; text = Color.FromArgb(90, 96, 104); }
             else if (Primary) { fill = hover ? Theme.AccentHover : Theme.Accent; border = fill; text = Theme.AccentText; }
+            else if (Outlined) { fill = hover ? Theme.ButtonHover : Theme.Button; border = Theme.Accent; text = hover ? Theme.AccentHover : Theme.Accent; }
             else { fill = hover ? Theme.ButtonHover : Theme.Button; border = hover ? Theme.Accent : Theme.ButtonBorder; text = Theme.Text; }
             if (pressed && Enabled) fill = ControlPaint.Dark(fill, 0.05f);
 
@@ -84,7 +91,25 @@ namespace ShipbreakerVR.Launcher
             var label = Text.ToUpperInvariant();
             var width = Theme.MeasureSpaced(g, label, Font, Spacing);
             var height = g.MeasureString(label, Font, PointF.Empty, StringFormat.GenericTypographic).Height;
-            Theme.DrawSpaced(g, label, Font, text, (Width - width) / 2f, (Height - height) / 2f + 1, Spacing);
+            var icon = DocumentIcon ? 22f : 0f;
+            var x = (Width - width - icon) / 2f;
+            if (DocumentIcon) DrawDocument(g, text, x, Height / 2f);
+            Theme.DrawSpaced(g, label, Font, text, x + icon, (Height - height) / 2f + 1, Spacing);
+        }
+
+        // A page with a folded corner and three lines, 12 x 15 px, its left edge at x.
+        private static void DrawDocument(Graphics g, Color color, float x, float cy)
+        {
+            var top = cy - 7.5f;
+            using (var pen = new Pen(color, 1.5f) { LineJoin = LineJoin.Round })
+            {
+                g.DrawLines(pen, new[]
+                {
+                    new PointF(x + 8, top), new PointF(x, top), new PointF(x, top + 15), new PointF(x + 12, top + 15),
+                    new PointF(x + 12, top + 4), new PointF(x + 8, top), new PointF(x + 8, top + 4), new PointF(x + 12, top + 4),
+                });
+                for (var i = 0; i < 3; i++) g.DrawLine(pen, x + 3, top + 7 + i * 2.6f, x + 9, top + 7 + i * 2.6f);
+            }
         }
 
         // A circular arrow turning clockwise, like a browser's refresh button.

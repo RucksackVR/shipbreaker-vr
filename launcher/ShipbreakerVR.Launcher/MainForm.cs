@@ -97,21 +97,17 @@ namespace ShipbreakerVR.Launcher
             // The rest scrolls when the window is lower than its content (laptops, large Windows scaling); on a big
             // enough window the log takes the room that is left.
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0), BackColor = Theme.Background };
-            var root = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(24, 8, 24, 12), Margin = new Padding(0), BackColor = Theme.Background };
+            var root = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(24, 8, 24, 6), Margin = new Padding(0), BackColor = Theme.Background };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             scroll.Controls.Add(root);
             Theme.DarkScrollBars(scroll);
             outer.Controls.Add(scroll);
 
-            // A small link at the bottom, outside the scrolling part: every license of launcher and mod, and the disclaimer.
-            var licensesLink = new LinkLabel
-            {
-                Text = Loc.T("Lizenzen und Haftungsausschluss", "Licenses and disclaimer"),
-                AutoSize = true, Font = Theme.Small, Margin = new Padding(24, 4, 24, 8),
-                LinkColor = Theme.Muted, ActiveLinkColor = Theme.Accent, VisitedLinkColor = Theme.Muted, LinkBehavior = LinkBehavior.HoverUnderline,
-            };
-            licensesLink.LinkClicked += (s, e) => ShowLicenses();
-            outer.Controls.Add(licensesLink);
+            // A button at the bottom, outside the scrolling part, framed in yellow so it is seen: every license of
+            // launcher and mod, and the disclaimer.
+            var licensesButton = new FlatButton { Outlined = true, DocumentIcon = true, Margin = new Padding(24, 0, 24, 6) };
+            Setup(licensesButton, Loc.T("Lizenzen und Haftungsausschluss", "Licenses and disclaimer"), (s, e) => ShowLicenses());
+            outer.Controls.Add(licensesButton);
             outer.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
             outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
