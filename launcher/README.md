@@ -143,6 +143,27 @@ No picture is built into the exe. A screenshot of the game shows the game's asse
 or a release without clearing that first (see "No game files" in `CLAUDE.md`); the file next to the exe is meant for
 local testing. The game's logo is not used, only its name in the launcher's own typeface.
 
+## Licenses and disclaimer
+
+A small link at the bottom of the window ("Licenses and disclaimer") opens a window with every license that matters
+for launcher and mod, built into the exe from the repository at build time, so the exe handed on alone carries them:
+
+- ShipbreakerVR (mod and launcher): `LICENSE` (MIT), `DISCLAIMER.md`, the trademark notice;
+- built into the launcher: the Rajdhani typeface's SIL Open Font License (it asks for its text to be easy to see);
+- installed with the mod: `THIRD-PARTY-NOTICES.md` and every file of `licenses/` (a new file there shows up by itself;
+  a test checks that none is missing). When the mod is installed, a button opens its license folder in the game folder.
+
+Markdown files are shown as running text (paragraphs joined, tables as blocks). Before the first installation the
+disclaimer is shown to be agreed to; `DisclaimerAccepted` in `settings.ini` holds a fingerprint of its text, so a
+changed disclaimer is asked for once more. The release ZIP also puts `THIRD-PARTY-NOTICES.md` into the mod's
+`licenses` folder (`tools/build-release.sh`), so it is there even when another file of that name in the game folder
+is left alone.
+
+## Icon
+
+The exe and every window carry the RucksackVR backpack (`RucksackVR.ico`, 16 to 256 px, made from the channel's
+profile sketch with a transparent background).
+
 ## Building and testing
 
 ```

@@ -616,4 +616,48 @@ namespace ShipbreakerVR.Launcher.Tests
             Assert.True(GameLocator.IsAllowedGameFolder(@"G:\SteamLibrary\steamapps\common\Hardspace Shipbreaker"));
         }
     }
+
+    public class LicenseTests
+    {
+        // Every license text of the repository's licenses folder, the license and the disclaimer are in the exe, each
+        // with a text of its own in the licenses window; the font's license is there too.
+        [Fact]
+        public void EveryLicenseOfTheRepositoryIsBuiltIn()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !(File.Exists(Path.Combine(dir.FullName, "LICENSE")) && Directory.Exists(Path.Combine(dir.FullName, "licenses")))) dir = dir.Parent;
+            Assert.NotNull(dir);
+            var entries = LicenseTexts.All().Where(e => !e.IsHeader).ToList();
+            Assert.All(entries, e => Assert.False(string.IsNullOrWhiteSpace(e.Text), e.Title));
+            var texts = entries.Select(e => e.Text.Replace("\r\n", "\n")).ToList();
+            foreach (var file in Directory.GetFiles(Path.Combine(dir.FullName, "licenses")).Concat(new[]
+                     {
+                         Path.Combine(dir.FullName, "LICENSE"), Path.Combine(dir.FullName, "DISCLAIMER.md"), Path.Combine(dir.FullName, "THIRD-PARTY-NOTICES.md"),
+                         Path.Combine(dir.FullName, @"launcher\ShipbreakerVR.Launcher\Fonts\Rajdhani-OFL.txt"),
+                     }))
+            {
+                var text = File.ReadAllText(file);
+                if (file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) text = LicenseTexts.Prose(text);
+                text = text.Replace("\r\n", "\n");
+                Assert.True(texts.Contains(text), Path.GetFileName(file));
+            }
+            Assert.False(string.IsNullOrEmpty(LicenseTexts.DisclaimerStamp));
+        }
+
+        [Theory]
+        [InlineData("BepInEx-MIT.txt", "BepInEx (MIT)")]
+        [InlineData("UnityDoorstop-LGPL-2.1.txt", "UnityDoorstop (LGPL-2.1)")]
+        [InlineData("OpenXR-SDK-Apache-2.0.txt", "Khronos OpenXR Loader (Apache-2.0)")]
+        [InlineData("Mono.Cecil-MIT.txt", "Mono.Cecil (MIT)")]
+        public void NamesLicenseFiles(string file, string title) => Assert.Equal(title, LicenseTexts.TitleOf(file));
+
+        [Fact]
+        public void JoinsMarkdownParagraphs()
+        {
+            var text = LicenseTexts.Prose("### 1. Title\nfirst half\nsecond half\n\n- item one\n  goes on\n- **two**\n\n| a | b |\n|---|---|\n");
+            Assert.Equal("1. Title\r\nfirst half second half\r\n\r\n- item one goes on\r\n- two\r\n", text);
+            var table = LicenseTexts.Prose("| Name | `File` |\n|---|---|\n| BepInEx | `core\\x.dll` |\n");
+            Assert.Equal("• BepInEx\r\n    File: core\\x.dll\r\n", table);
+        }
+    }
 }

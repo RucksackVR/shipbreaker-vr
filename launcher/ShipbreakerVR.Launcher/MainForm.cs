@@ -73,7 +73,7 @@ namespace ShipbreakerVR.Launcher
             Text = $"ShipbreakerVR Launcher {SelfUpdater.Current}";
             Theme.Apply(this);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(960, 960);
+            ClientSize = new Size(960, 990);
             MinimumSize = new Size(860, 480);
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
@@ -89,8 +89,7 @@ namespace ShipbreakerVR.Launcher
             // The trademark notice, in small print right under the header's stripes.
             var trademark = new Label
             {
-                Text = Loc.T("Hardspace: Shipbreaker ist eine Marke von Blackbird Interactive. ShipbreakerVR ist eine inoffizielle Fan-Mod und steht in keiner Verbindung zu Blackbird Interactive; sie wird von Blackbird Interactive weder unterstützt noch geprüft.",
-                    "Hardspace: Shipbreaker is a trademark of Blackbird Interactive. ShipbreakerVR is an unofficial fan mod and is not affiliated with, endorsed or reviewed by Blackbird Interactive."),
+                Text = LicenseTexts.Trademark,
                 AutoSize = true, MaximumSize = new Size(TextWidth + 40, 0), ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(24, 6, 24, 0),
             };
             outer.Controls.Add(trademark);
@@ -98,14 +97,25 @@ namespace ShipbreakerVR.Launcher
             // The rest scrolls when the window is lower than its content (laptops, large Windows scaling); on a big
             // enough window the log takes the room that is left.
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0), BackColor = Theme.Background };
-            var root = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(24, 8, 24, 20), Margin = new Padding(0), BackColor = Theme.Background };
+            var root = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(24, 8, 24, 12), Margin = new Padding(0), BackColor = Theme.Background };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             scroll.Controls.Add(root);
             Theme.DarkScrollBars(scroll);
             outer.Controls.Add(scroll);
+
+            // A small link at the bottom, outside the scrolling part: every license of launcher and mod, and the disclaimer.
+            var licensesLink = new LinkLabel
+            {
+                Text = Loc.T("Lizenzen und Haftungsausschluss", "Licenses and disclaimer"),
+                AutoSize = true, Font = Theme.Small, Margin = new Padding(24, 4, 24, 8),
+                LinkColor = Theme.Muted, ActiveLinkColor = Theme.Accent, VisitedLinkColor = Theme.Muted, LinkBehavior = LinkBehavior.HoverUnderline,
+            };
+            licensesLink.LinkClicked += (s, e) => ShowLicenses();
+            outer.Controls.Add(licensesLink);
             outer.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
             outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             void FitRoot()
             {
                 var width = scroll.ClientSize.Width;
@@ -214,7 +224,7 @@ namespace ShipbreakerVR.Launcher
             progress.Dock = DockStyle.Fill;
             progress.Margin = new Padding(0, 0, 0, 8);
             root.Controls.Add(progress);
-            var logFrame = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Field, Padding = new Padding(12, 8, 6, 8), Margin = new Padding(0), MinimumSize = new Size(0, 120) };
+            var logFrame = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Field, Padding = new Padding(12, 8, 6, 8), Margin = new Padding(0), MinimumSize = new Size(0, 96) };
             logBox.Multiline = true;
             logBox.ReadOnly = true;
             logBox.ScrollBars = ScrollBars.Vertical;
@@ -606,11 +616,30 @@ namespace ShipbreakerVR.Launcher
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
         }
 
+        private void ShowLicenses()
+        {
+            using (var dialog = new LicensesForm(game)) dialog.ShowDialog(this);
+        }
+
+        // Before the first installation (and once more after the disclaimer has changed) it is shown to be agreed to.
+        private bool ConfirmDisclaimer()
+        {
+            var stamp = LicenseTexts.DisclaimerStamp;
+            if (settings.Get("DisclaimerAccepted") == stamp) return true;
+            using (var dialog = new DisclaimerDialog())
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+            }
+            settings.Set("DisclaimerAccepted", stamp);
+            Log(Loc.T("Haftungsausschluss bestätigt.", "Disclaimer agreed to."));
+            return true;
+        }
+
         private void InstallSelected() => InstallFile(SelectedFile);
 
         private async void InstallFile(ReleaseFile file)
         {
-            if (file == null || game == null || !ConfirmDeveloperBuild()) return;
+            if (file == null || game == null || !ConfirmDeveloperBuild() || !ConfirmDisclaimer()) return;
             await RunBusy(async () =>
             {
                 var zip = Path.Combine(LauncherConfig.DownloadFolder, file.Asset.Name);
@@ -641,7 +670,7 @@ namespace ShipbreakerVR.Launcher
 
         private async void InstallZip()
         {
-            if (game == null || !ConfirmDeveloperBuild()) return;
+            if (game == null || !ConfirmDeveloperBuild() || !ConfirmDisclaimer()) return;
             string zip;
             using (var dialog = new OpenFileDialog { Filter = "ShipbreakerVR ZIP|*.zip", Title = Loc.T("Release-ZIP wählen", "Choose release ZIP") })
             {

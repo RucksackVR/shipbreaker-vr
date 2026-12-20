@@ -132,8 +132,26 @@ namespace ShipbreakerVR.Launcher
             catch (Exception) { }
         }
 
+        // The RucksackVR backpack in the title bar of every window (the exe's own icon is set in the project file).
+        private static Icon appIcon;
+        public static Icon AppIcon
+        {
+            get
+            {
+                if (appIcon != null) return appIcon;
+                try
+                {
+                    using (var stream = typeof(Theme).Assembly.GetManifestResourceStream("RucksackVR.ico"))
+                        if (stream != null) appIcon = new Icon(stream);
+                }
+                catch (Exception) { }
+                return appIcon;
+            }
+        }
+
         public static void Apply(Form form)
         {
+            if (AppIcon != null) form.Icon = AppIcon;
             form.BackColor = Background;
             form.ForeColor = Text;
             form.Font = Body;

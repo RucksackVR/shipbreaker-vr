@@ -14,6 +14,7 @@
     <Nullable>disable</Nullable>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>RucksackVR.ico</ApplicationIcon>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
@@ -23,6 +24,11 @@
     <!-- Rajdhani (SIL Open Font License 1.1, Fonts/Rajdhani-OFL.txt), the typeface of the mod's title card -->
     <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fonts\Rajdhani-OFL.txt" LogicalName="Fonts/%(Filename)%(Extension)" />
+    <!-- The licenses window (Licenses.cs): the license of mod and launcher, the disclaimer and every license text the
+         release ZIP installs, straight from the repository, so the exe on its own carries them all. -->
+    <EmbeddedResource Include="..\..\LICENSE;..\..\DISCLAIMER.md;..\..\THIRD-PARTY-NOTICES.md;..\..\licenses\*" LogicalName="Licenses/%(Filename)%(Extension)" />
+    <!-- The RucksackVR backpack: the exe's icon and the windows' title bar icon. -->
+    <EmbeddedResource Include="RucksackVR.ico" LogicalName="RucksackVR.ico" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
