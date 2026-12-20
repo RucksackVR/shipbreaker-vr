@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -13,8 +13,8 @@ namespace ShipbreakerVR.Launcher
     internal sealed class LauncherConfig
     {
         // TODO(repo move): set the final repositories here once the new organization is set up.
-        public const string DefaultModRepo = "marczahn/shipbreaker-vr";
-        public const string DefaultLauncherRepo = "marczahn/shipbreaker-vr";
+        public const string DefaultModRepo = "RucksackVR/shipbreaker-vr";
+        public const string DefaultLauncherRepo = "RucksackVR/shipbreaker-vr";
 
         public const string LauncherAsset = "ShipbreakerVR-Launcher.exe";
         // A launcher release's tag: launcher-v<version>.
