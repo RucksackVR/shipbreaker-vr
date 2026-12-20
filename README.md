@@ -252,8 +252,9 @@ The ones you are most likely to need:
 
 - **Center view:** puts the view and the menus in front of you again.
 - **Render resolution:** how sharp the picture is. Lower it if the game stutters.
-- **Alternate eyes:** draws only one eye per picture, the left and the right in turn, which makes the bay run much
-  smoother on most processors. Switch it off (or press F11) if fast movements flicker too much for you.
+- **Alternate eyes:** off by default. Draws only one eye per picture, the left and the right in turn, which makes the
+  bay run much smoother on a slow processor, but fast movements can flicker a little. Switch it on (or press F11) if the bay
+  stutters.
 - **Station resolution:** the same for the station between shifts, which is harder on the graphics card.
 - **Turning:** *Smooth* or *Snap* (in steps, easier on the stomach); the row below it sets the speed in degrees per
   second or the step in degrees.
@@ -335,7 +336,7 @@ The render resolution is probably set too high and the graphics card runs out of
 in the VR options back to 1.0.
 
 ### The game stutters or the picture smears when I move
-Leave **Alternate eyes** and **Share work between eyes** on in the VR options. In the bay the processor is usually the
+Leave **Share work between eyes** on in the VR options, and try **Alternate eyes** on. In the bay the processor is usually the
 limit, not the graphics card; there a lower refresh rate for the headset in your VR app (72 or 80 Hz instead of 90)
 helps more than a lower resolution. Otherwise lower **Render resolution** in the VR options, and leave **Ambient
 occlusion** on Low or switch it off. In the game's own graphics settings, a lower quality level helps too.

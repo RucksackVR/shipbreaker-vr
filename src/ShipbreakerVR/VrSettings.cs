@@ -168,10 +168,11 @@ namespace ShipbreakerVR
                 ("Works out what is in view and draws the shadows once for both eyes instead of once per eye. Saves processor time, most in the bay. Switch it off if objects appear late or are missing at the edge of one eye, or if shadows flicker or differ between the eyes.",
                     "Ermittelt einmal für beide Augen, was im Blickfeld ist, und zeichnet die Schatten nur einmal statt für jedes Auge. Spart Prozessorzeit, am meisten im Dock. Ausschalten, wenn am Rand eines Auges Objekte zu spät erscheinen oder fehlen, oder wenn Schatten flackern oder zwischen den Augen verschieden aussehen."),
                 "Tasten/AugenTeilen (F10) switches it while the game runs.");
-            AlternateEyes = Bind("Rendering", "AugenAbwechselnd", true,
+            // Off by default since 0.35.1 (Raik, 2026-12-21): its flicker on fast things costs more than it saves for most.
+            AlternateEyes = Bind("Rendering", "AugenAbwechselnd", false,
                 ("Draws only one eye per frame, the left and the right in turn; the other eye shows its last image, turned to where you look now. Saves about half of the rendering work on the processor. Fast-moving things (tools, hands, flying parts) can flicker slightly, because the eyes see them at different moments.",
                     "Zeichnet pro Bild nur ein Auge, abwechselnd links und rechts; das andere Auge zeigt sein letztes Bild, gedreht auf die aktuelle Blickrichtung. Spart etwa die Hälfte der Render-Arbeit des Prozessors. Schnell bewegte Dinge (Werkzeug, Hände, fliegende Teile) können leicht flimmern, weil die Augen sie zu verschiedenen Zeitpunkten sehen."),
-                "Switch it off if the flicker bothers you or one eye looks wrong. Tasten/AugenAbwechselnd (F11) switches it while the game runs.");
+                "Off by default. Switch it on if the bay runs too slowly on your processor; off again if the flicker bothers you or one eye looks wrong. Tasten/AugenAbwechselnd (F11) switches it while the game runs.");
             NoVrUnfitEffects = Bind("Bild", "VrUnpassendeEffekteAus", true,
                 "Switch off effects that are wrong in a headset: motion blur, depth of field, lens distortion, chromatic aberration and Panini projection.");
 
