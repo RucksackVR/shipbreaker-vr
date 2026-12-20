@@ -55,6 +55,18 @@ namespace ShipbreakerVR.Launcher.Tests
             var launcher = GitHubReleases.LauncherFiles(releases);
             Assert.Equal("0.2.0", Assert.Single(launcher).Version.ToString());
         }
+
+        [Theory]
+        [InlineData("0.34.0: Bodytracking", "Bodytracking")]
+        [InlineData("a0.32.1: Video killed the radio star. But not the radio.", "Video killed the radio star. But not the radio.")]
+        [InlineData("0.31.5: I can wire anything directly into anything! I'm the Professor! ", "I can wire anything directly into anything! I'm the Professor!")]
+        [InlineData("alpha-v0.29.1: We cant stop here", "We cant stop here")]
+        [InlineData("alpha-v0.27.0-rc2", "")]
+        [InlineData("v0.6.1", "")]
+        [InlineData("0.35.0 \u2013 Magnetstiefel", "Magnetstiefel")]
+        [InlineData("Launcher", "Launcher")]
+        [InlineData(null, "")]
+        public void TakesTheTitleOutOfTheReleaseName(string name, string title) => Assert.Equal(title, GitHubReleases.TitleOf(name));
     }
 
     public class StoreTests

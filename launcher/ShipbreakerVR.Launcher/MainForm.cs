@@ -160,9 +160,11 @@ namespace ShipbreakerVR.Launcher
             versionBox.BackColor = Theme.Field;
             versionBox.ForeColor = Theme.Text;
             versionBox.DrawMode = DrawMode.OwnerDrawFixed;
-            versionBox.ItemHeight = 24;
+            versionBox.ItemHeight = 26;
+            versionBox.MaxDropDownItems = 16;
             versionBox.DrawItem += DrawVersionItem;
-            versionBox.Width = 260;
+            versionBox.DropDown += (s, e) => FitVersionDropDown();
+            versionBox.Width = 470;
             versionBox.Margin = new Padding(0, 2, 16, 0);
             versionBox.SelectedIndexChanged += (s, e) => UpdateButtons();
             prereleaseBox.Text = Loc.T("Testversionen zeigen", "Show test versions");
@@ -255,9 +257,45 @@ namespace ShipbreakerVR.Launcher
             var selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
             using (var back = new SolidBrush(selected ? Theme.ButtonHover : Theme.Field)) e.Graphics.FillRectangle(back, e.Bounds);
             if (e.Index < 0) return;
-            var text = versionBox.Items[e.Index].ToString();
-            TextRenderer.DrawText(e.Graphics, text, versionBox.Font, new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 6, e.Bounds.Height),
-                versionBox.Enabled ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            // Three columns: the version, the release's title, and on the right the marks (latest, test, installed).
+            // The title gets what is left and ends in "…" in the closed box; the open list is wide enough for the whole title.
+            var item = (VersionItem)versionBox.Items[e.Index];
+            const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            var on = versionBox.Enabled;
+            var x = e.Bounds.X + 6;
+            var right = e.Bounds.Right - 6;
+            TextRenderer.DrawText(e.Graphics, item.Version, versionBox.Font, new Rectangle(x, e.Bounds.Y, versionColumn, e.Bounds.Height),
+                on ? Theme.Accent : Theme.Muted, flags);
+            x += versionColumn + 12;
+            if (item.Marks.Length > 0)
+            {
+                var width = TextRenderer.MeasureText(e.Graphics, item.Marks, Theme.Small, Size.Empty, flags).Width;
+                right -= width;
+                TextRenderer.DrawText(e.Graphics, item.Marks, Theme.Small, new Rectangle(right, e.Bounds.Y, width, e.Bounds.Height),
+                    Theme.Muted, flags);
+                right -= 12;
+            }
+            if (item.Title.Length > 0 && right > x)
+                TextRenderer.DrawText(e.Graphics, item.Title, versionBox.Font, new Rectangle(x, e.Bounds.Y, right - x, e.Bounds.Height),
+                    on ? Theme.Text : Theme.Muted, flags | TextFormatFlags.EndEllipsis);
+        }
+
+        private int versionColumn = 40;
+
+        // The open list grows to the widest entry (whole title), at most as wide as the screen allows.
+        private void FitVersionDropDown()
+        {
+            const TextFormatFlags flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            var widest = versionBox.Width;
+            foreach (VersionItem item in versionBox.Items)
+            {
+                var width = 6 + versionColumn + 12 + TextRenderer.MeasureText(item.Title, versionBox.Font, Size.Empty, flags).Width;
+                if (item.Marks.Length > 0) width += 12 + TextRenderer.MeasureText(item.Marks, Theme.Small, Size.Empty, flags).Width;
+                widest = Math.Max(widest, width + 6 + SystemInformation.VerticalScrollBarWidth + 4);
+            }
+            var screen = Screen.FromControl(versionBox).WorkingArea;
+            var left = versionBox.PointToScreen(Point.Empty).X;
+            versionBox.DropDownWidth = Math.Max(versionBox.Width, Math.Min(widest, screen.Right - left - 8));
         }
 
         private static FlowLayoutPanel Stack() =>
@@ -498,8 +536,8 @@ namespace ShipbreakerVR.Launcher
         private sealed class VersionItem
         {
             public ReleaseFile File;
-            public string Label;
-            public override string ToString() => Label;
+            public string Version, Title, Marks;
+            public override string ToString() => Title.Length > 0 ? Version + " · " + Title : Version;
         }
 
         private static bool IsTestVersion(ReleaseFile f) => f.Prerelease || f.Version.Suffix.Length > 0;
@@ -512,12 +550,15 @@ namespace ShipbreakerVR.Launcher
             var newest = shown.FirstOrDefault(f => !IsTestVersion(f)) ?? shown.FirstOrDefault();
             foreach (var f in shown)
             {
-                var label = f.Version.ToString();
-                if (f == newest) label += Loc.T("  (neueste)", "  (latest)");
-                if (IsTestVersion(f)) label += Loc.T("  (Test)", "  (test)");
-                if (status?.Version != null && f.Version.Same(status.Version)) label += Loc.T("  · installiert", "  · installed");
-                versionBox.Items.Add(new VersionItem { File = f, Label = label });
+                var marks = new List<string>();
+                if (f == newest) marks.Add(Loc.T("neueste", "latest"));
+                if (IsTestVersion(f)) marks.Add(Loc.T("Test", "test"));
+                if (status?.Version != null && f.Version.Same(status.Version)) marks.Add(Loc.T("installiert", "installed"));
+                versionBox.Items.Add(new VersionItem { File = f, Version = f.Version.ToString(), Title = f.Title, Marks = string.Join(" · ", marks) });
             }
+            versionColumn = 40;
+            foreach (VersionItem item in versionBox.Items)
+                versionColumn = Math.Max(versionColumn, TextRenderer.MeasureText(item.Version, versionBox.Font).Width);
             var select = versionBox.Items.Cast<VersionItem>().FirstOrDefault(i => previous != null && i.File.Version.Same(previous))
                 ?? versionBox.Items.Cast<VersionItem>().FirstOrDefault(i => i.File == newest);
             if (select != null) versionBox.SelectedItem = select;

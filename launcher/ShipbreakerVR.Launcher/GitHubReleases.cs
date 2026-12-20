@@ -8,6 +8,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -43,6 +44,8 @@ namespace ShipbreakerVR.Launcher
         public GitHubRelease Release { get; set; }
         public GitHubAsset Asset { get; set; }
         public bool Prerelease => Release.Prerelease;
+        // The title chosen for the release, without the version in front ("0.34.0: Bodytracking" → "Bodytracking"); "" if none.
+        public string Title => GitHubReleases.TitleOf(Release.Name);
     }
 
     // Reads releases from GitHub's public API (no account, 60 requests per hour and computer) and downloads assets.
@@ -81,6 +84,14 @@ namespace ShipbreakerVR.Launcher
             using (var stream = new MemoryStream(json))
                 return ((List<GitHubRelease>)serializer.ReadObject(stream)).Where(r => !r.Draft).ToList();
         }
+
+        // A release's name without the version it starts with: "a0.32.1: Video killed …" → "Video killed …",
+        // "alpha-v0.28.3" → "". A name that does not start with a version stays as it is.
+        private static readonly Regex VersionPrefix = new Regex(@"^\s*(?:alpha-?v?|a|v)?\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?\s*(?:[:\-\u2013\u2014]\s*)?",
+            RegexOptions.IgnoreCase);
+
+        public static string TitleOf(string name) =>
+            string.IsNullOrWhiteSpace(name) ? "" : VersionPrefix.Replace(name, "", 1).Trim();
 
         // The mod ZIPs of all releases, newest first.
         public static List<ReleaseFile> ModFiles(IEnumerable<GitHubRelease> releases) =>
