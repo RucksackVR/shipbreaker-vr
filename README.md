@@ -387,7 +387,7 @@ nothing on their own.
 
 This mod is a free fan project, and we want it to stay that way. Please do not sell it, put it behind a paywall or
 otherwise make money with it, and if you share or build on it, please credit
-**[marczahn](https://github.com/marczahn)** and **[Bobmightypirate](https://github.com/Bobmightypirate)**. This is our
+**Stampede** and **[Bobmightypirate](https://github.com/Bobmightypirate)**. This is our
 request to you; the legal terms are in [LICENSE](LICENSE).
 
 ## Thanks
