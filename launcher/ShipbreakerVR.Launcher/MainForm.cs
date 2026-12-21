@@ -343,8 +343,8 @@ namespace ShipbreakerVR.Launcher
             // Under the list: the translations beyond German and English are machine-made. Only a note, not a choice.
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem(Loc.T(
-                "Español, Français, Italiano und 简体中文 sind automatisch übersetzt.\nFehler gefunden? Wir freuen uns über Rückmeldungen.",
-                "Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Feedback is welcome."))
+                "Español, Français, Italiano, Português und 简体中文 sind automatisch übersetzt.\nFehler gefunden? Wir freuen uns über Rückmeldungen.",
+                "Español, Français, Italiano, Português and 简体中文 are machine-translated.\nFound a mistake? Feedback is welcome."))
             {
                 Font = Theme.Small, Tag = DarkMenuRenderer.Note, Padding = new Padding(0, 2, 12, 4), Enabled = false,
             });

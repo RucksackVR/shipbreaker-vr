@@ -413,6 +413,7 @@ namespace ShipbreakerVR.Launcher
                 case Language.French: DrawTricolore(g, r, Color.FromArgb(0, 35, 149), Color.White, Color.FromArgb(237, 41, 57)); break;
                 case Language.Italian: DrawTricolore(g, r, Color.FromArgb(0, 140, 69), Color.FromArgb(244, 245, 240), Color.FromArgb(205, 33, 42)); break;
                 case Language.Chinese: DrawChineseFlag(g, r); break;
+                case Language.Portuguese: DrawBrazilianFlag(g, r); break;
                 default: DrawUnionFlag(g, r); break;
             }
             using (var edge = new Pen(Color.FromArgb(80, 0, 0, 0))) g.DrawRectangle(edge, r);
@@ -435,6 +436,20 @@ namespace ShipbreakerVR.Launcher
             var quarter = r.Height / 4f;
             using (var red = new SolidBrush(Color.FromArgb(170, 21, 27))) g.FillRectangle(red, r);
             using (var yellow = new SolidBrush(Color.FromArgb(241, 191, 0))) g.FillRectangle(yellow, r.X, r.Y + quarter, r.Width, 2 * quarter);
+        }
+
+        // Green with a yellow rhombus and a blue disc; band and stars are too small to show at this size.
+        private static void DrawBrazilianFlag(Graphics g, Rectangle r)
+        {
+            using (var green = new SolidBrush(Color.FromArgb(0, 148, 64))) g.FillRectangle(green, r);
+            var cx = r.X + r.Width / 2f;
+            var cy = r.Y + r.Height / 2f;
+            var dx = r.Width / 2f - r.Width * 0.085f;
+            var dy = r.Height / 2f - r.Height * 0.085f;
+            using (var yellow = new SolidBrush(Color.FromArgb(255, 203, 0)))
+                g.FillPolygon(yellow, new[] { new PointF(cx - dx, cy), new PointF(cx, cy - dy), new PointF(cx + dx, cy), new PointF(cx, cy + dy) });
+            var radius = r.Height * 0.26f;
+            using (var blue = new SolidBrush(Color.FromArgb(0, 39, 118))) g.FillEllipse(blue, cx - radius, cy - radius, 2 * radius, 2 * radius);
         }
 
         // Three upright bands (France, Italy).

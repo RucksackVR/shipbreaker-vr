@@ -5,10 +5,11 @@ using System.Linq;
 
 namespace ShipbreakerVR.Launcher
 {
-    internal enum Language { English, German, Spanish, French, Italian, Chinese }
+    internal enum Language { English, German, Spanish, French, Italian, Portuguese, Chinese }
 
     // The launcher speaks English unless another language is chosen (the flag in the header, saved as Language=<code>
-    // in settings.ini). The code holds each text in German and English; Spanish, French, Italian and Chinese come from
+    // in settings.ini). The code holds each text in German and English; Spanish, French, Italian, Portuguese (Brazil, as
+    // in the game) and Chinese come from
     // Translations, looked up by the English text. A text missing there stays English (a test checks that none is).
     internal static class Loc
     {
@@ -26,6 +27,7 @@ namespace ShipbreakerVR.Launcher
             new Info { Language = Language.Spanish, Code = "es", Name = "Español" },
             new Info { Language = Language.French, Code = "fr", Name = "Français" },
             new Info { Language = Language.Italian, Code = "it", Name = "Italiano" },
+            new Info { Language = Language.Portuguese, Code = "pt", Name = "Português (Brasil)" },
             new Info { Language = Language.Chinese, Code = "zh", Name = "简体中文" },
         };
 
@@ -60,7 +62,8 @@ namespace ShipbreakerVR.Launcher
             return Translations.Table.TryGetValue(en, out var row) && column < row.Length && !string.IsNullOrEmpty(row[column]) ? row[column] : null;
         }
 
-        // The column of a language in Translations.Table: French, Italian, Chinese, Spanish; -1 for the languages in the code.
+        // The column of a language in Translations.Table: French, Italian, Chinese, Spanish, Portuguese; -1 for the languages
+        // in the code.
         internal static int Column(Language language)
         {
             switch (language)
@@ -69,6 +72,7 @@ namespace ShipbreakerVR.Launcher
                 case Language.Italian: return 1;
                 case Language.Chinese: return 2;
                 case Language.Spanish: return 3;
+                case Language.Portuguese: return 4;
                 default: return -1;
             }
         }
