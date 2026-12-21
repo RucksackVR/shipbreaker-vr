@@ -16,7 +16,7 @@ Center view	Recentrer la vue
 Puts the view and the menus in front of you again, like {0} or pressing the left stick. Use it after you turned around or moved away from your spot.	Replace la vue et les menus devant vous, comme {0} ou un appui sur le stick gauche. À utiliser après vous être retourné ou éloigné de votre place.
 Turning	Rotation
 Turning speed (°/s)	Vitesse de rotation (°/s)
-Turn step (°)	Pas de rotation (°)
+Turn step (°)	Incrément de rotation (°)
 Turn around	Tourner autour de
 Motion vignette	Vignette de mouvement
 Keep level	Garder l'horizon
