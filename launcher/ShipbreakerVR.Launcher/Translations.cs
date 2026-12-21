@@ -117,7 +117,7 @@ namespace ShipbreakerVR.Launcher
             {
                 "GitHub n'accepte plus de requêtes pour le moment (limite horaire). Veuillez réessayer plus tard.",
                 "GitHub al momento non accetta altre richieste (limite orario). Riprova più tardi.",
-                "GitHub 目前不再接受请求（每小时上限）。请稍后再试。",
+                "GitHub 暂时不再接受更多请求（已达每小时上限）。请稍后再试。",
                 "GitHub no admite más consultas por ahora (límite por hora). Vuelve a intentarlo más tarde.",
             },
             ["The download is incomplete. Please try again."] = new[]
@@ -150,7 +150,7 @@ namespace ShipbreakerVR.Launcher
             },
             ["{0} (same content), so even after a new download it knows what to update and remove."] = new[]
             {
-                "{0} (même contenu) ; ainsi, même après un nouveau téléchargement, il sait quoi mettre à jour et supprimer.",
+                "{0} (même contenu) ; ainsi, même après un nouveau téléchargement, il sait ce qu'il faut mettre à jour et supprimer.",
                 "{0} (stesso contenuto), così anche dopo un nuovo download sa cosa aggiornare e rimuovere.",
                 "{0}（内容相同）读取这些信息，因此即使重新下载，它也知道要更新和删除哪些内容。",
                 "{0} (mismo contenido), así que incluso tras una nueva descarga sabe qué actualizar y quitar.",
@@ -181,7 +181,7 @@ namespace ShipbreakerVR.Launcher
                 "Version du launcher : {0}",
                 "Versione launcher:  {0}",
                 "启动器版本：        {0}",
-                "Versión launcher:   {0}",
+                "Versión del launcher: {0}",
             },
             ["Game folder:        {0}"] = new[]
             {
@@ -195,7 +195,7 @@ namespace ShipbreakerVR.Launcher
                 "Dossier d'affiches : {0}",
                 "Cartella poster:    {0}",
                 "海报文件夹：        {0}",
-                "Carpeta pósteres:   {0}",
+                "Carpeta de pósteres: {0}",
             },
             ["BepInEx there before:   {0}"] = new[]
             {
@@ -206,10 +206,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Always kept when updating or uninstalling:"] = new[]
             {
-                "Toujours conservé lors d'une mise à jour ou d'une désinstallation :",
-                "Sempre conservati durante aggiornamento e disinstallazione:",
+                "Toujours conservés lors d'une mise à jour ou d'une désinstallation :",
+                "Sempre conservati durante l'aggiornamento e la disinstallazione:",
                 "更新或卸载时始终保留：",
-                "Siempre se conserva al actualizar o desinstalar:",
+                "Siempre se conservan al actualizar o desinstalar:",
             },
             ["  - settings:       BepInEx\\config (the file {0} is only deleted when asked)"] = new[]
             {
@@ -218,19 +218,19 @@ namespace ShipbreakerVR.Launcher
                 "  - 设置：          BepInEx\\config（文件 {0} 仅在要求时删除）",
                 "  - ajustes:        BepInEx\\config (el archivo {0} solo se borra si se pide)",
             },
-            ["  - own posters:   {0}"] = new[]
+            ["  - own posters:    {0}"] = new[]
             {
-                "  - vos affiches :  {0}",
-                "  - poster propri: {0}",
-                "  - 自己的海报：  {0}",
-                "  - pósteres propios: {0}",
+                "  - vos affiches :   {0}",
+                "  - i tuoi poster:  {0}",
+                "  - 自定义海报：    {0}",
+                "  - tus pósteres:   {0}",
             },
             ["  - save games:     not in the game folder, but in %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive"] = new[]
             {
                 "  - sauvegardes :    pas dans le dossier du jeu, mais dans %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
                 "  - salvataggi:     non nella cartella del gioco, ma in %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
                 "  - 存档：          不在游戏文件夹中，而在 %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
-                "  - partidas:       no están en la carpeta del juego, sino en %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
+                "  - partidas guardadas: no están en la carpeta del juego, sino en %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
             },
             ["Uninstall: \"Uninstall\" in the launcher. By hand: quit the game and delete the files listed below, the folder"] = new[]
             {
@@ -263,7 +263,7 @@ namespace ShipbreakerVR.Launcher
             ["Hardspace: Shipbreaker is a trademark of Blackbird Interactive. ShipbreakerVR is an unofficial fan mod and is not affiliated with, endorsed or reviewed by Blackbird Interactive."] = new[]
             {
                 "Hardspace: Shipbreaker est une marque de Blackbird Interactive. ShipbreakerVR est un mod de fan non officiel ; il n'est ni affilié à Blackbird Interactive, ni soutenu ou vérifié par elle.",
-                "Hardspace: Shipbreaker è un marchio di Blackbird Interactive. ShipbreakerVR è una mod non ufficiale creata da fan e non è affiliata, sostenuta o verificata da Blackbird Interactive.",
+                "Hardspace: Shipbreaker è un marchio di Blackbird Interactive. ShipbreakerVR è una mod non ufficiale creata da fan; non è affiliata a Blackbird Interactive né sostenuta o verificata da essa.",
                 "Hardspace: Shipbreaker 是 Blackbird Interactive 的商标。ShipbreakerVR 是非官方的粉丝模组，与 Blackbird Interactive 无关，也未获其认可或审核。",
                 "Hardspace: Shipbreaker es una marca de Blackbird Interactive. ShipbreakerVR es un mod no oficial hecho por fans y no está afiliado a Blackbird Interactive ni respaldado o revisado por ella.",
             },
@@ -356,7 +356,7 @@ namespace ShipbreakerVR.Launcher
                 "À lire avant la première installation. Le mod est un projet amateur gratuit et non officiel ; vous l'utilisez à vos propres risques.",
                 "Da leggere prima della prima installazione. La mod è un progetto amatoriale gratuito e non ufficiale; la usi a tuo rischio.",
                 "首次安装前请阅读。本模组是非官方的免费业余项目，使用风险由你自行承担。",
-                "Léelo antes de la primera instalación. El mod es un proyecto aficionado, gratuito y no oficial; lo usas bajo tu propia responsabilidad.",
+                "Léelo antes de la primera instalación. El mod es un proyecto de aficionados, gratuito y no oficial; lo usas bajo tu propia responsabilidad.",
             },
             ["Cancel"] = new[]
             {
@@ -416,10 +416,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Choose folder …"] = new[]
             {
-                "Choisir un dossier …",
-                "Scegli cartella …",
-                "选择文件夹 …",
-                "Elegir carpeta …",
+                "Choisir un dossier…",
+                "Scegli cartella…",
+                "选择文件夹…",
+                "Elegir carpeta…",
             },
             ["Version"] = new[]
             {
@@ -451,17 +451,17 @@ namespace ShipbreakerVR.Launcher
             },
             ["Uninstall …"] = new[]
             {
-                "Désinstaller …",
-                "Disinstalla …",
-                "卸载 …",
-                "Desinstalar …",
+                "Désinstaller…",
+                "Disinstalla…",
+                "卸载…",
+                "Desinstalar…",
             },
             ["Install ZIP file …"] = new[]
             {
-                "Installer un fichier ZIP …",
-                "Installa file ZIP …",
-                "安装 ZIP 文件 …",
-                "Instalar archivo ZIP …",
+                "Installer un fichier ZIP…",
+                "Installa file ZIP…",
+                "安装 ZIP 文件…",
+                "Instalar archivo ZIP…",
             },
             ["Refresh"] = new[]
             {
@@ -480,14 +480,14 @@ namespace ShipbreakerVR.Launcher
             ["Settings, own posters and save games are kept when updating or uninstalling."] = new[]
             {
                 "Les paramètres, vos affiches et vos sauvegardes sont conservés lors d'une mise à jour ou d'une désinstallation.",
-                "Impostazioni, poster propri e salvataggi vengono conservati durante aggiornamento e disinstallazione.",
-                "更新或卸载时会保留设置、自己的海报和存档。",
+                "Impostazioni, i tuoi poster e i salvataggi vengono conservati durante l'aggiornamento e la disinstallazione.",
+                "更新或卸载时会保留设置、自定义海报和存档。",
                 "Los ajustes, tus pósteres y tus partidas guardadas se conservan al actualizar o desinstalar.",
             },
             ["Own posters in the station"] = new[]
             {
                 "Vos affiches dans la station",
-                "Poster propri nella stazione",
+                "I tuoi poster nella stazione",
                 "空间站里的自定义海报",
                 "Tus pósteres en la estación",
             },
@@ -500,10 +500,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Choose another folder …"] = new[]
             {
-                "Choisir un autre dossier …",
-                "Scegli un'altra cartella …",
-                "选择其他文件夹 …",
-                "Elegir otra carpeta …",
+                "Choisir un autre dossier…",
+                "Scegli un'altra cartella…",
+                "选择其他文件夹…",
+                "Elegir otra carpeta…",
             },
             ["Create desktop shortcut"] = new[]
             {
@@ -530,7 +530,7 @@ namespace ShipbreakerVR.Launcher
             {
                 "Le launcher modifie en ce moment des fichiers dans le dossier du jeu. Veuillez patienter jusqu'à la fin.",
                 "Il launcher sta modificando i file nella cartella del gioco. Attendi un momento che finisca.",
-                "启动器正在修改游戏文件夹中的文件。请稍候，直到完成。",
+                "启动器正在修改游戏文件夹中的文件。请稍候，等待其完成。",
                 "El launcher está modificando archivos en la carpeta del juego. Espera un momento hasta que termine.",
             },
             ["Launcher updated to {0}."] = new[]
@@ -584,8 +584,8 @@ namespace ShipbreakerVR.Launcher
             },
             ["The Xbox / Game Pass version cannot be modded."] = new[]
             {
-                "La version Xbox / Game Pass ne peut pas être moddée.",
-                "La versione Xbox / Game Pass non si può moddare.",
+                "La version Xbox / Game Pass ne prend pas en charge les mods.",
+                "La versione Xbox / Game Pass non supporta le mod.",
                 "Xbox / Game Pass 版本无法安装模组。",
                 "La versión de Xbox / Game Pass no se puede modificar con mods.",
             },
@@ -726,7 +726,7 @@ namespace ShipbreakerVR.Launcher
             {
                 "Revenir à {0}",
                 "Torna a {0}",
-                "退回到 {0}",
+                "回退到 {0}",
                 "Volver a {0}",
             },
             ["Delete desktop shortcut"] = new[]
@@ -738,10 +738,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Looking for versions on GitHub ({0}) …"] = new[]
             {
-                "Recherche de versions sur GitHub ({0}) …",
-                "Cerco versioni su GitHub ({0}) …",
-                "正在 GitHub（{0}）上查找版本 …",
-                "Buscando versiones en GitHub ({0}) …",
+                "Recherche de versions sur GitHub ({0})…",
+                "Cerco versioni su GitHub ({0})…",
+                "正在 GitHub（{0}）上查找版本…",
+                "Buscando versiones en GitHub ({0})…",
             },
             ["The launcher release {0} holds a program that calls itself {1}; it is not offered again."] = new[]
             {
@@ -783,14 +783,14 @@ namespace ShipbreakerVR.Launcher
                 "Téléchargement déjà présent.",
                 "Download già presente.",
                 "已下载过。",
-                "La descarga ya está.",
+                "El archivo ya está descargado.",
             },
             ["Downloading {0} …"] = new[]
             {
-                "Téléchargement de {0} …",
-                "Scarico {0} …",
-                "正在下载 {0} …",
-                "Descargando {0} …",
+                "Téléchargement de {0}…",
+                "Scarico {0}…",
+                "正在下载 {0}…",
+                "Descargando {0}…",
             },
             ["Choose release ZIP"] = new[]
             {
@@ -801,10 +801,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Downloading launcher {0} …"] = new[]
             {
-                "Téléchargement du launcher {0} …",
-                "Scarico il launcher {0} …",
-                "正在下载启动器 {0} …",
-                "Descargando el launcher {0} …",
+                "Téléchargement du launcher {0}…",
+                "Scarico il launcher {0}…",
+                "正在下载启动器 {0}…",
+                "Descargando el launcher {0}…",
             },
             ["Choose a folder for your own posters (or create one)"] = new[]
             {
@@ -829,17 +829,17 @@ namespace ShipbreakerVR.Launcher
             },
             ["Desktop shortcut deleted."] = new[]
             {
-                "Raccourci supprimé.",
+                "Raccourci sur le bureau supprimé.",
                 "Collegamento sul desktop eliminato.",
                 "已删除桌面快捷方式。",
-                "Acceso directo borrado.",
+                "Acceso directo del escritorio borrado.",
             },
             ["Desktop shortcut created: {0}"] = new[]
             {
-                "Raccourci créé : {0}",
+                "Raccourci sur le bureau créé : {0}",
                 "Collegamento sul desktop creato: {0}",
                 "已创建桌面快捷方式：{0}",
-                "Acceso directo creado: {0}",
+                "Acceso directo en el escritorio creado: {0}",
             },
             ["No write access to the game folder. Please start the launcher with right-click → \"Run as administrator\"."] = new[]
             {
@@ -864,9 +864,9 @@ namespace ShipbreakerVR.Launcher
             },
             ["The mod is removed from the game folder; the game then starts without VR again.\nOwn posters and save games are kept."] = new[]
             {
-                "Le mod est retiré du dossier du jeu ; le jeu redémarre ensuite sans VR.\nVos affiches et vos sauvegardes sont conservées.",
-                "La mod viene rimossa dalla cartella del gioco; il gioco si avvierà di nuovo senza VR.\nPoster propri e salvataggi vengono conservati.",
-                "模组将从游戏文件夹中移除，之后游戏将不再以 VR 方式启动。\n自己的海报和存档会保留。",
+                "Le mod est retiré du dossier du jeu ; le jeu se lance ensuite de nouveau sans VR.\nVos affiches et vos sauvegardes sont conservées.",
+                "La mod viene rimossa dalla cartella del gioco; il gioco si avvierà di nuovo senza VR.\nI tuoi poster e i salvataggi vengono conservati.",
+                "模组将从游戏文件夹中移除，之后游戏将不再以 VR 方式启动。\n自定义海报和存档会保留。",
                 "El mod se quita de la carpeta del juego; después el juego vuelve a iniciarse sin VR.\nTus pósteres y partidas guardadas se conservan.",
             },
             ["Also delete the mod's settings"] = new[]
@@ -915,22 +915,22 @@ namespace ShipbreakerVR.Launcher
             {
                 "{0} entrées du journal d'installation ne désignent aucun emplacement du mod et sont ignorées.",
                 "{0} voci del registro di installazione non indicano posizioni della mod e vengono saltate.",
-                "安装记录中有 {0} 个条目不是模组的位置，已跳过。",
+                "安装记录中有 {0} 个条目指向的不是模组的位置，已跳过。",
                 "{0} entradas del registro de instalación no indican ningún lugar del mod y se omiten.",
             },
             ["Removing the old version …"] = new[]
             {
-                "Suppression de l'ancienne version …",
-                "Rimuovo la versione precedente …",
-                "正在移除旧版本 …",
-                "Quitando la versión anterior …",
+                "Suppression de l'ancienne version…",
+                "Rimuovo la versione precedente…",
+                "正在移除旧版本…",
+                "Quitando la versión anterior…",
             },
             ["Installing {0} files …"] = new[]
             {
-                "Installation de {0} fichiers …",
-                "Installo {0} file …",
-                "正在安装 {0} 个文件 …",
-                "Instalando {0} archivos …",
+                "Installation de {0} fichiers…",
+                "Installo {0} file…",
+                "正在安装 {0} 个文件…",
+                "Instalando {0} archivos…",
             },
             ["BepInEx was there already or is used by other mods: {0} of its files stay as they are."] = new[]
             {
@@ -976,10 +976,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["Error – restoring the previous state …"] = new[]
             {
-                "Erreur – restauration de l'état précédent …",
-                "Errore – ripristino lo stato precedente …",
-                "出错——正在恢复之前的状态 …",
-                "Error: restaurando el estado anterior …",
+                "Erreur – restauration de l'état précédent…",
+                "Errore – ripristino lo stato precedente…",
+                "出错——正在恢复之前的状态…",
+                "Error: restaurando el estado anterior…",
             },
             ["ShipbreakerVR has been removed."] = new[]
             {
@@ -990,10 +990,10 @@ namespace ShipbreakerVR.Launcher
             },
             ["An earlier run was interrupted – putting the game folder back as it was before it first …"] = new[]
             {
-                "Une opération précédente a été interrompue – remise du dossier du jeu dans son état antérieur d'abord …",
-                "Un'operazione precedente è stata interrotta – prima ripristino la cartella del gioco com'era …",
-                "之前的一次操作被中断——先将游戏文件夹恢复到之前的状态 …",
-                "Una operación anterior se interrumpió: primero se deja la carpeta del juego como estaba …",
+                "Une opération précédente a été interrompue – remise préalable du dossier du jeu dans son état antérieur…",
+                "Un'operazione precedente è stata interrotta – prima ripristino la cartella del gioco com'era…",
+                "之前的一次操作被中断——先将游戏文件夹恢复到之前的状态…",
+                "Una operación anterior se interrumpió: primero se deja la carpeta del juego como estaba…",
             },
             ["Another launcher window is changing this game folder right now. Please wait until it has finished."] = new[]
             {
@@ -1018,7 +1018,7 @@ namespace ShipbreakerVR.Launcher
             },
             ["Please choose a folder on a drive of this PC, not a whole drive and not a network folder."] = new[]
             {
-                "Veuillez choisir un dossier sur un lecteur de ce PC, ni un lecteur entier ni un dossier réseau.",
+                "Veuillez choisir un dossier sur un lecteur de ce PC, et non un lecteur entier ou un dossier réseau.",
                 "Scegli una cartella su un'unità di questo PC, non un'intera unità né una cartella di rete.",
                 "请选择本电脑驱动器上的文件夹，不要选择整个驱动器或网络文件夹。",
                 "Elige una carpeta en una unidad de este PC, no una unidad entera ni una carpeta de red.",
@@ -1090,15 +1090,15 @@ namespace ShipbreakerVR.Launcher
             {
                 "Quoi de neuf ?",
                 "Novità",
-                "有什么新内容？",
+                "更新内容",
                 "Novedades",
             },
-            ["Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Please report it here (GitHub)."] = new[]
+            ["Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Feedback is welcome."] = new[]
             {
-                "Español, Français, Italiano et 简体中文 sont traduits automatiquement.\nVous avez trouvé une erreur ? Merci de la signaler ici (GitHub).",
-                "Español, Français, Italiano e 简体中文 sono tradotti automaticamente.\nHai trovato un errore? Segnalalo qui (GitHub).",
-                "Español、Français、Italiano 和简体中文均为机器翻译。\n发现错误？请在此反馈（GitHub）。",
-                "Español, Français, Italiano y 简体中文 están traducidos automáticamente.\n¿Has encontrado un error? Avísanos aquí (GitHub).",
+                "Español, Français, Italiano et 简体中文 sont traduits automatiquement.\nVous avez trouvé une erreur ? Vos retours sont les bienvenus.",
+                "Español, Français, Italiano e 简体中文 sono tradotti automaticamente.\nHai trovato un errore? Ogni segnalazione è benvenuta.",
+                "Español、Français、Italiano 和简体中文均为机器翻译。\n发现错误？欢迎反馈。",
+                "Español, Français, Italiano y 简体中文 están traducidos automáticamente.\n¿Has encontrado un error? Agradecemos cualquier comentario.",
             },
         };
     }

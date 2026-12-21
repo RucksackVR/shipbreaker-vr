@@ -620,7 +620,7 @@ namespace ShipbreakerVR.Launcher
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            if (Equals(e.Item.Tag, Note)) e.TextColor = e.Item.Selected ? Theme.Accent : Theme.Muted;
+            if (Equals(e.Item.Tag, Note)) e.TextColor = Theme.Muted;
             else e.TextColor = e.Item is ToolStripMenuItem item && item.Checked ? Theme.Accent : Theme.Text;
             base.OnRenderItemText(e);
         }

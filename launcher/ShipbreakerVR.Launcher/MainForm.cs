@@ -340,17 +340,14 @@ namespace ShipbreakerVR.Launcher
                 item.Click += (s, e) => SwitchLanguage(language);
                 menu.Items.Add(item);
             }
-            // Under the list: the translations beyond German and English are machine-made; a click opens the
-            // project's issues on GitHub to report a mistake.
+            // Under the list: the translations beyond German and English are machine-made. Only a note, not a choice.
             menu.Items.Add(new ToolStripSeparator());
-            var note = new ToolStripMenuItem(Loc.T(
-                "Español, Français, Italiano und 简体中文 sind automatisch übersetzt.\nFehler gefunden? Bitte hier melden (GitHub).",
-                "Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Please report it here (GitHub)."))
+            menu.Items.Add(new ToolStripMenuItem(Loc.T(
+                "Español, Français, Italiano und 简体中文 sind automatisch übersetzt.\nFehler gefunden? Wir freuen uns über Rückmeldungen.",
+                "Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Feedback is welcome."))
             {
-                Font = Theme.Small, Tag = DarkMenuRenderer.Note, Padding = new Padding(0, 2, 12, 4),
-            };
-            note.Click += (s, e) => OpenUrl($"https://github.com/{config.ModRepo}/issues");
-            menu.Items.Add(note);
+                Font = Theme.Small, Tag = DarkMenuRenderer.Note, Padding = new Padding(0, 2, 12, 4), Enabled = false,
+            });
             menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
             var area = header.LanguageBounds;
             menu.Show(header, new Point(area.Right - menu.GetPreferredSize(Size.Empty).Width, area.Bottom + 2));

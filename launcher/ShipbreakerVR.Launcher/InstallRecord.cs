@@ -102,7 +102,7 @@ namespace ShipbreakerVR.Launcher
             Line("Bleibt beim Aktualisieren und Deinstallieren immer erhalten:", "Always kept when updating or uninstalling:");
             Line($"  - Einstellungen:  BepInEx\\config (die Datei {LauncherConfig.ConfigFile} nur auf ausdrücklichen Wunsch gelöscht)",
                 $"  - settings:       BepInEx\\config (the file {LauncherConfig.ConfigFile} is only deleted when asked)");
-            Line($"  - eigene Poster:  {ModInstaller.PosterFolder}", $"  - own posters:   {ModInstaller.PosterFolder}");
+            Line($"  - eigene Poster:  {ModInstaller.PosterFolder}", $"  - own posters:    {ModInstaller.PosterFolder}");
             Line("  - Spielstände:    liegen nicht im Spielordner, sondern in %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive",
                 "  - save games:     not in the game folder, but in %USERPROFILE%\\AppData\\LocalLow\\Blackbird Interactive");
             t.AppendLine();
