@@ -49,7 +49,7 @@ mkdir -p "$PLUGIN/Anzug"  # read by VrSuitLocal
 for f in "${SUIT_FILES[@]}"; do cp "$SUIT_DIR/$f" "$PLUGIN/Anzug/"; done
 mkdir -p "$PLUGIN/Cutter" && cp "$CUTTER_DIR/Cutter-Farbe.png" "$PLUGIN/Cutter/"  # read by VrCutterModel
 cp "$ROOT"/licenses/* "$PLUGIN/licenses/"
-cp "$ROOT/LICENSE" "$ROOT/DISCLAIMER.md" "$PLUGIN/licenses/"
+cp "$ROOT/LICENSE" "$ROOT/DISCLAIMER.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$PLUGIN/licenses/"
 cp "$ROOT/docs/INSTALL.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$ROOT/DISCLAIMER.md" "$STAGE/"
 mkdir -p "$STAGE/images" && cp "$ROOT"/docs/images/* "$STAGE/images/"  # INSTALL.md links its images relative to itself
 

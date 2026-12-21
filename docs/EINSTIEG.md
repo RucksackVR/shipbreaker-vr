@@ -29,11 +29,11 @@ Umbauten wird Claude dir aber vorschlagen, vorher mit Marc zu sprechen.
 Das machst du einmal. Marc zeigt dir die Grundlagen, und Claude hilft dir bei allem anderen.
 
 1. **GitHub-Konto.** Mit deinem GitHub-Konto bekommst du von Marc Zugriff auf das Repository
-   `marczahn/shipbreaker-vr`; die Einladung kommt per Mail und muss angenommen werden.
+   `RucksackVR/shipbreaker-vr`; die Einladung kommt per Mail und muss angenommen werden.
 2. **Das Spiel** auf deinem PC über Steam, dazu dein VR-Headset (die Mod wird mit einer Quest über Virtual Desktop
    getestet).
 3. **Die Mod selbst**: die neueste Version von der
-   [Release-Seite](https://github.com/marczahn/shipbreaker-vr/releases/latest) installieren, wie im
+   [Release-Seite](https://github.com/RucksackVR/shipbreaker-vr/releases/latest) installieren, wie im
    [README](../README.md#installing) beschrieben. Spiel einmal starten und prüfen, dass VR läuft.
 4. **Claude**: mit deinem eigenen Claude-Abo, verbunden mit GitHub und dem Repository. Claude braucht außerdem
    Zugriff auf deinen Spielordner, damit es die Mod bauen, Testversionen installieren und die Logs lesen kann. Beim ersten Mal
