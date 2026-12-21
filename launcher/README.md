@@ -12,7 +12,7 @@ players download and put anywhere. It
   the desktop,
 - starts the game (through Steam for a Steam copy).
 
-The window is in English; the flag at the top right opens a menu with German, French, Italian and Chinese (see "Language" below).
+The window is in English; the flag at the top right opens a menu with German, Spanish, French, Italian and Chinese (see "Language" below).
 
 ## What installing and removing do
 
@@ -127,12 +127,12 @@ versions reach them from there.
 ## Language
 
 English by default. The flag at the top right of the header shows the language in use; a click opens a menu with
-English, Deutsch, Français, Italiano and 简体中文. Choosing one rebuilds the window in the same place and saves
-`Language=<code>` (`en`, `de`, `fr`, `it`, `zh`) in `settings.ini`. `--language=<code>`, `--german` and `--english` on
+English, Deutsch, Español, Français, Italiano and 简体中文. Choosing one rebuilds the window in the same place and saves
+`Language=<code>` (`en`, `de`, `es`, `fr`, `it`, `zh`) in `settings.ini`. `--language=<code>`, `--german` and `--english` on
 the command line override it for one start.
 
-The code holds every text in German and English (`Loc.T("…", "…")`, with values `Loc.F($"…", $"…")`). French, Italian
-and Chinese are in `Translations.cs`, looked up by the English text; a test fails when a text of the code is missing
+The code holds every text in German and English (`Loc.T("…", "…")`, with values `Loc.F($"…", $"…")`). Spanish, French,
+Italian and Chinese are in `Translations.cs`, looked up by the English text; a test fails when a text of the code is missing
 there or when the table holds one the code no longer uses. They are machine translations and should be read over by
 native speakers. The license texts and the disclaimer stay in their original language. For Chinese the window uses
 Microsoft YaHei UI, and the title card's typeface takes its characters from there too.

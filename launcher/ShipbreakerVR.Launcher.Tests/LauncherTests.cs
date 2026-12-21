@@ -676,14 +676,14 @@ namespace ShipbreakerVR.Launcher.Tests
     public class TranslationTests
     {
         // Every text the launcher shows (each Loc.T / Loc.F call, and the Line / Header helpers, with written-out texts)
-        // has French, Italian and Chinese in Translations, with the same values ({0}, {1}, …); and the table holds
+        // has French, Italian, Chinese and Spanish in Translations, with the same values ({0}, {1}, …); and the table holds
         // nothing the code no longer uses.
         [Fact]
         public void EveryTextIsTranslated()
         {
             var english = SourceTexts().Select(t => t.en).Distinct().ToList();
             Assert.True(english.Count > 100, $"only {english.Count} texts found");
-            var missing = english.Where(e => !Translations.Table.TryGetValue(e, out var row) || row.Length != 3 || row.Any(string.IsNullOrWhiteSpace)).ToList();
+            var missing = english.Where(e => !Translations.Table.TryGetValue(e, out var row) || row.Length != 4 || row.Any(string.IsNullOrWhiteSpace)).ToList();
             Assert.True(missing.Count == 0, "Not translated:\n" + string.Join("\n", missing.Select(Quote)));
             var unused = Translations.Table.Keys.Except(english).ToList();
             Assert.True(unused.Count == 0, "Not used any more:\n" + string.Join("\n", unused.Select(Quote)));
@@ -707,6 +707,9 @@ namespace ShipbreakerVR.Launcher.Tests
                 Loc.Current = Language.German;
                 Assert.Equal("3 Versionen gefunden.", Loc.F($"{n} Versionen gefunden.", $"Found {n} versions."));
                 Assert.Equal(Language.Chinese, Loc.FromCode("ZH"));
+                Assert.Equal(Language.Spanish, Loc.FromCode("es"));
+                Loc.Current = Language.Spanish;
+                Assert.Equal("Instalar", Loc.T("Installieren", "Install"));
                 Assert.Equal(Language.English, Loc.FromCode("xx"));
             }
             finally { Loc.Current = before; }

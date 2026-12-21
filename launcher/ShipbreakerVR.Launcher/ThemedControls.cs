@@ -409,6 +409,7 @@ namespace ShipbreakerVR.Launcher
             switch (language)
             {
                 case Language.German: DrawGermanFlag(g, r); break;
+                case Language.Spanish: DrawSpanishFlag(g, r); break;
                 case Language.French: DrawTricolore(g, r, Color.FromArgb(0, 35, 149), Color.White, Color.FromArgb(237, 41, 57)); break;
                 case Language.Italian: DrawTricolore(g, r, Color.FromArgb(0, 140, 69), Color.FromArgb(244, 245, 240), Color.FromArgb(205, 33, 42)); break;
                 case Language.Chinese: DrawChineseFlag(g, r); break;
@@ -426,6 +427,14 @@ namespace ShipbreakerVR.Launcher
                 DrawFlag(g, new Rectangle(0, 0, FlagWidth, FlagHeight), language);
             }
             return image;
+        }
+
+        // Red, yellow twice as high, red; without the coat of arms, which is too small to show at this size.
+        private static void DrawSpanishFlag(Graphics g, Rectangle r)
+        {
+            var quarter = r.Height / 4f;
+            using (var red = new SolidBrush(Color.FromArgb(170, 21, 27))) g.FillRectangle(red, r);
+            using (var yellow = new SolidBrush(Color.FromArgb(241, 191, 0))) g.FillRectangle(yellow, r.X, r.Y + quarter, r.Width, 2 * quarter);
         }
 
         // Three upright bands (France, Italy).
