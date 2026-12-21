@@ -54,6 +54,12 @@ namespace ShipbreakerVR
         public static ConfigEntry<VrHelmet.Mode> Helmet;
         public static ConfigEntry<bool> HelmetShown;
         public static ConfigEntry<bool> VisorGlassOn;
+        public static ConfigEntry<bool> HudMarkers;
+        public static ConfigEntry<bool> HandDisplay;
+        public static ConfigEntry<float> ThrowAim;
+        public static ConfigEntry<bool> MagBoots;
+        public static ConfigEntry<float> WalkSpeed;
+        public static ConfigEntry<float> BodyHeight;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -68,6 +74,9 @@ namespace ShipbreakerVR
         public static ConfigEntry<VrSuitLocal.Quality> SuitQuality;
         public static ConfigEntry<bool> DebrisRange;
         public static ConfigEntry<bool> NearLampShadows;
+        public static ConfigEntry<float> ShipBaseLight;
+        public static ConfigEntry<float> HelmetLampLight;
+        public static ConfigEntry<HudSigns.Place> SignPlace;
         public static ConfigEntry<VrControls.Scheme> ControlScheme;
         public static ConfigEntry<VrControls.Turning> TurnMode;
         public static ConfigEntry<VrControls.TurnStyle> TurnStyle;
@@ -172,6 +181,22 @@ namespace ShipbreakerVR
             NearLampShadows = Bind("Bild", "LampenschattenNurNah", false,
                 ("Lamps cast shadows only within 20 m; farther away they still shine. Saves a lot where many lamps light a room, as in the large freighters.",
                     "Lampen werfen Schatten nur bis 20 m, weiter weg leuchten sie weiter. Spart viel, wo viele Lampen einen Raum erhellen, wie in den großen Frachtern."));
+            // Raik (2026-12-10): the base light inside ships a little darker (VrShipLight).
+            ShipBaseLight = Bind("Bild", "SchiffInnenlicht", 60f,
+                ("How bright the base light inside a ship is, the light a room has without its lamps, in per cent of the game's. Lower makes dark rooms darker and your helmet lamp matter more. 100: as in the game.",
+                    "Wie hell das Grundlicht im Inneren eines Schiffs ist, also das Licht, das ein Raum ohne seine Lampen hat, in Prozent des Spiels. Niedriger macht dunkle Räume dunkler und deine Helmlampe wichtiger. 100: wie im Spiel."),
+                range: Between(20f, 100f));
+            // Raik (2026-12-14): "a switch under Gameplay for the lamp's brightness; just now it is rather glaring, but
+            // good to have that available too" (VrShipLight). Later a typical thing for the suit's controls on the hand.
+            HelmetLampLight = Bind("Steuerung", "HelmlampeHelligkeit", 100f,
+                ("How bright your helmet lamp is, in per cent of the game's. Its cone is a little narrower than the game's, so 100 already looks brighter in the middle.",
+                    "Wie hell deine Helmlampe ist, in Prozent des Spiels. Ihr Kegel ist etwas enger als im Spiel, deshalb wirkt 100 in der Mitte schon heller."),
+                range: Between(20f, 150f));
+            // Raik (2026-12-15): where the pictograms of lamp and boots go (VrHudSign).
+            SignPlace = Bind("Steuerung", "PiktogrammPosition", HudSigns.Place.Unten,
+                ("Where the pictograms of the helmet lamp and the magnetic boots are in the HUD. Bottom edge: in the row of the bars, the lamp left of the flight globe, the boot right of the fuel and oxygen warnings. Middle: both side by side in the middle, right above the bars.",
+                    "Wo die Piktogramme von Helmlampe und Magnetstiefeln im HUD sitzen. Unterer Rand: in der Reihe der Balken, die Lampe links von der Schubkugel, der Stiefel rechts von den Warnungen für Treibstoff und O2. Mitte: beide nebeneinander in der Mitte, direkt über den Balken."),
+                (new[] { "Bottom edge", "Middle" }, new[] { "Unterer Rand", "Mitte" }));
             AmbientOcclusion = Bind("Bild", "Umgebungsverdeckung", VrPerformance.Occlusion.Niedrig,
                 ("Shading in corners and creases. Low looks nearly the same and saves a lot of performance; the game default can stutter on the station. Off for the most performance.",
                     "Schattierung in Ecken und Fugen. Niedrig sieht fast gleich aus und spart viel Leistung; der Spielstandard kann auf der Station ruckeln. Aus für die meiste Leistung."),
@@ -352,9 +377,12 @@ namespace ShipbreakerVR
                 (new[] { "Wrist", "Left stick" }, new[] { "Handgelenk", "Linker Stick" }));
             // Test (Raik, 2026-11-14): whether twisting the arms at a large part turns the body, and from how far.
             ClimbTurning = Bind("Steuerung", "Hangeln", VrClimb.Turning.Einfach,
-                ("How the body moves when both hands hold the same large part that moves. Simple: you move along it but never turn or swing round; you stay level as you are. Realistic: twisting your arms against each other turns you round the part as far as its weight lets you, past a dead zone (Climbing turn dead zone); and your body has inertia: your arms move it only with their force (Arm force), and taking hold it glides on a little (Catch force). Hachimaki: as Realistic, and with one hand on a fixed hold your way past it is not stopped but swings you round the hand, your view with it; hold the trigger too and the hand stays as it is, turn it and your body slowly turns after it. With both hands on fixed holds, holding a trigger lets you tip your body by tipping the wrists as well. Not for sensitive stomachs.",
-                    "Wie sich der Körper bewegt, wenn beide Hände dasselbe große Teil halten, das sich bewegen kann. Einfach: Du bewegst dich daran entlang, drehst und schwenkst dich aber nie; du bleibst in deiner Ebene. Realistisch: Verdrehst du die Arme gegeneinander, drehst du dich um das Teil, so weit sein Gewicht es zulässt, erst nach einer Totzone (Dead Zone für Hangelrotation); außerdem hat dein Körper Trägheit: Deine Arme bewegen ihn nur mit ihrer Kraft (Armkraft), und beim Zugreifen gleitet er kurz nach (Abfangkraft). Hachimaki: wie Realistisch, und mit einer Hand an einem festen Halt wird dein Schwung daran vorbei nicht abgefangen, sondern schwingt dich um die Hand, die Sicht geht mit; hältst du dazu den Trigger, bleibt die Hand, wie sie ist, und drehst du sie, dreht sich dein Körper langsam hinterher. Mit beiden Händen an festem Halt kippst du den Körper bei gehaltenem Trigger zusätzlich durch Umklappen der Handgelenke. Nichts für empfindliche Mägen."),
-                (new[] { "Simple", "Realistic", "Hachimaki" }, new[] { "Einfach", "Realistisch", "Hachimaki" }));
+                ("How the body moves when both hands hold the same large part that moves. Simple: you move along it but never turn or swing round; you stay level as you are. Realistic: twisting your arms against each other turns you round the part as far as its weight lets you, past a dead zone (Climbing turn dead zone); and your body has inertia: your arms move it only with their force (Arm force), and taking hold it glides on a little (Catch force).",
+                    "Wie sich der Körper bewegt, wenn beide Hände dasselbe große Teil halten, das sich bewegen kann. Einfach: Du bewegst dich daran entlang, drehst und schwenkst dich aber nie; du bleibst in deiner Ebene. Realistisch: Verdrehst du die Arme gegeneinander, drehst du dich um das Teil, so weit sein Gewicht es zulässt, erst nach einer Totzone (Dead Zone für Hangelrotation); außerdem hat dein Körper Trägheit: Deine Arme bewegen ihn nur mit ihrer Kraft (Armkraft), und beim Zugreifen gleitet er kurz nach (Abfangkraft)."),
+                (new[] { "Simple", "Realistic", "Hachimaki" }, new[] { "Einfach", "Realistisch", "Hachimaki" }),
+                "Hachimaki is no longer offered for now: it climbs as Realistisch.");
+            // Raik, 2026-12-10: Hachimaki's swing is too much for most players; back to the realistic climbing before it.
+            if (ClimbTurning.Value == VrClimb.Turning.Hachimaki) ClimbTurning.Value = VrClimb.Turning.Realistisch;
             ClimbTurnDeadzone = Bind("Steuerung", "HangelnTotzone", 3f,
                 ("With realistic climbing: how far the hands have to be twisted against each other, crosswise, before the body starts to turn. Within it you hold on and move to and fro as before.",
                     "Beim realistischen Hangeln: wie weit die Hände quer gegeneinander verdreht sein müssen, bevor sich der Körper dreht. Darunter hältst du dich fest und bewegst dich wie bisher hin und her."),
@@ -409,12 +437,14 @@ namespace ShipbreakerVR
                     "Mit erweiterter Werkzeugphysik: wie schwer Cutter und Grappler in der Hand sind. Schnell bewegt hängen sie dem Controller nach und pendeln aus, deine Hand bleibt an ihnen. 0 für keins."),
                 "In kg.", Between(0f, 20f));
             // The key is where the line's experiment had it (0.31.0), so a length already set stays; its range was 1 to 15.
-            // Raik (2026-11-23): made for the trailer's videos. Raik (2026-11-28): a comfort option, off by default (a new
-            // key, so the experiment's 1 does not carry over).
-            HandSmoothing = Bind("Anzeige", "HandGlaettung", 0f,
-                ("Smooths the hands a little, so their natural tremor shows less, for instance with the hands close to your face or for videos. 0 for none (default), 1 light, up to 3 for more; a hand moved fast is followed at once either way.",
-                    "Glättet die Hände ein wenig, damit ihr natürliches Zittern weniger zu sehen ist, etwa mit den Händen nah vor dem Gesicht oder für Videos. 0 für keine (Standard), 1 leicht, bis 3 für mehr; eine schnell bewegte Hand folgt in jedem Fall sofort."),
-                "From 0 to 3.", Between(0f, 3f));
+            // Raik (2026-11-23): made for the trailer's videos. Raik (2026-11-28): a comfort option, off by default.
+            // Raik (2026-12-09, 0.35.0): the shoot's stronger smoothing (0 to 100) as the comfort option, lightly on by
+            // default ("the hands are much more pleasant in the game when they are lightly smoothed"). A new key: the
+            // old 0 to 3 of Anzeige/HandGlaettung does not carry over.
+            HandSmoothing = Bind("Anzeige", "HandGlaettungStaerke", 10f,
+                ("Smooths the hands' movements: their natural tremor and small jitters are taken out, a real movement still comes through. 0 for none, 10 light (default), up to 100 for very strong; the stronger, the more the hands lag behind a fast movement.",
+                    "Glättet die Bewegungen der Hände: Ihr natürliches Zittern und kleine Wackler werden herausgenommen, eine echte Bewegung kommt weiter durch. 0 für keine, 10 leicht (Standard), bis 100 für sehr kräftig; je stärker, desto mehr hängen die Hände einer schnellen Bewegung nach."),
+                "From 0 to 100. Replaces Anzeige/HandGlaettung (0 to 3) of 0.33.0 to 0.34.1.", Between(0f, 100f));
             ToolLineLength = Bind("Experimente", "LeinenLaenge", 5f,
                 ("With extended tool physics, how long the line is that keeps a tool you let go on your hip. A short line keeps the tool close, a long one lets it drift further before it holds.",
                     "Mit erweiterter Werkzeugphysik: wie lang die Leine ist, die ein losgelassenes Werkzeug an deiner Hüfte hält. Eine kurze Leine hält das Werkzeug nah, eine lange lässt es weiter treiben, bevor sie hält."),
@@ -440,6 +470,36 @@ namespace ShipbreakerVR
             VisorGlassOn = Bind("Anzeige", "HelmglasAn", true,
                 ("Shows the glass of your helmet in front of your face, with the helmet frame shown or hidden: a trace of dust that lights up around the sun, the sun's reflection on the glass, and the VR mod's cracks and holes when your suit is damaged. Off: none of it; damage then shows as the game's own cracks.",
                     "Zeigt das Glas deines Helms vor dem Gesicht, mit eingeblendetem oder ausgeblendetem Helmrahmen: ein Hauch Staub, der rund um die Sonne aufleuchtet, der Lichtreflex der Sonne auf dem Glas und die Risse und Löcher der VR-Mod, wenn dein Anzug beschädigt ist. Aus: nichts davon; Schaden erscheint dann als die Risse des Spiels."));
+            // Raik (2026-12-09, 0.35.0): the flat game's markers on the HUD in VR too. (The name alone of a lever worked
+            // by hand, Experimente/HebelNamen, was tried with it and taken out again on 2026-12-10.)
+            HudMarkers = Bind("Experimente", "HudMarker", true,
+                ("The game's markers on the HUD, placed on the visor: where a part in your hand belongs (furnace, processor, barge), the reactor, the scanner's and the objectives' markers. Off: as before.",
+                    "Die Marker des Spiels im HUD, aufs Visier gesetzt: wohin ein Teil in deiner Hand gehört (Ofen, Prozessor, Barge), der Reaktor, die Marker von Scanner und Aufgaben. Aus: wie bisher."));
+            // Raik (2026-12-09, 0.35.0): the suit's settings on a hologram over the left hand (VrHandDisplay). Put by on
+            // 2026-12-16 ("not needed in this release, but for later: do not delete it, only archive it"): off, and no row
+            // in the options; as it was on the branch archiv/hand-display. Here in the file it can still be switched on.
+            HandDisplay = Bind("Experimente", "HandDisplay", false,
+                ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
+                    "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
+            // Raik (2026-12-09, 0.35.0): a throw aid towards where you look (VrClimb.AimAssist).
+            ThrowAim = Bind("Steuerung", "WurfZielhilfe", 0f,
+                ("A throw that goes within 30 degrees of where you look is turned that way by this much: 0 throws exactly as your hand does, 100 straight where you look. For parts and demo charges thrown by hand.",
+                    "Ein Wurf, der weniger als 30 Grad neben deine Blickrichtung geht, wird um so viel dorthin gedreht: 0 wirft genau wie deine Hand, 100 genau dorthin, wohin du schaust. Für Teile und Sprengsätze, die du mit der Hand wirfst."),
+                range: Between(0f, 100f));
+            // Raik (2026-12-09, 0.35.0): magnetic boots, first step (VrMagBoots).
+            MagBoots = Bind("Experimente", "Magnetstiefel", true,
+                ("Experimental. X with a free left hand switches the magnetic boots on and off. On, you still fly; turn your feet towards a floor or wall and come within 20 cm with them, and they hold: you stand upright on it and move with it. The way your feet point counts more than what is nearest. The left stick walks, the right stick turns; crouch for real to crouch. Off: X does nothing here.",
+                    "Experimentell. X mit freier linker Hand schaltet die Magnetstiefel ein und aus. Eingeschaltet fliegst du weiter; richte die Füße zu einem Boden oder einer Wand aus und komm mit ihnen auf 20 cm heran, dann halten sie: Du stehst aufrecht darauf und bewegst dich mit. Wohin die Füße zeigen, zählt mehr als die Nähe. Der linke Stick geht, der rechte dreht; zum Hocken gehst du wirklich in die Hocke. Aus: X tut hier nichts."));
+            // Raik (2026-12-10): a little faster than the first 0.6 m/s, and a setting for it (Gameplay, Magnetic boots).
+            WalkSpeed = Bind("Steuerung", "Laufgeschwindigkeit", 0.8f,
+                ("How fast you walk on the magnetic boots with the left stick fully pushed, in meters per second. Crouched you walk slower.",
+                    "Wie schnell du auf den Magnetstiefeln gehst, wenn der linke Stick ganz gedrückt ist, in Metern pro Sekunde. In der Hocke gehst du langsamer."),
+                range: Between(0.4f, 1.4f));
+            // Raik (2026-12-10): crouching on the boots, the game's floor was lower than the real one (VrMagBoots.Lowered).
+            BodyHeight = Bind("Steuerung", "Koerpergroesse", 175f,
+                ("Only used if your headset does not report where the floor is. Your real height in centimeters: the suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor when your hands reach the real one.",
+                    "Wird nur gebraucht, wenn dein Headset den Boden nicht meldet. Deine echte Körpergröße in Zentimetern: Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
+                range: Between(140f, 210f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

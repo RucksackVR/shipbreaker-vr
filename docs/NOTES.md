@@ -416,7 +416,7 @@ interacting, the grapple and the "entity of interest".
   stays down and a little in) the elbow turns about shoulder to wrist by half the hand's turn from thumb up
   (`Pronation`: palm down +90°, palm up -90°), at most 70° out and 35° in, at 400°/s. The forearm itself turns only
   some 50 to 80° either way and the shoulder takes the rest (a study with splinted forearms: the shoulder made up
-  the turn). The forearm's twist bone (`rig_*_lowerarm_twist`, `VrHands.Twist`) takes half the wrist's turn about
+  the turn). The forearm's twist bone (`rig_*_lowerarm_twist`, `VrHands.Twist`) takes all of the wrist's (half until 2026-12-12, see the forearm's turn spread over the sleeve) turn about
   the forearm from the bind pose, so the skin turns along instead of twisting at the wrist.
 
 - A hand flat on a large fixed surface slides along it when the body turns on with the controls (`VrClimb.Slide`): past 100° of the body's facing since taking hold (a roll about it does not count), the hold moves to under the hand (its position onto the surface's plane, found on the collider by a ray) over 0.35 s, eased. The count starts again from there.
@@ -1757,6 +1757,7 @@ Raik (2026-11-28). The game's PlayerFX ElectricalDamage, ExplosionDamage and Imp
 
 ## Hand smoothing is a comfort option (0.33.0)
 Raik (2026-11-28): the light smoothing made for the trailer (`VrInput.Steady`) stays, as a comfort option off by default: `Anzeige/HandGlaettung`, 0 to 3, a slider in the comfort rows after the immersive screens. The key moved from `Experimente/HandGlaettung` (1 by default), so a config that had the experiment starts at 0.
+Since 0.35.0 (Raik, 2026-12-09: the hands are much more pleasant in the game lightly smoothed) it takes the trailer shoot's filter and scale: `Anzeige/HandGlaettungStaerke`, 0 to 100, 10 by default (presets Gentle 20, Standard and Immersive 10). `VrToolSteady.HandSmoothing` turns the strength into the tremor (up to 1.5 cm and 6 degrees at 100) and the lag (0.03 to 0.2 s); at 10 that is 1.5 mm, 0.6 degrees and 0.047 s, close to the old 0.5. The old key (0 to 3) is not carried over.
 
 ## A new career starts at a desk (0.33.0)
 Raik, 2026-11-23: at the start of a new career the contract was a tiny terminal somewhere in the room. What the game
@@ -2658,3 +2659,688 @@ direction* only with Shooter). `SomeOf` offers only some values of an enum (Thru
   left controller's aim.
 - Not built yet: handedness of the controls (thrust hand and turning hand swapped); the buttons on the right
   controller need checking for conflicts first.
+
+## The game's HUD markers on the visor (0.35.0, experimental)
+Raik (2026-12-09): the flat game's markers belong on the VR HUD too. Two kinds place themselves on the flat screen:
+`HUDMarker` (spawned by `HUDMarkerCanvasController`: where a part in the hand belongs, from `HUDIndicatorController`
+on `ToggleSalvageLocationUIEvent`; the reactor, `ReactorUIController`; the scanner's and the objectives' markers) and
+`BBI.Unity.Game.ObjectHealthMarker` (from `ObjectHealthUIController` on `ObjectInfoDisplayedEvent` and the scanner:
+the part's scanned icon, its warning sign, health pips). Both set their RectTransform's position to
+`LynxCameraController.MainCamera.WorldToScreenPoint`, which is a canvas point only on an overlay canvas (see the call
+prompt at the Hab's terminal above), and judge being off the screen by `ScreenWidth`/`ScreenHeight` and
+`MainCameraTransform`. `HudMarkerViewPatch` (a transpiler on `HUDMarker.Update`/`ClampScreenPosition` and
+`ObjectHealthMarker.CalculateMarker`/`ClampScreenPosition`/`RotateWarningArrow`/`ScaleMarker`) sends these through
+`VrHudMarkers`: the camera's transform is one at the head facing as the visor does, the screen is the HUD texture, a
+world point's screen point is where the line from the head crosses the visor (`OnVisor`, in the texture's pixels, the
+depth along the visor's forward), and the position set is that pixel on the HUD canvas's plane
+(`ScreenPointToWorldPointInRectangle` with the UI camera). The game's clamping, arrows, side flip and scaling then work
+on the visor. The visor is last frame's (`VrUi.Visor`), so a marker trails a quick head turn by a frame.
+The object markers (`ObjectHealthMarker`: a line with the part's icon, warning sign and health pips) were on the visor
+too, but Raik found them superfluous: the information window in the middle tells it all. So in VR with the HUD on the
+visor none is made (`ObjectHealthMarkerPatch`, a prefix on `ObjectHealthUIController.CreateHealthMarker` returning
+null; the game's removal passes over nulls). Their projection is kept on the branch `archiv/objekt-marker-visier`. Switch:
+`Experimente/HudMarker` (Gameplay > Experimental, on); off, all is as before. Log "HUD markers: ...". Untested in the
+headset.
+
+## A lever worked by hand shows its name (0.35.0, experimental)
+`Experimente/HebelNamen` (Gameplay > Experimental, on): instead of hiding the whole prompt of a lever or button worked
+by hand (`VrLeverPrompt`), only its button pictures, the hold's circle and the action, description and value texts are
+switched off after `InteractionUIController.Update` and on again before the next; the name stays. Things pulled by hand
+(charges, devices) keep no prompt at all. Log "Lever: only the name shown ...".
+
+## No halo around the sun (0.35.0)
+Marc (2026-12-09) found the rainbow ring around the sun on the helmet glass too strong; with a switch to try it, Raik
+agreed: the sun is nicer without it. The ring parts are gone (`Picture.Ring` in `VrVisorGlass.Parts`, the ring in
+`VrVisorGlassLight.Shines` and its place in the atlas); glare, glow, streak and the glass stay.
+
+## How far the grapple has loosened a part, in the target display (0.35.0)
+Raik (2026-12-09): the flat game's object window has a bar for how far a part the grapple holds is loosened from its
+mount (`ObjectInfoUIController.UpdateBreakableJointsUIElements`: the fill is the joint's durability,
+`BreakableJointComponent.GetJointDurability` = 1 - stress / total durability, colored from red (whole) to green; shown
+only while the part grappled is the part the window shows). It is not the health bar of the window, which is
+the part's integrity as an exact share (`VitalityUIBarController`), nor the markers' pips, which count it in steps
+rounded up (`VitalityUIPipController`). `VrGrappleLoosen` shows it in the middle of the grapple's target display: an
+`Image` filled from the bottom, a child of the grapple's `CrosshairIcon` (its middle 36 %), so the target display copies
+it to the laser's point with the icon. It goes by `GrapplingHook.GrappledStructurePart` and its joint
+(`ForceAppliedBy.Generic`, as the window), red to green at 0.75 alpha, while the icon shows and the durability is above
+0. Log "Grapple loosening shown for ...". Untested in the headset.
+
+## Dropping a tether that is being placed (0.35.0, 2026-12-13)
+Raik: one end of a tether is set and he does not want it after all; B while the trigger is still held should break off
+just that shot, the trigger's release then do nothing, and B in the open switch the mode as ever. The game has its own
+way out of placing: `TetherController.HandlePlacing` clears the tether when `GameplayActions.CancelTether` is pressed
+(or the grapple fires, or the tethers are recalled). `VrToolInput` presses that action once, per hand (`Action`s below
+`Grapple` are each hand's own, see `Virtual`), stops pressing `PlaceTether` for the rest of that trigger press, ends
+the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
+it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
+
+## Code review of 0.35.0 (2026-12-19)
+
+The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four things, all fixed:
+- X switched the magnetic boots and was also the game's Interact (`VrToolInput.Interact`): at a kiosk or a door both
+  happened and the hold was gone. The boots leave X to the game while it offers something to use
+  (`InteractionController.CurrentInteractable`, `VrMagBoots.Offered`).
+- The brake assist braked against the boots, which set the body's speed every physics step, and took fuel for it:
+  `BrakeAssistPatch.Brakes` does nothing while `VrMagBoots.Attached`.
+- With the floor gone (a plate cut free, a door) the boots held the body to the old plane in the air until X. Now they
+  let go after 0.5 s with nothing firm under the feet, at once when what they stood on is gone (`FloorGone`).
+- The HUD signs gave up after 20 tries in all, never counted anew: after some shifts without a restart they were gone.
+  The count starts again for each HUD and once nothing is missing.
+- Its second look found that the third fix let go with only the head over an edge: the floor is looked for from the
+  head. So before the half second runs, a second ray looks under the place the boots hold (`StillStands`, from 25 cm
+  above it); a plate cut free (no longer fixed) or a door gone still lets go.
+- Its third look: the boots stopped holding and walking whenever a hand of the climbing held anything, also a loose
+  part (they gave the body up to climbing, which a part in the hand does not do), so the body glided on. Now only a
+  hand on something fixed (`HoldsFirm`, as `Fixed`) does. And the place held follows a moving floor while the head is
+  over its edge (`GetPointVelocity`), so a drifting girder is not taken for gone.
+- Its fourth look: with that, a part carried before the chest was hit by the boots' rays (the edge ahead, the floor
+  under the head). `Nearest` passes over what a hand holds (`VrClimb.HeldBody`).
+- Raik, after the review (2026-12-19): with Keep level on (the sign of someone sensitive, also the Gentle preset)
+  standing on a part that is cut free and can move, the boots let go and he floats on level, rather than the part being
+  steadied. `Holds`: with Keep level only no body or a kinematic one counts (the uncut ship shares one kinematic body),
+  not the 300 kg rule; so the boots also take no hold on loose parts then.
+- The review read the code only; nothing of it was built or tried in the headset there. To test: X at the kiosk,
+  brake assist on the boots, cutting a plate free under the feet, leaning over an edge, carrying a part while walking.
+Untested in the headset.
+
+## The options: laser pointers, wide, chapters, several menus (0.35.0, 2026-12-16)
+
+Raik: the options "clearer; just now it is all too small and unhandy". The laser pointers of the campaign's screen in
+the options; the shoot tools a menu of their own with tabs like the VR options' (Comfort, Gameplay, Physics, Graphics);
+up from the first row comes out at the last; scroll bars to be grabbed with the pointer; trigger and A both press, B
+always goes one menu back; pointers lightly smoothed, above all while something is held; the main menu on the left away
+while one of these menus is open, the menu wider for it, and below it a Back button for the pointer.
+
+- **Menus** (`VrOptions.MenuLabels`, `Header(label, menu)`): each has its own entry above "Options" (`VrOptionsMenu`,
+  copies of the Options button) and its own set of tabs on the game's options screen (`VrOptionsTab.Sets.Vr`). The
+  release has one, the shoot build a second. A menu opens on the tab it was left on.
+- **Layout** (`VrOptionsLayout`): not the screen's view is enlarged (Doozy moves and scales it) but its child 'Group',
+  to the whole canvas (1920 x 1080, less margins) at 1.25 times the size. From the scenes' data: 'Group' lays its
+  children out vertically and sets their width only; tabs 50 high, 'Options Body Container' 730, 'Control Prompt Row'
+  51 (pause menu 76). The other parts of the main and pause menu fade by a canvas group, by name. Back at closing.
+  Nothing may be hung under a part while it is being switched on, so ground and Back button come a frame later.
+- **Chapters** (`VrOptionsChapters`): a tab's sub-headings as a column on its left.
+- **Pointers** (`VrMenuPointer`): the menu is a picture on a quad, so where the beam meets it is a spot on the canvas,
+  and the smallest active `Selectable` under it is meant. Buttons get the mouse's click event, slider and bar their
+  value directly. The row pointed at is selected, without the game's scrolling to it (`ScrollToSelectedPatch`); after
+  the stick moved the selection a resting beam leaves it alone for 1.5 degrees. Settings that move the menu, the head
+  or the hands are taken over only when the slider is let go (`SliderRow.Late`). A belongs to the right beam while it
+  is on something, and after a press until it is let go, so that the press that closes the options does not confirm in
+  the menu behind them. Drawn over the menu in `VrUi.Draw`. The options' canvas is drawn finer meanwhile, as the HUD.
+- **The beams' angle** (Raik, after the first try: "a bit too steep, tipped too far down; parallel to the controllers'
+  face with the buttons, standardized rather than adjustable"): they took the hands' tilt along
+  (`Steuerung/HandNeigung`, 22 degrees with him). Now the runtime's aim pose as it is (`VrInput.Hand.TryGetPointerPose`),
+  also at the contract's desk (`VrDeskKeyboard`). Hands, tools and their lasers keep the tilt. The log tells the beam's
+  angle to the grip pose when the pointers come on.
+- **Hand display put by** ("not needed in this release, but for later: not deleted, only archived"): off by default and
+  without its row; as it was on the branch `archiv/hand-display` (ba5dcfa).
+- Moved: the magnetic boots' switch, speed and height are a chapter of Gameplay; helmet and body tracking are chapters
+  of their own; the hand gestures are under Gameplay, Experimental (before: Physics).
+- Untested in the headset.
+
+## The pictograms in the HUD: magnetic boots and helmet lamp (VrHudSign, 0.35.0, 2026-12-14)
+
+Raik: "I need a pictogram in the HUD that shows whether the magnetic boots are on: a stylized boot with small wavy
+lines at right angles to the sole, very short; light blue, the blue of the grapple. Right beside the fuel and O2
+display, as high as both together, in a square. It is always there, but only the boot and greyed out while they are
+off, blue with the lines under it while they are on."
+
+- Where: the game's HUD prefab (`PRF_HUD_Primary`, read from the bundle `ui-base` with UnityPy) has, under
+  `Bottom Container/Bottom Center Container`, two rows 30 apart (`Bottom Center Top Container`: health and
+  `PRF_HUD_Fuel_Container`; `Bottom Center Bottom Container`: suit and `PRF_HUD_O2Bar_Container`), each bar 141 x 22.
+  Fuel's and oxygen's labels are 10 right of their bars in rects 105 wide ("TBST", "O2" in German: some 60 written),
+  and 115 right of the bars lie their warnings of running low (`Critical Image`, 110 wide, shown below a fifth).
+- The picture is a child of what holds both rows, placed every quarter second from the bars' corners and from where
+  the longer label's writing ends (`textBounds`, else its preferred width): 8 behind it, as high as both rows
+  together (52), square (`HudBoots.Spot`). Where it would lie on the warnings they go to the right as far as needed
+  (`HudBoots.Room`, some 24 in German) and back with VR off or on unload. Looked for from the speed's display upwards
+  (the same postfix as the HUD bars), once a second, up to 20 times.
+- Two white pictures of 256 pixels, drawn by `tools/draw-boots.py` (`Icons/boots.png`: the boot from the side, toe to
+  the right, with a cuff, an ankle seam and a sole plate; `Icons/boots_field.png`: four short wavy lines under the
+  sole), tinted here: grey at half strength while the boots are off, (0.35, 0.8, 1.0) while on. The grapple's blue is
+  not a color to read from the game: its reticle is yellow, white and red (`GrappleCrosshairController`), its beam an
+  effect; the value is by eye and one constant (`Lit`).
+- Only while VR runs and with the option Magnetstiefel on. Log: "HUD boots: the picture … square at …", once.
+- Raik, 2026-12-14, in the headset: "the pictogram looks good too and works." The log of that test: 52 square behind
+  'Tbst' and 'O2' (ending at 221.5 in the holder's space), the two warnings moved 23.5 to the right.
+
+### The helmet lamp's pictogram, left of health and suit (2026-12-14, late)
+
+Raik: "prepare the same again for the flashlight: a yellow symbol, something like the flashlight symbol of
+Half-Life 1, in the HUD's normal yellow, and grey while it is off. It shines to the left; where the boots' pictogram
+is on the right, put the flashlight's on the left, of a similar overall size: only the flashlight, grey; switched on
+it is yellow, plus a cone running out to its left." His verdict on the example picture: "looks good, take it so."
+
+- The class is one for both now (`VrHudSign`, file `VrHudSigns.cs`, `HudSigns` for the numbers; before `VrHudBoots`):
+  a list of kinds, each with its two bars, its side (1 right, -1 left), its two pictures, its color while on, whether
+  it is there and whether it is on. The boots' kind is as it was.
+- The lamp's kind: `PRF_HUD_Health_Container` over `PRF_HUD_SuitIntegrity_Container`, side -1. Their labels are right
+  of their rects' end, 10 left of the bars ("GSDH", "ANZUG": the longer some 74 written), their warnings of running
+  low 115 left of the bars; so the picture ends 8 before the longer label's start and the warnings go some 37 to the
+  left. Always there while VR runs.
+- On or off: the game switches the lamp's object (`HelmetController.ToggleSpotlight`: `Spotlight.SetActive`), so
+  `VrShipLight.LampOn` is whether a lamp it found is active and enabled, asked every frame.
+- The pictures (`tools/draw-lamp.py`: `Icons/lamp.png`, a hand lamp from the side, its head and rim to the left, a
+  switch on its barrel; `Icons/lamp_beam.png`, a cone widening to the left with its alpha running out): grey at half
+  strength while off, the HUD's yellow (1, 0.764, 0, the color of its bars and of the grapple's reticle in range) while
+  on. Our own drawing; of that game only the idea of a lamp with its light beside it is taken, no picture of it.
+- Log: "HUD signs: the lamp' picture … square at …" and the same for the boots, once each.
+- Raik, 2026-12-15, in the headset: "the pictograms look good."
+
+### Where the pictograms go: bottom edge or middle (2026-12-15)
+
+Raik, with a screenshot (`BepInEx\ShipbreakerVR-Hands\20261215-000113-ui.png`): "we adjust the position once more:
+the lamp now sits inside the flight globe. Under Suit, where the lamp's brightness is, another option, position of
+the pictograms. Middle: both pictograms really in the middle, right above the bars of fuel and so on. Or bottom edge:
+the lamp left of the flight globe, and the boot a bit further right, so that the low warning for fuel and O2 is still
+right beside the bars, and beside that the boot."
+
+- The screenshot's numbers (the HUD's canvas is 1920 x 1080 in its own units, the bars' outer ends 150 from the
+  middle): the labels reach to 234, the warnings of running low to 375 (115 off the bars, 110 wide) on both sides; the
+  flight globe (`Anzeige/FlugkugelX`, `Y`, `Groesse`: shares of the visor, which shows the whole screen) sits 305 left
+  of the middle and 44 above the rows' middle with a radius of 65. So right behind the labels (242 to 294) the lamp
+  lay in the globe (240 to 370), and the left warnings lie in it too, as they always did.
+- `Steuerung/PiktogrammPosition` (*Gameplay → Suit → Pictogram position*), `HudSigns.Place`:
+  - `Unten` (bottom edge, the default): in the rows, beyond the labels and the warnings where the game has them,
+    and beyond the globe where the picture would lie on it (`HudSigns.PastGlobe`): both begin 383 from the middle, the
+    lamp so 13 left of the globe, the boot right of "NIEDRIG".
+  - `Mitte`: side by side about the screen's middle, 8 apart, their lower edge 8 above the upper bars
+    (`HudSigns.Middle`).
+- The warnings are not moved any more (`Room` and the putting back are gone). The screen's middle and the globe come
+  from the HUD's root canvas. A change of the option shows at once.
+- Log: "HUD signs: the lamp' picture (Unten) … the labels reach to …, the warnings … to …, the flight globe at …",
+  once for each kind and place.
+- Untested in the headset.
+
+## A tool's line past another tool's place: the line first for the hand of the other side (0.35.0, 2026-12-13)
+Raik: where a tool's line runs close to another tool at its place, the grip takes the tool, not the line. A hand in a
+tool's zone is not free (`VrHand.Free`), so `Haul` never got to the line there. The grapple and the cutter sit on the
+right: for the right hand the tool stays first; for the left (`VrToolBelt.AcrossTheBody`, the other way round for the
+left-handed) a line within the fist's reach (`VrToolLine.Within`, `LineReach` as for taking it) takes the tool's place
+away (`VrLooseTools.LineFirst`, in `Zone`), so the grip takes the line. Not for a tool afloat taken by its own grip, nor
+for the other places on the body. Untested in the headset.
+
+## Loosening by pulling the grapple back: taken out (0.35.0)
+Raik (2026-12-09) had a part fixed to the ship loosen only while the grapple was pulled back (`VrGrappleTug`, switch
+`Experimente/GreiferZug`). Raik, 2026-12-11: out of the release and of his local build again, kept for perhaps later.
+The whole of it (code, tests, these notes' section on how the game loosens a grappled part) is on the local branch
+`archiv/greifer-zug` (8c4a044; the commit that brought it is 2f2efe2). The loosening field in the target display
+(`VrGrappleLoosen`) stays.
+
+## The hand display (0.35.0, experimental)
+Raik (2026-12-09): the left palm turned to the face shows a green power symbol as a hologram (semi-transparent, a
+little coarse); touched, it opens a window much larger than the hand with the suit's settings (thrust, stabilization,
+HUD), in the look of the game's options with a yellow frame with round corners, with noise and scan lines; the symbol
+stays at the hand at the window's upper left and closes it; not looked at for 10 s it closes too. Near it the right
+index finger points with the grip alone, even with hand gestures off (`VrHands`: `arm.Pointing` also when
+`VrHandDisplay.WantsPoint`, last frame's). `VrHandDisplay` (switch `Experimente/HandDisplay`, on), run in VrFrame's
+placed steps:
+- Shown while VR runs, `VrAim.Active`, the left hand is empty and holds nothing (`VrClimb.TryGetHold`), its palm
+  (`VrClimb.TryGetPalm`, the game arm's wrist to knuckles, `VrHands.TryGetArm`) facing the eye within `FacingCos` and
+  looked at within `LookCos`. The symbol 4 cm over the palm, 4.5 cm large, facing the eye, with a faint glow on the palm.
+- Touch: the right index fingertip (`VrHands.TryGetFingerTips`, while the hand is empty) or the tip 3 cm ahead of the
+  controller (as `VrButtons`) within 2.5 cm of the symbol; armed again 5 cm away.
+- The window: world-space canvases (1 unit = 1 mm, 460 mm wide, 21 mm a row) on the default layer when the VR
+  camera draws it (else its lowest other), the HUD's TMP font (the first `TextMeshProUGUI` found), textures made at
+  run time (power symbol 48 px with every third line dimmed, glow, noise, scan lines, a rounded rectangle 9-sliced
+  for frame and fill). It follows the hand smoothly (0.08 s, 0.5 s while a fingertip is within 5 cm of its face),
+  turned to the eye. Each frame the noise jumps and the scan lines run; a `CanvasGroup` flickers it a little.
+- Rows: `VrOptions.HandRows` takes the VR options' own rows of these settings (labels, values, usable as there) and
+  steps them as the options do (bool toggles, list steps, slider by its step within its range). Arrows pressed with the
+  tip within 8 mm of the window's face over them, each again once the tip left it or came 20 mm back.
+Log "Hand display: made / opened / closed ... / 'row' on to 'value'". Untested in the headset; open: whether the
+HDRP draws the world-space UI in the ship's light as it does at the contract desk, the placement (Raik: symbol at the
+upper left), the sizes.
+
+## Throwing from the hand's fastest moment, and a throw aid (0.35.0)
+Raik (2026-11-08, again 2026-12-09): the way of a throw worked now and then. Since 0.29.1 a part let go flew with the
+controller's average over the last 60 ms (`VrClimb.HandSpeed`), plus its turn times the lever to the part's middle.
+The 24 throws in the logs of 2026-12-09 were nearly all gentle releases under 1 m/s, no help. What was changed:
+- The way and speed come from the hand's fastest moment within the last 120 ms, the chord over 30 ms around it
+  (`VrThrow.Peak`, `VrClimb.HandPeak`). A chord over the last 60 ms of a curved throw points about 30 ms back along the
+  arc and takes in the slowing hand and the wrist tipping as it opens; the fastest moment of a sweep or a frisbee throw
+  is at or just before letting go, its tangent the way.
+- The lever (turn times the distance to the part's middle) adds at most 60 % of the hand's speed, at least 0.5 m/s.
+- The path is recorded unsmoothed (`VrInput.Hand.TryGetRawPose`): the hand smoothing of 0.35.0 (default 10, 47 ms of
+  lag) would have bent throws, the charges' and loose tools' let-go (`LetGoMotion`) as well.
+- The throw aid (`Steuerung/WurfZielhilfe`, 0 to 100 %, default 0; Gameplay > Climbing and hands): a throw within 30°
+  of the VR camera's forward is blended towards it by that share, fading out over the cone's last 10°, its speed kept
+  (`VrThrow.AimAssist`). Also for the demo charges thrown by hand.
+- The demo charges keep the 60 ms average (Raik: a frisbee throw of them worked well); the log compares it with the
+  fastest moment ("Throw: a demo charge ...").
+Log "Throw: '<part>' ..., hand's fastest x m/s y ms before letting go, the 60 ms average ... ° off it; lever ...; eyes
+... ° off the throw, aid ...". Untested in the headset.
+
+### Heavier parts (2026-12-09, first test)
+Raik: light things (bottles, chip bags) throw well, heavier ones badly. The log: 1 kg parts from a hand at 6 to 8 m/s
+went at 13.4 m/s (x1.5 and the lever, held to the arm's force); 10 kg parts from a hand at 4.6 to 5.9 m/s spun at
+1200°/s with a lever of 8 to 11 m/s (held 0.38 to 0.54 m from their middle), 2.7 to 3.5 m/s of it kept, and were held
+to 4.45 m/s by the arm's force: slower than the hand, and bent by a lever across the throw. Now a part takes only
+`VrThrow.SpinShare` of the hand's turn (all of it up to 2 kg; after the second test, Raik: the lightest as they
+are, from 5 kg a good deal less: 60 % at 5 kg, 40 % at 10 kg, 20 % from 15 kg), for its spin and
+its lever, the lever's limit scaled the same; and it goes at least 90 % of the hand's speed (`HandKept`) whatever the
+arm's force allows. The log now gives the part's angle off the hand's way and its speed.
+
+## Magnetic boots, first step (VrMagBoots, 2026-12-09)
+Raik: X switches them; on, one still flies, turns the feet to a floor or wall and comes within 15 to 20 cm; the way the
+feet point comes before nearness (close by a wall but turned to the floor, tipped 15 degrees, they go to the floor, even
+with the boots' side against the wall). From the start straight legs, a normal stand, no crouching; walking later.
+Built: X with a free, empty left hand (not with the hand display open, not while the disarming ring takes X). Rays from
+the head in a cone (0, 20, 40 degrees) around the body's down; a surface counts if it faces the body's up within 50
+degrees and is fixed (no body, kinematic, or 300 kg and more); the score is how well it faces, nearness only a
+little (`Score`). The soles must be within 20 cm. Held: the body's velocity is the surface's at the feet plus a pull to
+the standing height (eyes to soles, measured from the suit's bones once the legs are straight); VrBody turns the
+playspace's up to the surface's normal (0.35 s) instead of levelling to the horizon. The surface under the feet is
+looked for again each step and followed while it turns no more than 20 degrees. The legs stand straight below the
+hips, the feet flat, blended over 0.3 s (LateSteps, after the torso). Setting Experimente/Magnetstiefel (on).
+
+### Standing and walking (2026-12-10)
+Raik's first test (mirror picture): knock-kneed, the knees touching; the feet turned with every look; the sticks still
+pitched and rolled; the soles' distance to the floor unclear (the boots had held to 'SO_MasterJax_Antenna1', soles
+-30 cm off, the standing height still the 1.65 guess). Then, before his rest: rework the stand and start a slow walk
+("the suit is a little sluggish").
+- The legs stand as the model was made to (its bind pose, from the game's skinned body: `bindposes`; the mesh's up and
+  forward from hips above ankles and toes ahead): a bone gets `turn * bindpose.inverse.rotation`, so the suit (which
+  turns its own joints as the game's bones turn from their bind pose, VrSuitLocal.OwnJoints) stands as modelled too.
+  Lengths and joints are the suit's own when it is worn (`VrSuitLocal.TryJoint`, its joints placed fresh from the hips
+  VrTorso just set), else the game's.
+- Held, each foot is planted in the surface's space and steps (one at a time, `StepTime` 0.65 s, 7 cm lift, eased) when
+  the body has moved 16 cm (walking) or 22 cm (standing) from where it should stand, or the feet turned; the knee bends
+  towards where the foot points (`Knee`, two bones). The feet keep a heading of their own: VrTorso's body heading
+  (its dead zone and slow settling), followed only beyond 35 degrees or while walking.
+- The soles: the visible body's mesh (the suit's), its lowest point below the ankle in the bind pose; else 8 cm. The
+  standing height (for docking and holding) is measured every frame from the head above the hips plus the legs, also
+  before docking. The log gives the collider held to with the box of what is drawn there, and every 10 s the ankles
+  above the surface.
+- Walking: the left stick along the head's view, flattened onto the surface, at most 0.6 m/s, 0.9 m/s² up and
+  1.4 m/s² down. An edge ahead (no surface found under the feet 35 cm on) stops the walk that way, with a short buzz.
+- On boots VrControls only turns around the surface's up (right stick, smoothly or in steps): no pitch, roll, levelling
+  or VTOL stick roll; with Shooter the left stick no longer thrusts.
+
+### Crouching, and legs that go ahead (2026-12-10, second test)
+Raik: walking works in principle, a little faster please and a setting for it under Comfort; but the upper body moves
+and the legs only trail it: they must walk the way pushed, body and legs one; and crouching for real (no button) went
+down to half bent knees, then pushed him up again; crouched, one should walk very slowly.
+- Why it pushed up: the height was held for the game's camera, and the standing height measured as that camera above
+  the model's hips. The camera stays where the game has it while the real head moves (VrCamera places the rig so the
+  recentred head is on it), and VrTorso takes the hips down with the tracked head: so a crouch made the "standing
+  height" grow and the body was pulled up by as much. Now the tracked head (`VrToolModels.TrackingToWorld`) is what is
+  held, and at `standHeight - crouch`: the crouch is how far the head is below the highest it has been since the boots
+  went on (`standY`). The body stays, the hips come down, the knees bend over the planted feet (a little outwards,
+  22 degrees fully crouched). Only below `MinHip` (hips 12 cm above the ankles, some 65 cm of crouch) the body gives
+  way. VrTorso lets the model follow the head 1.2 m on boots instead of 0.6 m. Crouched the walk slows to 40 %.
+- Why the legs trailed: a step aimed 0.6 step times ahead of the hip as it was when the step began, and landed after
+  one step time, so behind the hip. Now (`Landing`, `Lead`) it lands below where the hip will be at landing plus half
+  a stride on, aimed again every frame; a foot lifts once it is half a stride behind (`HalfStance`: the other's swing
+  and the two rests, halved), the two take turns, and the first step goes at once when the stick is pushed, with the
+  foot on the side walked to. After a walk the feet close up (6 cm) for 2 s, then only step beyond 20 cm.
+- A straight leg reaches only about 12 cm ahead of its hip (`StrideReach`), so walking, the model's hips sag 3 to 9 cm
+  by the speed (`Sag`, `VrMagBoots.HipShift`, applied in VrTorso to the model only, never the view), which gives a
+  stride its reach and the knees their bending and stretching; a stride is never longer than the legs reach. The
+  swinging foot pitches toes down, then up.
+- The stand: feet below the hips, 1.5 cm outwards, toes 6 degrees out, instead of the bind pose (ankles 40 cm apart
+  with hips 22: the first rework stood too wide). The mesh's up and forward snap to its axes (the bind pose leans 6
+  degrees). The soles: the lowest vertex within 30 cm of the ankle (17 cm on the suit).
+- Steuerung/Laufgeschwindigkeit, 0.8 m/s (0.4 to 1.4), in the VR options under Comfort; 1.3 m/s² up, 1.8 down.
+
+Third test (2026-12-10): Raik: standing and walking look very much better; but walking straight to the side, the
+trailing leg went through the leading one. A foot now never lands nearer than 17 cm to the other on its own side
+(`KeptApart`, measured along the feet's right, against where the other stands or is about to land): the leading foot
+steps out, the other closes up. Sideways the steps are short and quick (0.3 s swing) and that part of the walk goes at
+55 % (`SlowedSideways`): short steps carry no further.
+
+Fourth round (2026-12-10): Raik: gameplay-wise pretty cool. (1) The boots should only take hold below a safe speed,
+3.5 m/s, and the speed bar be green where they do: `HoldSpeed` against the surface's own speed at the hit; the bar
+(VrHudBars.BarColor) is green with the boots on up to it. (2) Walking the hull's large plates, over their edges "the
+physics freaks out and the legs do not know where to go". His log had the feet 100, 278 and 349 cm apart: the feet
+were kept in the space of the collider stood on and every plate (SM_Panel_...) is a collider of its own under one body
+(HierarchyParent(Clone), 48847 kg), so each change of plate read them in another plate's space. They are kept in the
+carrier's space now (the rigidbody's transform, `frame`) and converted when it changes (`SetSurface`). The surface
+followed is also smoothed (0.2 s, normal and height) and only accepted within a step (30 cm) of the plane stood on:
+before, a deck found lower beside an edge became the surface at once and the body was pulled down to it at 3 m/s. A
+planted foot stays where it was set down. A push of more than 0.5 m/s off what the boots set is logged. Edges steeper
+than 20 degrees still stop the walk; walking round them is not built. (3) Leaning: with body tracking the model
+already bends as the real spine does (VrTorso, VrBodyTracking.Lean, any direction, beyond 8 degrees), on boots too,
+the legs reaching from the moved hips to the planted feet; leaning never rolls on boots (VrControls).
+
+### Prompts on direct objects go again (2026-12-10)
+Raik: with the pictograms, prompts at consumables and wall switches were back; they can go completely, as most of the
+time before. What stays are the pictograms (kiosk, Hab, objectives, where things are thrown in: VrHudMarkers). The wall
+switches were Experimente/HebelNamen (0.35.0, name only), which is removed. Things to collect kept their prompt by
+design until now ("the button collects them too"); now VrLeverPrompt hides it for what a hand takes
+(`TakenByHand`: DestroyOnComplete, not used from the view; mounted always, loose with stowing over the shoulder on).
+With that stowing off the button is how a loose thing is collected, and its prompt stays.
+
+## Magnetic boots: standing, bending, kneeling, jumping (2026-12-11 and 12)
+Raik at the mirror (shoot tools on the test build), in rounds. What it came to:
+- **Feet follow sooner.** Standing, a foot steps once the hips are 12 cm from over it (`StandStep`; 20 before, and
+  still 20 crouched fully), in 0.45 s, the foot on the side the hips went to first (`Leader`).
+- **Kneeling upright stays upright.** The suit is taller than Raik (eyes 1.83 m against 1.67): kneeling upright its
+  upper body did not fit below his eyes and bent some 35 degrees. The hips sit at 0.12 (`HipFloorKneelingUpright`)
+  until the lower hand comes down from 0.4 to 0.2 m above the real floor, then at 0.19 as before (`KneelHipFloor`).
+- **A real jump.** The head's highest point became standing tall, so after landing the body knelt by the jump's
+  height. A head rising past standing tall at 1.2 m/s or faster is a jump (`StandingTall` with `rising`, `airborne`):
+  standing tall stays, body and feet go up with the head (`jumpLift`), toes down, 0.9 s at most.
+- **Walking upright.** The walking sag is 1.5 to 4 cm (3 to 9 before). The stride's reach comes from the planted foot
+  left behind its hip, which rolls onto its ball (`HeelFor`, `MostWalkHeel` 30 degrees, toes flat); a foot lands as
+  far ahead as a flat foot reaches and stays behind the longer for it (`TrailReach`).
+- **Bending over leaves the feet.** Raik's snapshots (20261211-2326xx, local tool) show the headset's body tracking
+  estimates well: bent to the side the spine 19, 33, 35 degrees with the head 22, 33, 32 cm beside the hips, which
+  stayed 0.92 to 0.96 m up; forward 24, 40, 57 degrees; standing -5 to 0. The mod took 8 degrees off every tilt and
+  kept the feet below where the hips were before the lean, that is below the head. Now the tilt counts in full
+  (`VrBodyTracking.Soft`: forward from 4 degrees, whole at 12; to the side from 1, whole at 5), and a standing body's
+  tracked lean leaves the feet below the hips (`FeetStay`); crouched fully it is as before.
+- **By the hips, not by the head.** A knee went down, and "crouched" counted (walking speed, step time and height,
+  when the feet follow, knees turned out, `FeetStay`), by how far the head was down: bending forward was a crouch.
+  Both go by the model's hips now (`KneeGoesDown`, `hipsDown`, `CrouchedBy`, full at 55 cm). The view's height, the
+  floor compensation, standing tall and the jump stay with the head, the only thing measured.
+- **After the model chat's reading of that:** without body tracking the hips hang plumb below the neck, so there a
+  bend is guessed from the head (`GuessLean`: ahead of the standing feet and lower than standing; never more than the
+  head's height explains with the hips up; what it cannot tell apart is walking in the room crouched). A gap in the
+  tracking keeps the last lean 0.5 s and fades it over 0.5 s (`Kept`). Bent over, standing tall does not ease down.
+Raik, 2026-12-12, on all of it together with the arms below: "clearly better, fits, can stay". Not judged by him one
+by one: the jump, the heel roll, the guessed bend with body tracking off.
+
+## Magnetic boots: the walk without sagging, and its sound (2026-12-12)
+Raik after "can stay": walking, the body still went down 3, 4 cm again and again. The suit's legs are short (0.79 m
+from hip to ankle, a body that tall has about 0.90): a stride of a natural step time at 1.25 m/s needs the hips 4 to
+5 cm down, and a straight leg reaches hardly further for being longer (1.10 m would be needed). Raik tried longer
+legs on the model with the model chat and dropped them. What it is now:
+- No steady sag. The hips bob with the step (`BobDepth`, `Bob`): up while one leg stands plumb below them, down by
+  what the stride needs (3 cm at most) while both feet stand.
+- The foot ahead lands on its heel, toes up 17 degrees, and rolls flat in 0.12 s (`ToesUp`, `StrikeReach`, 4.5 cm
+  more reach); the foot behind rolls onto its ball up to 40 degrees (`HeelFor`).
+- Where that still is not enough the step gets quicker, never below 0.24 s in the air (`SwingFor`), and only what
+  even that does not cover takes the hips down (`WalkSag`). A foot out of its leg's reach lifts at once.
+- The 10 s log line counts how often and how far the hips still dipped walking.
+- The model chat's third proposal, the pelvis turning with the step, gives under 2 cm and is left out.
+Steps are heard (`VrBootSteps`): one of the game's own in-suit impact sounds (a Wwise event by name,
+`Experimente/SchrittTon`, default `sfx_player_impact_generic_medium_soft`) at each foot that comes down, louder the
+faster the walk, heavier taking hold and landing from a jump. Which event is the "very dull and deep" one Raik means
+has to be heard; the test build steps through `Candidates` with Ctrl+F2 and Ctrl+F1 (local tool).
+The index finger (`VrInput.OffAfter`): Raik's trigger sensor tells of a lying finger only in short pulses, so the
+finger came in and was out again 0.4 s later; after a touch told for less than 0.3 s it now stays in for 1.5 s.
+Untested in the headset as of this entry.
+
+## Magnetic boots: steady walk, the chosen step sound; the index finger by hand joints (2026-12-13)
+Raik's evening test of the walk: fine at first, then short, quick, choppy steps, also at lower speed. The log had the
+hips up to 56 cm away from the feet walking, the legs up to 28 cm short, up to 20 dips in 10 s: the tracked lean
+swung the hips out with every sway of the head. On the boots the tracked lean now counts only up to what the head's
+place over the feet tells plus 6 degrees (`VrMagBoots.LeanWithin`, in `VrTorso`).
+The step sound Raik chose by ear is `sfx_mech_hands_grab_L` (right foot `_R`), now the default, 15 % quieter
+(`Trim` 0.85), and the beat is slower (`SwingSlow` 0.6, `SwingFast` 0.42).
+The index finger, two tries. First by the finger joints of the body tracking (`VrBodyTracking.TryIndexOut`, joints
+24 to 28 and 50 to 54): Virtual Desktop sends none ("no finger joints from the body tracking"), so the sensor rule
+ran alone, and worse than before: the left trigger's touch sensor told of no touch in a whole session, the finger
+was out 0.4 s after each pull. What it is now (`VrInput.IndexOff`):
+- The runtime's hand joints first (`VrHandJoints`, XR_EXT_hand_tracking with XR_EXT_hand_tracking_data_source,
+  cameras and controller as sources), asked for only with the body tracking experiment on. The finger points only
+  stretched far, by the span it has learned. Whether Virtual Desktop sends joints with controllers held is not known
+  as of this entry; the log says so ("Hand joints: ...").
+- Else the body tracking's finger joints, else the sensor, and by the sensor the finger is off only after the sensor
+  itself told of it leaving since the last trigger pull (`leftAt >= pulledAt`). A silent sensor keeps the finger in.
+`VrRenderInfo` logs the texture settings once ("Render info: textures: ..."): the game filters anisotropic only where
+a texture asks for it and streams no mips; the edge from soft to sharp Raik sees flying closer is the step between
+two mip levels. Forcing anisotropic and trilinear filtering would smooth it; not built.
+
+## Magnetic boots: the steps lead, backwards, longer steps, the pelvis turns (2026-12-13, evening)
+Raik after the test of the hand joints build: the index finger as before, in only with the trigger pulled; the walk
+"clearly better", but, above all backwards, "first the upper body goes that way and then the steps come after; the
+steps are what moves, the upper body stays in the middle of them"; the steps a little longer; the hips turning a few
+degrees with the step.
+- The index finger: Virtual Desktop gives hand joints with a controller held, but "from the controller", and the index
+  finger in them is the trigger's pull and nothing else (13 degrees let go, lying or lifted, 76 at half a pull). They
+  do not count (`VrHandJoints.Counts`, only the cameras'), so the sensor rule of that build runs for the first time.
+  The sensors told of no touch at every pull of 0.2 and more in the log (9 of 9): the finger leaving counts only with
+  the trigger let go (`leftAt > pulledAt`). The first 40 changes of each sensor are logged with the pull they came at.
+- The first step of a walk takes 0.3 s (`StartSwing`, 0.6 before at a stand's speed), and a foot lands as far ahead
+  as the hip goes on in half its stance at the speed it has by then, so further while the walk picks up speed.
+- Backwards the forward walk is turned round (`AheadReach`, `BehindReach`, `Toeward`): the foot lands behind the body
+  on its ball, the heel up from the second half of the swing, and is left ahead flat; no heel strike. Before, the
+  plan counted on the ball's reach for the foot left ahead, which a hip going away from the toes does not have: it
+  stood too long and the hips came down for it.
+- Longer steps: `SwingSlow` 0.66, `SwingFast` 0.46, `MostBob` 5.5 cm; at 1 m/s (Raik's setting) some 62 cm and 97
+  a minute instead of 57 and 105.
+- The pelvis turns with the step (`PelvisFor`, 16 degrees per meter the right foot is ahead, 8 at most), applied by
+  `VrTorso` to the hips about the surface's up; the first spine bone keeps its direction.
+- His log had the hips dip 15 to 25 cm walking, 4 to 12 times in 10 s, on 'SO_MasterJax_Antenna1'. Not explained by
+  the flat-ground geometry (some 5 cm backwards at most); probably feet set down lower on a curved or narrow part.
+  The 10 s line now tells for the deepest dip where the foot stood (behind, aside, below the surface followed) and
+  the way walked, and the average landing ahead and lifting behind. Not built: steps that shorten for lower ground.
+Raik's test: "the animations look pretty good now, we can leave them like that for now; fine-tuning some time".
+On one knee (his wish from that test): moving, the set-up foot no longer slides along with the body. It stays where
+it stands and shuffles after its place in the pose in small steps (`Shuffles`, `ShuffleTo`: from 6 cm away, 4 cm
+further the way walked, 0.18 s, 2.5 cm off the floor, with the step's sound); the knee is bent to wherever the foot
+stands, the way the pose has it. The knee on the floor drags along, as he said it may. Untested in the headset.
+The deep dips were not the ground (Raik's guess, and mine of a curved surface): the log of that test has the deepest
+with a foot 59 cm behind its hip walking backwards, 0 cm below the surface followed, the hips 23 cm down; in steady
+backwards walking 36 cm behind and 6 cm down. Two causes, both mended:
+- Backwards a foot landed half a stride ahead and was left half a stride behind, where a flat foot reaches only some
+  29 cm. It now lands the further ahead for what it lacks behind (`LeadFor`), as far as the ball reaches there.
+- The stick turned round while walking (`TurnsRound`): the foot that was ahead is at once far behind the new way and
+  had to wait for the other's whole swing. Now this counts as a start: a foot in the air lands within 0.15 s
+  (`HurryLanding`), and the foot further behind the new way steps first, quickly (`StartSwing`).
+Untested in the headset.
+Standing in the air and not getting away (Raik, the same evening: "switched on a few centimeters too high I stand
+a few centimeters above the floor, and then walking does not work either"). His log: hold to 'SM_Plug_Silverfish_4xBx8'
+with the soles 31 cm below its plane, then "an edge ahead" at once. `Seek` looks straight down and in two cones to
+the side, and scored a surface only by how it faces and how far the soles are above it: a higher part beside the
+body, the soles below its plane, beat the floor under the feet. The body then stood on that plane over the floor, and
+the floor, more than a step (30 cm) lower, was an edge every way; a lower floor under the body is deliberately not
+taken (beside a real edge that pulled the body down). Now a surface found to the side is only taken if it also lies
+under the body (`UnderTheBody`: what is below the head along its normal within 10 cm of its plane), and the score
+counts the distance both ways. The edge line tells why: what lies ahead and how far from the plane stood on, and
+what lies under the body. Three more edges in that log on the same part, taken with the soles 2, -15 and 6 cm off,
+are not explained by this; the new line will tell. Untested in the headset.
+
+## The forearm's turn spread over the sleeve, the right elbow as the left (2026-12-12)
+From the model chat, checked and merged here. `VrForearmSkin`: the arms draw a copy of their mesh in which what hung
+on the elbow or the forearm's twist bone hangs on a chain elbow, two joints of our own, twist bone (5 to 48 % of the
+forearm); the twist bone takes all of the hand's turn now (`VrHands.TwistShare` 1, 0.5 before), so the wrist device
+turns with the hand. `VrThumbSkin` also gives the right elbow's skin the share for
+`rig_right_elbow_stretchtracker` its mirror image has on the left (767 vertices; on the right that bone carried
+nothing, a step at the bent elbow). Both from the game's own mesh at run time, given back when VR stops.
+With the suit: `VrSuitLocal.Build` takes the arms' mesh and bones through `VrForearmSkin.Own`, without our joints;
+built on the extended ones, the caps' mesh had their bind poses and could be shown on arms with fewer bones after VR
+was off and on. Raik's log of 2026-12-12: thumb 388, elbow 767, forearms 1349 vertices, no errors.
+
+## Helmet lamp and the base light inside ships (VrShipLight, 2026-12-10)
+Raik (his wish of 2026-12-03 for the ghost ship, now for the release): the helmet's lamp a few degrees narrower, a
+little brighter, reaching a little further; inside ships the base light a little darker. The lamp has no code in the
+game: an InputHandlerGameplay runs a UnityEvent; the spot lights below that event's persistent targets are taken for the
+lamp (`VrToolInput.FlashlightLights`), their cone 8 degrees smaller (never under two thirds), intensity x1.35, range
+x1.4; the first lines of the log give what the game had, to tune from. The base light: a global HDRP volume of our own
+(priority 1000) with IndirectLightingController, the indirect diffuse light at Bild/SchiffInnenlicht per cent (60) of
+the game's value (read from the volume stack while ours has no weight), reflections half as far down; its weight fades
+in over 1.5 s while the local player's RoomOccupancy has a room, and out outside. Both only while VR runs and in a
+shift; F3 gives the game's lamp and light back. Not seen in the headset yet: whether the volume's layer is one the
+cameras take, and whether rooms get their base light from indirect light at all, is what the first test tells.
+
+Fifth round (2026-12-10): Raik: crouched on the hull in front of an airlock's switch he could not reach it; crouching
+and bending forward should go down to the floor, "in the game as for real". And the boots went off in the pause menu.
+- The hold no longer gives way upwards (it did below `MinHip`, 66 cm of crouch): `held = crouch`. Where the neck comes
+  lower than the spine's length above `HipFloor` (24 cm above the soles), VrTorso bends the model forward at the neck
+  by `VrMagBoots.BendFor` (`BendAngle`, up to 85 degrees); a tracked bend (body tracking) keeps its direction and is
+  made as large. The feet stand below where the hips were before bending (`HipsLeaned`), so bending does not make
+  them step back. VrTorso follows the head 2 m on boots.
+- The boots stay on while VrAim is not active (menus); a new player body (a new shift) or none switches them off.
+  VrShipLight keeps lamp and base light through the menus too (his log: the lamp set anew after every menu).
+- His log: the lamp is 'Helmet Spotlight', 90 degrees, 100 lumen with reflector, 50 m (now 82, 135, 70); the game's
+  indirect light is 1.00, the room's base light went to 60 %.
+- Lifting himself over a bulkhead's sill by the hands works well (the legs step along); but set down behind it he
+  arrived half crouched and slow though standing for real. The plane stood on was still the one from before the
+  climb; a floor more than a step higher was never taken, the feet stood on the real floor (their own rays) and the
+  body was held for the old plane. Now `Reseat` takes the surface under the feet anew when the hands let go (looked
+  for 1.2 m further than standing height; none: the boots let go), and a floor found higher than a step for 0.4 s is
+  taken too. `StandingTall` no longer only rises: within 12 cm it comes down to the head at 3 cm/s.
+- The real floor (Raik, 2026-12-10, after round 6: "crouching, the game's floor is lower than the real one"): on the
+  boots the eyes stand at the suit's height (1.80 to 1.85 m in his logs: the tracked head 0.86 above the hips, legs
+  0.79, soles 16 cm), a real player's are lower, and the head was lowered one to one, so the difference was left
+  when the real hands were on the real floor. Now the body is lowered by more than the crouch (`Lowered`): by the
+  difference of the two eye heights, all of it once the head is 40 % of the player's eye height down (some 66 cm),
+  one to one from there; nothing changes standing. (The first build only made the crouch larger by the heights'
+  ratio, which meets the floors with the head on the floor: his log, 85 cm down, the body 93, so 8 cm were still
+  left, "a little is still missing to the soles".) The player's eyes:
+  Steuerung/Koerpergroesse (175 cm, 140 to 210; VR options, Comfort, body and head) less 11 cm. The tracking's own
+  floor is not used: the mod never sets the tracking origin, so the head's height there is from the recentered
+  point, not from the floor. Not taken (untried): the world scale (changes everything, flying too), a shorter suit (legs or
+  all of it: the game's arms would have to fit it), and standing at the real eye height (bent knees).
+- "The feet do not always sit on the surface" (Raik, 2026-12-10). The suit's soles are flat (its file: 5.5 to 5.7 cm
+  below the mesh's zero from heel to toe and across, the ankle joint 16 cm above them), so it is not the model. The
+  legs: standing they are 98.5 % straight, 1.2 cm to spare, and a planted foot only steps once the hips are 20 cm
+  away, so a leg can fall short of its foot (13 mm at 20 cm; more with the hips leaned back by body tracking). Now
+  the model's hips come down as far as both legs need to reach where their feet stand (`ReachSag`, `HipsDownFor`,
+  through the walking sag's `HipShift`: down at 0.6 m/s, at most 25 cm, the view never moves). The standing height
+  is measured with that sag taken out, and not while walking. The 10 s log line tells the most a leg fell short and
+  the most the hips came down since the line before: untested in the headset, read that line first.
+- Kneeling, the second crouch stage (Raik, 2026-12-10: "going lower still, reaching for the floor with one arm, he
+  goes down on that knee; walking then only very, very slowly; then the view also comes less far off the body").
+  Once the body is low enough for a knee to reach the floor (`KneelFrom`: the hips a thigh above the lying knee, some
+  45 cm down from standing, switched 3 cm either side of it), the knee on the side of the lower hand goes down over
+  0.45 s: the knee on the surface ahead of the hip (`KneeAhead`), the shin lying back, the foot stretched back
+  (175 degrees). The lifts are from the suit's file: the shin's front reaches 16 cm ahead of the knee joint, so the
+  knee joint lies 16.5 cm above the surface, the ankle 10. The other leg stays as crouched, its foot planted.
+  Kneeling the hips go down to 12 cm above the standing soles' ankles instead of 24 before the model bends at the
+  neck (`BendFor`), and walking is 15 % of the walking speed. The kneeling leg's foot is kept below its hip for
+  standing up. Untested in the headset: whether shin and foot lie on the floor without sinking in, and the way up.
+- Round 8 in the headset (Raik, 2026-12-10): kneeling, the floor and the feet "work very well, look very good,
+  leave it like this; fine tuning later, with a better character model". His log: down on the right knee at 48 and
+  49 cm (a knee reaches from 45); bent far down, a planted leg still fell up to 13 cm short with the hips already
+  down the full 25 cm (the hips leaned far back from the feet): not complained about, left.
+- Slopes (Raik, same day, pictures of a ship's back: "35 degrees or so, those should be walkable; the change from
+  one plane to the slanted one fluid, it may well take longer"). His log: "an edge ahead" three times there. `Follow`
+  is 42 degrees instead of 20 (following the surface, the edge check, where a foot lands). The surface's up turns
+  as before for a small bend and at 50 degrees a second at most for a slope (`TurnStep`), so 35 degrees take 0.7 s;
+  the playspace follows that as before (AlignTime). Where a slope begins, the surface 35 cm ahead may be a step
+  plus the slope's rise off (`SlopeRise`). Each foot keeps the up of the surface it stands on (`Foot.Up`, in the
+  world like its heading): across a bend it lies flat on its own plane, turning over during its step, the ankle
+  above the sole along that up. Not built: walking round an edge steeper than that. Untested in the headset; to
+  watch: a bend falling away (the ray from the head finds the old plane again while the up turns, so the up should
+  settle with the head arcing over the bend) and whether the feet keep up where the slope rises.
+- Round 9 in the headset (Raik, 2026-12-10): "such a cool feature, real fun; unbelievable how the perspective
+  changes standing on the ship with a horizon and looking at the universe". Two extensions asked for:
+  - "Coming in a little too low while I stand in the real room, the body has to straighten up all the way." Read
+    as: with the hanging soles more than half a standing height below the surface the boots took nothing
+    (`Seek`). Now down to 0.85 standing heights (`DeepestHold`); the hold then lifts the body to standing as before
+    (3 m/s at most). If he meant the model staying crouched while he stands, that is not this: ask for the picture.
+  - "Switched on and hitting the floor shortly after, they should still work, a second at most; or the button
+    held, so they are prepared and catch me." For 1 s after X switched them on, and as long as X stays held from
+    then, they take hold from 35 cm instead of 20 (`Catching`, `HoldReach`); the log tells "caught from ... cm".
+    The first build also took hold up to 8 m/s then (my pick); Raik before testing it: "no, not a higher speed, we
+    stay at 3.5 m/s; but the distance is good." So the speed is 3.5 m/s always.
+- Round 10 (Raik, 2026-12-10): caught from 34 cm with X held (his log). Then, a picture of walking over a door:
+  "small edges after which a plane goes on, like the cargo hatches: I need not change the angle there, I can just
+  take a step down as on a stair; we need not move that much." With `Follow` at 42 the body turned onto such a
+  frame's slant and back. Now a bend of more than 10 degrees under the feet is only turned to if the surface does
+  not lie as before again (within 8 degrees, no more than 45 cm up or down) 0.3, 0.6, 0.9 or 1.2 m further the way
+  walked (`OnlyAStep`, `LevelAgain`; standing, the way last walked): else it is a step, its height followed as
+  before (smoothly, the body upright), and a foot landing on the slant stands as the body does. A slope that goes on
+  is turned to as before. The log tells "taken as a step" and "goes on: turning to it". Untested in the headset.
+- The sun covered in part (Raik, 2026-12-10, two pictures with the sun at a ship's edge: "the sun's effect on the
+  glass and the effect itself should also be covered in part, one sees it at the edge"). Whether the sun reaches the
+  glass was one ray from the head: all or nothing, faded over a sixth of a second. Now 13 rays across its disc
+  (`VisorGlass.SunDisc`: the middle and two rings, the disc 1.2 degrees in radius), each stopped by the world or a
+  hand; the share that is free is how much of the dust's light, the scratches and the glare shows (`SunFree`).
+  The glare is still drawn whole and only weaker, not cut along the edge. Untested in the headset.
+- The boots' floor again (Raik, same evening, a picture kneeling with the hand above the hull: "the height is off
+  again, it probably needs a calibration"). His log there: the head 76 to 82 cm down, the body 92 to 98, so the
+  whole difference (16 cm, standing height 1.80) was made up, and Koerpergroesse still stood at 175. What is left
+  is what the mod does not know: the real floor. The eyes' height is taken as the setting less 11 cm, measured down
+  from the highest the head was with the boots on (`standY`), so a player of another height, or one who did not
+  stand tall then, is off by that. The tracked heights are from where the view was reset, not from the floor.
+  For the calibration the log now tells, switching the boots on and every 10 s, the tracking's origin mode, the
+  modes the runtime offers, whether it tells of a boundary, and the tracked heights of head and hands. Ways to the
+  floor, none built: the runtime's floor (origin mode Floor, or a stage space located beside the view's own, as
+  VrBodyTrackingFeature calls the runtime), a hand laid on the floor once, or the arms' span (see the memory
+  note on the height calibration). With the floor known the setting is not needed.
+- The floor as tracked (2026-12-11). Raik's log of the evening before has, from the local view-jump trace, "the
+  runtime's tracking origin (mode Floor)": on his Quest 3 over Virtual Desktop the tracked heights are measured
+  from the real floor after all (the note above said otherwise; the mod never sets the mode, the runtime or the
+  game does). So the player's standing eye height is simply how high the head stood with the boots on (`standY`),
+  and `RealEyes` takes that while `VrXr.FloorTracked` (asked every 5 s) and the height is a player's (1.1 to 2.2 m).
+  Crouched past the ramp the head is then exactly as high above the game's floor as above the real one, whatever
+  the player's height and even if he did not stand tall when it was taken. Steuerung/Koerpergroesse is only the
+  fallback for a runtime without the floor; its row in the options is gray while the floor is tracked. The 10 s
+  line says "as tracked" or "by the height set". Untested in the headset.
+- The suit's body for 0.35.0 is "Spiel 7" (handed over from the models chat, 2026-12-11; Raik: "pass it on to the
+  release too"). Raik, the day before: with crouching to the floor and kneeling the suit's textures were "stretched
+  massively and out of shape". Only `Anzug-Koerper.suit` is new (md5 07dbb871...; helmet, visor and the three
+  textures as before): the same points, triangles and UVs, new weights between belt and shin, and 18 joints the
+  game lacks, in the file's own format: steps at the hips (a third, two thirds of the hip's turn) and the knees (a
+  quarter, half, three quarters), and four sliders a leg that keep the thigh's direction but sit on a half-turned
+  step joint, so the cloth slides along the thigh. No code changed: `VrSuitLocal.OwnJoints` already takes a joint
+  that sits on another of the file's joints if that stands before it (Update goes in the file's order). New is
+  only that this now happens; to check in the log: "Local suit: 6 joints of its own ...; 19 the game lacks" and no
+  "joint '...' left out" (a slider left out hangs on the chest and tears the thigh's cloth out). Measured in a
+  Blender copy of the mod's logic, not in the game: cloth below the belt stretched over threefold in a deep crouch
+  10.2 % to 0.7 %. Left: about twofold above the knee pad in the deepest crouch, a little more cloth squeezed in
+  the hollow of the knee and the groin. From the game the file holds the bones' names and, new, where the two hip
+  joints lie (six numbers, a measure for the fit; Raik, as relayed: "we leave it like that for now"; the mod could
+  read them off the bones at run time instead). For the release `SUIT_DIR` of tools/build-release.sh is the folder
+  `3d Modelle\Neuer Anzug mit Armen\Rumpf mit Originalarmen\Spiel 7`. Installed locally 2026-12-11, not yet seen
+  in the headset.
+- Round 12 in the headset (Raik, 2026-12-11, dictated in the models chat and passed on, with pictures at the
+  kiosk's mirror). The log: "tracking origin Floor (supported: 3), no boundary", the head 1.67 to 1.69 standing
+  (the setting had assumed 1.64), the boots took hold with the soles 112 cm deep. The suit's new binding runs (19
+  joints the game lacks, none left out). His points, all about kneeling and walking:
+  - The set-up leg kneeling: "its thigh should be level so the knee points ahead, the foot then only on its ball,
+    the heel lifting; now the foot tries to be right under me and going lower the leg twists; the foot should be
+    a good way further out; the behind is a little too low, more bending forward." It was the crouch's leg: the
+    foot planted below the hip, so with the hips at 30 to 50 cm the knee stood up before the face. Now it has a
+    pose of its own (`SetUpLeg`, blended in with the knee going down): the thigh level and 32 degrees outwards, the
+    shin leaning forward up to 35 degrees with the foot flat, then the heel lifting up to 45 degrees with the shin
+    leaning on, the foot on its ball (the toes' bone stays flat); only with the hips below some 31 cm does the knee
+    come up. This suit's thigh is short (32 cm) and its shin long (47), so at the height the knee goes down (hips
+    49 cm) a level thigh already takes the shin 50 degrees forward and the heel 15 up: just what he describes.
+    The shin comes straight back from the knee, so the foot stands some 17 cm further out than the hip, about
+    under it lengthways. Kneeling neither foot steps; walking, both slide (15 % of the speed). The hips' floor
+    kneeling is 19 cm instead of 12, so the model bends forward sooner.
+  - "Going one way and then pushing the other, the body swings on far past the feet." The walk took 0.6 s to stop
+    from full speed (1.3 m/s²) and 0.44 s with the stick let go. Now it stops at 6 m/s² when the stick is let go
+    or pushed against the way walked (`WalkRate`), so in 0.13 s and 5 cm; the feet finish their steps.
+  Untested in the headset. If the hip's turning outwards (32 degrees) and the set-up pose stay, tell the models
+  chat: its binding search has spreading up to 22 and turning up to 20 degrees so far.
+- The models chat on the set-up pose (2026-12-11, measured in its Blender copy): the suit's binding "Spiel 7" holds
+  well up to a knee bent 160 degrees, at 170 cloth stretched over threefold goes from 1.2 % to 5.1 %; a binding
+  searched anew with the pose's angles lies ready as a draft ("Spiel 8 Entwurf", not handed over, not to be
+  installed until Raik has seen the pose and it stays). Above 160 the stretch over the knee pad rises steeply and
+  the binding can do little; foot and ankle are not part of its search. So the heel lifts at most 35 degrees
+  instead of 45 (`MostHeelLift`): the knee stays at 160, and at the lowest the hips go kneeling (35 cm) the knee
+  comes up 6 degrees instead. In the code since this note; the build installed at 19:06 still has 45.
+The lamp on the switch's side (2026-12-13). Raik: "the light seems to come from the right side of the helmet, but we
+reach for the lamp on the left: put its origin on the left of the head, where we switch it by hand." A lamp found is
+mirrored to that side of the head, seen from the eye (`ShipLight.ToSwitchSide`, at least 8 cm out; the right for the
+left-handed), its direction with it (`Mirrored`), and put back with VR off. Whether the lamp had been found at all
+until then the logs do not tell: the line for it shared its counter with "no spot light found", which the menus used
+up before a shift began. The counters are apart now, "not found" is told only where there is a switch and names what
+the switch acts on, and where the switch's targets carry no spot light the spot lights the player carries within
+50 cm of the eye are taken (`VrToolInput.FlashlightLights`). Untested in the headset.
+
+The lamp at the helmet's side, placed in the helmet's frame (2026-12-14). The log of Raik's test of that build: the lamp
+is found now ('…/Helmet_Rig/Helmet_Container/PRF_Default_Helmet(Clone)/Helmet Spotlight', 90° to 82°, 100 to 135 Lumen,
+50 to 70 m), but its move came out differently from one loading to the next: twice "from the eye it sat at (-50, 34,
+16)" and "(-56, 28, -3)" and was left alone as on the left already, twice "(56, 27, -10)" and was mirrored. The "eye"
+was the game's camera (`LynxCameraController.MainCameraTransform`); in VR the helmet's container follows the VR head
+(`VrHelmet.Follow`), which is not where that camera is, least of all while loading and before the head is recentered. So
+the measure was the head's place in the room, and the mirror went about the wrong point. What the game has, from the
+helmet's prefab (bundle `player-base`, `PRF_Default_Helmet`): the lamp 56 cm right of the helmet's origin, 27 above, 19
+behind (the container sits 10 ahead of the camera: 9 behind the eye), turned 12° inwards, so its beam meets the view's
+middle 2.6 m ahead; the fishbowl helmet has it 56 right and 53 below. So "from the right" is the game's own, by a good
+half meter. Now the lamp goes to a fixed place from the head, at the helmet's side at the outer end of the switch's zone
+(`LampAt`: 20 cm to the switch's side, 8 up, 6 forward; Raik asked for "the left of the head, in the area where we
+switch it by hand", not for a mirror of the half meter), level and turned inwards to meet the view's middle at the
+same 2.6 m (`ShipLight.TowardsView`, 4.5°). All of it in the container's own frame (`VrHelmet.Frame`: the container,
+its place and turn from the camera as the game had them, its scale; `ShipLight.InHelmet`), so it is the same whenever
+it is done; a lamp found before its helmet is narrowed at once and moved when the helmet is there; a lamp the game sets
+anew keeps the place it had before for putting back. `ToSwitchSide` and `Mirrored` are gone. To watch in the headset:
+so near the eye the light shows fewer shadows than the game's from half a meter out, and whether the helmet's frame
+catches the light or throws a shadow into it. Untested in the headset.
+
+The lamp's brightness as an option (2026-12-14, late). Raik on that build: "the lamp looks very good, that fits. Put a
+switch under Gameplay, where it fits, for the lamp's brightness, so one can adjust it a little; later, once the hand
+hologram works, that would be a typical thing for the suit's controls. Just now it is rather glaring, but good to
+have that available too." The fixed 1.35 times the game's (`Brighter`) is gone: `Steuerung/HelmlampeHelligkeit`, 20 to
+150 % of the game's, 100 by default (*Gameplay → Suit → Helmet lamp brightness*, a new group "Suit" before
+"Station"), `ShipLight.LampShare`. A change shows at once on the lamps known (checked every frame), not only at the
+next look for lamps. With the cone 8° narrower and the lamp's reflector on, 100 % is already brighter in the middle
+than the game's. Untested in the headset.

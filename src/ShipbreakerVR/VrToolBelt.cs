@@ -32,6 +32,12 @@ namespace ShipbreakerVR
         // A place on the body written for right-handers (x right), on the side it has for this player.
         internal static Vector3 Sided(Vector3 place) => LeftHanded ? new Vector3(-place.x, place.y, place.z) : place;
 
+        // Whether a hand reaches across the body for that place: the grapple at the hip and the cutter over the
+        // shoulder sit on the right (the left for the left-handed), so the hand of the other side. For that hand a
+        // tool's line in reach comes before the tool at its place (VrLooseTools.Zone).
+        internal static bool AcrossTheBody(Zone zone, bool handIsLeft, bool leftHanded) =>
+            (zone == Zone.Grapple || zone == Zone.Cutter) && handIsLeft != leftHanded;
+
         // Head-relative bounds in meters: x right, y up, z forward.
         private const float HipBelow = -0.45f;
         private const float HipDeepest = -0.85f;

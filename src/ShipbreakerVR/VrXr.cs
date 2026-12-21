@@ -89,6 +89,51 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"VR started with {manager.activeLoader.name}");
         }
 
+        // Whether the tracked heights are measured from the real floor (the tracking's origin mode is Floor: Raik's
+        // log of 2026-12-10 says so for Quest 3 over Virtual Desktop). Asked every few seconds.
+        private static float floorAsked = -100f;
+        private static bool floorTracked;
+        public static bool FloorTracked
+        {
+            get
+            {
+                if (Time.unscaledTime - floorAsked < 5f) return floorTracked;
+                floorAsked = Time.unscaledTime;
+                floorTracked = false;
+                try
+                {
+                    var found = new System.Collections.Generic.List<UnityEngine.XR.XRInputSubsystem>();
+                    SubsystemManager.GetInstances(found);
+                    foreach (var input in found)
+                        if (input.running && input.GetTrackingOriginMode() == UnityEngine.XR.TrackingOriginModeFlags.Floor) floorTracked = true;
+                }
+                catch (Exception)
+                {
+                }
+                return floorTracked;
+            }
+        }
+
+        // For the log: what the head's height is measured from (the floor, or the place the view was reset at) and
+        // whether the runtime tells of a play area. Asked for the magnetic boots' floor (Raik, 2026-12-10: "the height
+        // is off again, it probably needs a calibration"): the mod never sets the tracking's origin.
+        public static string TrackingOrigin()
+        {
+            try
+            {
+                var found = new System.Collections.Generic.List<UnityEngine.XR.XRInputSubsystem>();
+                SubsystemManager.GetInstances(found);
+                if (found.Count == 0) return "no input subsystem";
+                var points = new System.Collections.Generic.List<Vector3>();
+                var area = found[0].TryGetBoundaryPoints(points) ? $"{points.Count} boundary points" : "no boundary";
+                return $"tracking origin {found[0].GetTrackingOriginMode()} (supported: {found[0].GetSupportedTrackingOriginModes()}), {area}";
+            }
+            catch (Exception e)
+            {
+                return "tracking origin unknown: " + e.Message;
+            }
+        }
+
         // From VrSession.Update, every frame: VR runs as long as the OpenXR loader does. A loader gone for LossGrace
         // (the runtime ended the session, the plugin's restart failed) stops VR here too, back to the flat view; a
         // loader back after a restart starts it again.
@@ -163,6 +208,7 @@ namespace ShipbreakerVR
             if (openXr != null && VrSettings.TestMode.Value) AddFeature<VrTestFeature>(openXr, "ShipbreakerVR Test Input");
             // Asked of the runtime only with the experiment on: nobody else's runtime is asked for anything new.
             if (openXr != null && VrBodyTracking.Wanted) AddBodyTracking(openXr);
+            if (openXr != null && VrBodyTracking.Wanted) AddHandJoints(openXr);
             settingsLoaded = true;
         }
 
@@ -190,6 +236,17 @@ namespace ShipbreakerVR
             foreach (var feature in features ?? new OpenXRFeature[0])
                 if (feature is VrBodyTrackingFeature && asks != null) asks.SetValue(feature, VrBodyTrackingFeature.Extension);
             Plugin.Log.LogInfo(asks != null ? $"OpenXR: asking for {VrBodyTrackingFeature.Extension}" : "OpenXR: the plugin has no place to ask for an extension, no body tracking");
+        }
+
+        // The feature that asks the runtime for the hands' joints (VrHandJoints), with the extensions it needs.
+        private static void AddHandJoints(OpenXRSettings settings)
+        {
+            AddFeature<VrHandJointsFeature>(settings, "ShipbreakerVR Hand Joints");
+            var features = (OpenXRFeature[])AccessTools.Field(typeof(OpenXRSettings), "features").GetValue(settings);
+            var asks = AccessTools.Field(typeof(OpenXRFeature), "openxrExtensionStrings");
+            foreach (var feature in features ?? new OpenXRFeature[0])
+                if (feature is VrHandJointsFeature && asks != null) asks.SetValue(feature, VrHandJointsFeature.Extensions);
+            Plugin.Log.LogInfo(asks != null ? $"OpenXR: asking for {VrHandJointsFeature.Extensions}" : "OpenXR: the plugin has no place to ask for an extension, no hand joints");
         }
 
         // The display time of the frame last handed to the runtime (VrAlternateEyesFeature's xrEndFrame), for what asks

@@ -101,7 +101,7 @@ whoever asks.
   `VrFrame` (the per-frame order: input, tool hands, aim and flying, then the steps on the VR camera's callbacks), `VrCrosshair` (hiding the crosshair while aiming), `GameTools` (the game classes the tool transpilers reach into, with their tool family), `GameRefs` (the player's controllers, found once), `PatchReport` (patch summary, features off when their patches are incomplete), `VrUtil` (small shared helpers: transform paths, canvas group alpha, overlay material), `VrTestScript` / `VrTestXr` / `VrTestRuntime` (test mode: scripted head and controllers, screenshots, the mock
   OpenXR runtime), `VrHelmet`, `VrPostProcess`, `ScreenSizePatch`,
   `HdrpXrPatch`, `Plugin` (entry point, version). And by area:
-  - Hands on things: `VrHandShape` (the hand's collision shape, as drawn), `VrThumbSkin` (the right arm's missing thumb
+  - Hands on things: `VrHandShape` (the hand's collision shape, as drawn), `VrForearmSkin` (the forearm's turn spread over the sleeve), `VrThumbSkin` (the right arm's missing thumb
     weights), `VrArmPush` (the arms knock light parts aside), `VrPullOff` (things pulled off a wall by hand: things to
     collect, posters, a demo charge; devices stripped for spare parts), `VrDevicePunch` (devices stripped by blows of the
     fist), `VrLever` / `VrNacelle` / `VrNacelleSound` / `VrButtons` (levers, the nacelle switch and buttons worked by
@@ -116,7 +116,12 @@ whoever asks.
     `VrToolWeight` / `VrToolSteady` / `VrToolSupport` (extended tool physics: bumping into things, weight, steadying,
     the second hand on a tool), `VrToolMirror` (the cutter's right side), `VrCutterModel` and `CutterBuild` (the new cutter, built from the game's at load), `VrCutterIdle` (the cutter does not sway),
     `VrGrappleSize` (the grapple's size in the hand), `VrBeltGrapple` (grapple and detonator hang at the hips),
-    `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off).
+    `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrShipLight` (the helmet lamp narrower, brighter and further; darker base light inside ships),
+    `VrMagBoots` (experimental magnetic boots: X, stand upright on a floor or wall), `VrBootSteps` (their steps' sound),
+    `VrHandDisplay` (experimental: a hologram
+    over the left palm opening a window of the suit's settings), `VrGrappleLoosen` (in
+    `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
+    `VrHudMarkers` (the game's markers on the HUD placed on the visor).
   - Demo charges: `VrChargeByHand` (charges as things of their own, put on by hand or with preview and trigger; the
     limit and its warning; which side clings), `VrChargeDisarm` (taking one off a wall), `VrChargeCount` (the count on
     the HUD), `VrDetonatorLights` (the detonator's lights).

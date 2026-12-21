@@ -1386,6 +1386,7 @@ namespace ShipbreakerVR
             // well, take it over"): once its grip is known, the box at the hip no longer counts.
             if (zone == VrToolBelt.Zone.Detonator && TryGetGripOnBody(Detonator, out _)) zone = VrToolBelt.Zone.None;
             var found = VrToolBelt.Zone.None;
+            var foundLoose = false;
             var nearest = float.MaxValue;
             Tool missed = null;
             var missedBy = float.MaxValue;
@@ -1414,6 +1415,7 @@ namespace ShipbreakerVR
                     if (off >= nearest) continue;
                     nearest = off;
                     found = tool.Zone;
+                    foundLoose = tool.Loose;
                 }
                 else if (off < missedBy)
                 {
@@ -1421,11 +1423,34 @@ namespace ShipbreakerVR
                     missed = tool;
                 }
             }
-            if (found != VrToolBelt.Zone.None) return found;
+            if (found != VrToolBelt.Zone.None) return foundLoose ? found : LineFirst(controller, rig, found);
             if (zone == VrToolBelt.Zone.None && missed != null && controller.Grip.Pressed && missedBy < MissWithin * scale && missLogs++ < 60)
                 Plugin.Log.LogInfo($"Loose tools: {controller.Name} grip pressed {missedBy / scale:0.00} m from the grip of the {missed.Name} {(missed.Loose ? "afloat" : "at the belt")}, outside its {(!missed.Loose && missed.Prop ? DetonatorGripBall : GripBall):0.00} m");
+            return LineFirst(controller, rig, zone);
+        }
+
+        // A tool's line running past another tool's place (Raik, 2026-12-13: "wanting to pull the line in, one usually
+        // grabs the tool first. The grapple and the cutter sit on the right: with the right hand the tool stays first,
+        // with the left the line comes first, as it is rather unlikely that one wants that tool with the hand of the
+        // other side"): for the hand reaching across the body, a line within its reach takes the tool's place away,
+        // so the grip takes the line (Haul).
+        private static VrToolBelt.Zone LineFirst(VrInput.Hand controller, Transform rig, VrToolBelt.Zone zone)
+        {
+            if (!Pulling || !VrToolBelt.AcrossTheBody(zone, controller.IsLeft, VrToolBelt.LeftHanded)) return zone;
+            if (!controller.TryGetPosition(out var local)) return zone;
+            var h = controller.IsLeft ? 0 : 1;
+            var fist = FistMiddle(VrHand.Both[h], rig.TransformPoint(local));
+            foreach (var tool in Tools)
+            {
+                if (!VrToolLine.Within(tool.Index, h, fist, LineReach * VrCamera.WorldScale)) continue;
+                if (controller.Grip.Pressed && lineFirstLogs++ < 40)
+                    Plugin.Log.LogInfo($"Loose tools: {controller.Name} grip pressed at the place of the {zone} with the {tool.Name}'s line in reach: the line comes first for the hand of the other side");
+                return VrToolBelt.Zone.None;
+            }
             return zone;
         }
+
+        private static int lineFirstLogs;
 
         private static int detonatorTakeLogs;
 

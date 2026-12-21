@@ -38,6 +38,7 @@ namespace ShipbreakerVR
             ["Braking"] = 1,
             ["Grapple swing"] = 1,
             ["Grapple reticle"] = 1,
+            ["HUD markers"] = 2,
         };
 
         private static readonly Dictionary<string, Dictionary<MethodBase, int>> counts = new Dictionary<string, Dictionary<MethodBase, int>>();

@@ -49,9 +49,11 @@ namespace ShipbreakerVR
             ("load trace", () => VrLoadTrace.EndFrame(VrCamera.Instance)),
             ("diagnostics", () => VrDiagnostics.Update(VrCamera.Instance)),
             ("body tracking", VrBodyTracking.Update),
+            ("hand joints", VrHandJoints.Update),
             ("local suit", VrSuitLocal.Update),
             ("debris range", VrDebrisRange.Update),
             ("lamp shadows", VrLampShadows.Update),
+            ("ship light", VrShipLight.Update),
             ("shoulder stow", VrShoulderStow.Update),
             ("charges afloat", VrChargeByHand.Track),
             ("charge disarm", VrChargeDisarm.Track),
@@ -64,19 +66,23 @@ namespace ShipbreakerVR
             ("radio music", VrRadioMusic.Update),
             ("pickup layer", VrPickupLayer.Update),
             ("thumb skin", VrThumbSkin.Update),
+            ("forearm skin", VrForearmSkin.Update),
             ("grapple holes", VrGrappleHoles.Update),
             ("skipped lines", VrSkipTimelines.Update),
             ("menu prompts", VrMenuPrompts.Update),
             ("intercom light", VrHabStations.SpeakerLight),
             ("vr options entry", VrOptionsMenu.Update),
             ("vr options tab", VrOptionsTab.Update),
+            ("menu pointers", VrMenuPointer.Update),
             ("menu title", VrMenuTitle.Update),
+            ("magnetic boots", VrMagBoots.Update),
         };
 
         private static readonly (string Name, System.Action Step)[] FixedSteps =
         {
             ("hitbox", VrHitbox.FixedUpdate),
             ("climbing", VrClimb.FixedUpdate),
+            ("magnetic boots", VrMagBoots.FixedUpdate),
             ("loose tools", VrLooseTools.FixedUpdate),
             ("shaft pull", VrShaftPull.FixedUpdate),
             ("grapple swing", VrGrappleSwing.FixedUpdate),
@@ -88,6 +94,7 @@ namespace ShipbreakerVR
             ("arm length", VrToolModels.Unstretch),
             ("own arm length", VrHands.KeepLength),
             ("torso", VrTorso.LateUpdate),
+            ("magnetic boots legs", VrMagBoots.LateUpdate),
             ("backpack", VrBackpack.LateUpdate),
             ("demo charge arm", VrToolModels.PoseArm),
             ("buttons", VrButtons.LateUpdate),
@@ -99,6 +106,7 @@ namespace ShipbreakerVR
             ("tool push", VrToolPush.LateUpdate),
             ("crosshair", VrCrosshair.LateUpdate),
             ("local suit joints", VrSuitLocal.LateUpdate),
+            ("forearm joints", VrForearmSkin.LateUpdate),
         };
 
         private static readonly (string Name, System.Action Step)[] PlacedSteps =
@@ -110,6 +118,7 @@ namespace ShipbreakerVR
             ("helmet knock", VrHelmetKnock.Update),
             ("touch sound", VrTouchSound.Update),
             ("tool models", VrToolModels.Place),
+            ("hand display", VrHandDisplay.Update),
             ("loose tools", VrLooseTools.Place),
             ("belt grapple", VrBeltGrapple.Update),
             ("detonator lights", VrDetonatorLights.Update),

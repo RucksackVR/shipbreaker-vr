@@ -12,14 +12,16 @@ namespace ShipbreakerVR
 {
     // "VR options" above "Options" in the main menu and in the pause menu, as Raik asked: it opens the game's options
     // screen with the VR tabs instead of the game's (VrOptionsTab.Show). The entry is a copy of the game's own Options
-    // button, so it looks and selects like it; its click sets VrMode and then clicks the original. The options screen
-    // clears VrMode when it closes, so "Options" opens the game's tabs again.
+    // button, so it looks and selects like it; its click sets Menu and then clicks the original. The options screen
+    // clears Menu when it closes, so "Options" opens the game's tabs again. One entry for each menu of the mod
+    // (VrOptions.MenuLabels), one below the other.
     // Both Options buttons are Doozy buttons ('Button - OPTIONS' in the main menu, 'Options_Button' in the pause menu),
     // neither a MainMenuButton nor in PauseMenuController's button list, so they are found by their text's localization
     // ID.
     internal static class VrOptionsMenu
     {
-        public static bool VrMode;
+        // The menu of the mod's the options screen shows or is about to (its place in VrOptions.MenuLabels), -1 the game's.
+        public static int Menu = -1;
 
         private const string Name = "ShipbreakerVR Options Button";
         // The localization ID of "Options" on the main and the pause menu's buttons (seen in the game, 2026-11-03).
@@ -34,8 +36,6 @@ namespace ShipbreakerVR
         private static int lastScenes = int.MinValue;
         private static float searchUntil;
         private static int logs;
-
-        private static string Label => VrOptions.L("VR options", "VR-Optionen");
 
         // From VrFrame, once per frame: every two seconds each Options button without its copy gets one, also while its
         // menu is still hidden (the pause menu during a shift), so the entry is there when the menu opens. Before, it was
@@ -56,8 +56,10 @@ namespace ShipbreakerVR
             {
                 if (!text.gameObject.scene.IsValid() || LocId(text) != OptionsText) continue;
                 var button = Up<UIButton>(text.transform) ?? (Component)Up<Button>(text.transform);
-                if (button == null || button.name == Name || HasCopy(button.transform) || Up<UnifiedOptionsScreen>(text.transform) != null) continue;
-                Add(button);
+                if (button == null || button.name.StartsWith(Name) || Up<UnifiedOptionsScreen>(text.transform) != null) continue;
+                var labels = VrOptions.MenuLabels();
+                for (var menu = 0; menu < labels.Length; menu++)
+                    if (!HasCopy(button.transform, NameOf(menu))) Add(button, menu, labels[menu]);
             }
         }
 
@@ -72,18 +74,20 @@ namespace ShipbreakerVR
             return null;
         }
 
-        private static bool HasCopy(Transform button) =>
-            button.parent != null && button.parent.Cast<Transform>().Any(child => child.name == Name);
+        private static string NameOf(int menu) => menu == 0 ? Name : $"{Name} {menu}";
 
-        // A copy of an Options button: its click sets VrMode and then clicks the original.
-        private static void Add(Component source)
+        private static bool HasCopy(Transform button, string name) =>
+            button.parent != null && button.parent.Cast<Transform>().Any(child => child.name == name);
+
+        // A copy of an Options button: its click sets Menu and then clicks the original.
+        private static void Add(Component source, int menu, string label)
         {
-            var copy = Copy(source.gameObject);
+            var copy = Copy(source.gameObject, NameOf(menu), label);
             var doozy = source.GetComponent<UIButton>();
             var plain = source.GetComponent<Button>();
             UnityAction open = () =>
             {
-                VrMode = true;
+                Menu = menu;
                 if (doozy != null) doozy.ExecuteClick();
                 else if (plain != null) plain.onClick.Invoke();
             };
@@ -101,19 +105,19 @@ namespace ShipbreakerVR
                 Silence(b.onClick);
                 b.onClick.AddListener(open);
             }
-            Log($"'{Label}' added above '{VrUtil.Path(source.transform)}' ({(doozy != null ? "Doozy button" : "button")})");
+            Log($"'{label}' added above '{VrUtil.Path(source.transform)}' ({(doozy != null ? "Doozy button" : "button")})");
         }
 
         // A copy of the button just above it, with our label instead of its localized one. Without a layout group the
         // buttons below make room by the distance between two buttons.
-        private static GameObject Copy(GameObject source)
+        private static GameObject Copy(GameObject source, string name, string label)
         {
             var parent = source.transform.parent;
             var copy = Object.Instantiate(source, parent, false);
-            copy.name = Name;
+            copy.name = name;
             copy.transform.SetSiblingIndex(source.transform.GetSiblingIndex());
             foreach (var localized in copy.GetComponentsInChildren<LocalizedTextMeshProUGUI>(true)) Object.DestroyImmediate(localized);
-            foreach (var text in copy.GetComponentsInChildren<TextMeshProUGUI>(true)) VrOptions.SetText(text, Label);
+            foreach (var text in copy.GetComponentsInChildren<TextMeshProUGUI>(true)) VrOptions.SetText(text, label);
             if (parent != null && parent.GetComponent<LayoutGroup>() == null)
             {
                 var below = parent.Cast<Transform>().Where(child => child != copy.transform && child.GetSiblingIndex() > copy.transform.GetSiblingIndex()

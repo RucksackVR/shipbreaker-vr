@@ -13,7 +13,8 @@ namespace ShipbreakerVR
     //   game's number under it gives it, full at the top for the fastest the jetpack gets with the best thrusters
     //   (BUFF_Thruster_Speed: 3.5 m/s free; more if the thrusters in use give more), yellow, 30 % see-through; red from
     //   the speed at which a crash hurts (the player's ImpactDamageRangeAsset, the lowest of its ranges: 8.51 m/s
-    //   against parts from 100 kg), where the bar stays full;
+    //   against parts from 100 kg), where the bar stays full; green while the magnetic boots are on and the speed is one
+    //   they take hold at (Raik, 2026-12-10: VrMagBoots.HoldSpeed);
     // - on the right scale the air pressure where the player is (the game's 0..1, vacuum to full atmosphere), full
     //   atmosphere at three quarters of the scale ("not quite full, some 70, 80 %"), the bar's lower third red, its middle
     //   yellow, its upper green, 25 % see-through.
@@ -31,6 +32,7 @@ namespace ShipbreakerVR
         private const float FullAtmosphere = 0.75f;
         private static readonly Color Speed = new Color(1f, 0.82f, 0.1f, 0.7f);
         private static readonly Color Danger = new Color(0.95f, 0.2f, 0.15f, 0.75f);
+        private static readonly Color Holds = new Color(0.25f, 0.9f, 0.35f, 0.75f);
         // The fastest the jetpack gets, fully upgraded (BUFF_Thruster_Speed adds 3.5 m/s to the thrusters' 0), and the
         // crash that hurts, should the game's own not be found (Player_ImpactDamageRangeAsset).
         private const float JetpackTop = 3.5f;
@@ -55,7 +57,7 @@ namespace ShipbreakerVR
         private Rigidbody body;
         private float hurts;
         private float shownSpeed;
-        private bool red;
+        private int shownColor;
         private float shownPressure;
         private World queryWorld;
         private EntityQuery player;
@@ -124,11 +126,11 @@ namespace ShipbreakerVR
             var speed = body != null ? body.velocity.magnitude : 0f;
             shownSpeed = Mathf.MoveTowards(shownSpeed, Mathf.Clamp01(speed / Mathf.Max(JetpackTop, ThrustersTop)), dt * 4f);
             speedFill.anchorMax = new Vector2(1f, shownSpeed);
-            var hurt = speed >= hurts;
-            if (hurt != red)
+            var color = BarColor(speed, hurts, VrMagBoots.On);
+            if (color != shownColor)
             {
-                red = hurt;
-                images[0].color = red ? Danger : Speed;
+                shownColor = color;
+                images[0].color = color == 1 ? Danger : color == 2 ? Holds : Speed;
             }
             if (pressureFill[0] == null) return;
             shownPressure = Mathf.MoveTowards(shownPressure, Mathf.Clamp01(Pressure()) * FullAtmosphere, dt * 1.5f);
@@ -140,6 +142,11 @@ namespace ShipbreakerVR
                 pressureFill[k].anchorMax = new Vector2(1f, to);
             }
         }
+
+        // The speed bar's color: 1 red from the speed at which a crash hurts, 2 green with the magnetic boots on at a speed
+        // they take hold at, else 0 yellow.
+        internal static int BarColor(float speed, float hurts, bool boots) =>
+            speed >= hurts ? 1 : boots && speed <= VrMagBoots.HoldSpeed ? 2 : 0;
 
         private static readonly AccessTools.FieldRef<VelocityUIController, Rigidbody> BodyOf =
             AccessTools.FieldRefAccess<VelocityUIController, Rigidbody>("m_PlayerRigidBodyReference");
@@ -201,7 +208,9 @@ namespace ShipbreakerVR
     {
         private static void Postfix(VelocityUIController __instance)
         {
-            if (VrXr.IsRunning) VrHudBars.Ensure(__instance);
+            if (!VrXr.IsRunning) return;
+            VrHudBars.Ensure(__instance);
+            VrHudSign.Ensure(__instance);
         }
     }
 

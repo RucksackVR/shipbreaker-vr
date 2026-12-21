@@ -649,6 +649,15 @@ namespace ShipbreakerVR
             return null;
         }
 
+        // For VrMagBoots: the suit's body (its mesh gives the soles), its joints on the game's leg bones, and the joints
+        // placed from the bones as they are now (before the legs are set, so the hips are where VrTorso put them).
+        public static SkinnedMeshRenderer BodyRenderer => body;
+        public static bool TryJoint(Transform bone, out Vector3 rest, out Vector3 now) => OwnJoints.TryJoint(bone, out rest, out now);
+        public static void UpdateJoints()
+        {
+            if (body != null) OwnJoints.Update();
+        }
+
         // After the game has posed the player (end of VrFrame's late steps): the suit's own joints follow.
         public static void LateUpdate()
         {
@@ -1021,6 +1030,22 @@ namespace ShipbreakerVR
 
             private static Vector3 RestOf(int i) => byIndex.TryGetValue(i, out var j) ? j.Rest : gameRest[i];
 
+            // For VrMagBoots: where the suit's own joint on a game bone rests (mesh space) and is now (world, as of the
+            // last Update). False without the suit or for a bone it has no joint of its own on.
+            public static bool TryJoint(Transform bone, out Vector3 rest, out Vector3 now)
+            {
+                rest = now = Vector3.zero;
+                if (joints == null || game == null || root == null || bone == null) return false;
+                foreach (var j in joints)
+                    if (!j.Own && game[j.Index] == bone)
+                    {
+                        rest = j.Rest;
+                        now = j.Now;
+                        return true;
+                    }
+                return false;
+            }
+
             public static void Update()
             {
                 if (root == null) return;
@@ -1266,10 +1291,16 @@ namespace ShipbreakerVR
             for (var i = 0; i < bones.Count; i++)
                 if (bones[i] != null) names[bones[i].name] = i;
             var arms = FindArms(target);
+            // The arms as the game has them: VrForearmSkin may already have put joints of its own after their bones and
+            // a mesh with bind poses for those on them. Built on those, the suit's bones had its joints among them, and
+            // the caps' mesh their bind poses: shown again after VR was off and on (the joints gone, new ones not yet
+            // there), the arms had more bind poses than bones.
+            Mesh armMesh = null;
+            Transform[] armBones = null;
+            if (arms != null) VrForearmSkin.Own(arms, out armMesh, out armBones);
             if (arms != null)
             {
-                var armBones = arms.bones;
-                var armBinds = arms.sharedMesh.bindposes;
+                var armBinds = armMesh.bindposes;
                 for (var i = 0; i < armBones.Length && i < armBinds.Length; i++)
                     if (armBones[i] != null && !names.ContainsKey(armBones[i].name))
                     {
@@ -1301,7 +1332,7 @@ namespace ShipbreakerVR
             if (ArmsAsTheyAre)
             {
                 Plugin.Log.LogInfo("Local suit: the body stays rigid at the shoulders, the game's arms as they are");
-                if (arms != null) capsMesh = PlainCaps(arms.sharedMesh, arms.bones);
+                if (arms != null) capsMesh = PlainCaps(armMesh, armBones);
             }
             var helmetFile = Path.Combine(Folder, "Anzug-Helm.suit");
             if (File.Exists(helmetFile)) helmetMesh = Read(helmetFile, names, bindposes);

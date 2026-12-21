@@ -24,9 +24,10 @@ namespace ShipbreakerVR
         // A shattered pane's large hole has more, so its rim is jagged and not a ring of long straight edges.
         public const int LargeRimSteps = 30;
 
-        // A crack's lines: wide and clear at its middle, thin and faint at their ends.
-        private const float WideAt = 0.0024f;
-        private const float ThinAt = 0.0007f;
+        // A crack's lines: wide and clear at its middle, thin and faint at their ends. Raik (2026-12-09, 0.35.0): the
+        // lines a little thinner (were 0.0024 and 0.0007).
+        private const float WideAt = 0.0017f;
+        private const float ThinAt = 0.0005f;
         private const float ClearAt = 0.6f;
         private const float FaintAt = 0.15f;
         // Around each line a wider, far fainter one, as the glass lights up along a crack.
@@ -398,6 +399,26 @@ namespace ShipbreakerVR
                     Blot(alpha, size, x + way.x * gone, y + way.y * gone, 0.25f, 0.2f);
             }
             return Bytes(alpha);
+        }
+
+        // Places across the sun's disc (its radius as 1) at which it is asked whether the sun is seen: the middle and
+        // two rings of six. How many of them are free is how much of the sun's light reaches the glass (Raik,
+        // 2026-12-10, the sun half behind a ship's edge: "the sun's effect on the glass and the effect itself should
+        // also be covered in part"; with one ray it was all or nothing).
+        public static readonly Vector2[] SunDisc = Disc();
+
+        private static Vector2[] Disc()
+        {
+            var points = new Vector2[13];
+            points[0] = Vector2.zero;
+            for (var i = 0; i < 6; i++)
+            {
+                var inner = i * Mathf.PI / 3f;
+                var outer = inner + Mathf.PI / 6f;
+                points[1 + i] = new Vector2(Mathf.Cos(inner), Mathf.Sin(inner)) * 0.5f;
+                points[7 + i] = new Vector2(Mathf.Cos(outer), Mathf.Sin(outer));
+            }
+            return points;
         }
 
         // Where the sun is seen on the pane from an eye (both in the head's frame, the pane's distance from the head

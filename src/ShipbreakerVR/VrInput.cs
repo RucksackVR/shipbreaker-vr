@@ -32,9 +32,23 @@ namespace ShipbreakerVR
         private const float FingerOnTrigger = 0.05f;
         // 0.8 s since Raik's word of 2026-12-05: "lying on is the default, held out is what takes a little effort". The
         // sensor only tells touch or none, not how far off the finger is, so the effort is in the time it is held off.
-        private const float FingerOffAfter = 0.8f;
-        // The thumb counts as off sooner (Raik, 2026-12-06: 0.4 s to try, then he decides for good).
-        private const float ThumbOffAfter = 0.4f;
+        // 0.4 s since 2026-12-11 (Raik: thumbs up works very well by now, "the hand gestures can react a good deal
+        // quicker"); the gaps his trigger sensor left with the finger lying on it were 0.24 s.
+        private const float FingerOffAfter = 0.4f;
+        // The thumb counts as off sooner (Raik, 2026-12-06: 0.4 s to try, then he decides for good; 0.25 s since
+        // 2026-12-11, quicker as the index finger).
+        private const float ThumbOffAfter = 0.25f;
+        // The trigger's sensor tells of a finger lying on it only in short pulses on some controllers (Raik's log of
+        // 2026-12-12 over Virtual Desktop: 72 changes in a session, touches lost after a fraction of a second with the
+        // finger still on; "the index fingers come out quite reliably, but rarely curl in again without pulling the
+        // trigger"): the finger came in at a pulse and was out again 0.4 s later. So after a touch shorter than
+        // SolidTouch the finger counts as off only after FlickerOffAfter; after a touch held that long, a lift is a
+        // lift and counts after FingerOffAfter as before.
+        private const float SolidTouch = 0.3f;
+        private const float FlickerOffAfter = 1.5f;
+
+        // After how long without a touch the index finger counts as off the trigger, by how long its last touch was told.
+        internal static float OffAfter(float touchLength) => touchLength >= SolidTouch ? FingerOffAfter : FlickerOffAfter;
         // The grip's button closes the empty hand (VrHands.Curl) from SqueezeFrom of its travel (a finger resting on it)
         // to SqueezeFull.
         private const float SqueezeFrom = 0.03f;
@@ -87,7 +101,31 @@ namespace ShipbreakerVR
             private float goneSince = -1f;
             public float TouchAtLeastPull = 1f;
             private float untouchedSince = -1f;
-            public bool IndexOff => Valid && IndexSensed && Time.unscaledTime - indexTouchedAt > FingerOffAfter;
+            // With body tracking that tells of the finger itself (VrBodyTracking.TryIndexOut): by how far it is curled.
+            // The same from the runtime's hand joints (VrHandJoints), which come first. Without either, by the trigger's
+            // sensor, and then only after the sensor itself told of the finger leaving since the trigger was last
+            // pulled: a sensor that tells nothing (Raik's left one, a whole session of 2026-12-13) had the finger out
+            // again 0.4 s after every pull. Not while it is pulled: his sensors told of no touch at every pull of 0.2
+            // and more that the log has (9 of 9), so "none" during a pull is no finger leaving.
+            public bool IndexOff
+            {
+                get
+                {
+                    if (!Valid) return false;
+                    var hand = Node == XRNode.LeftHand ? 0 : 1;
+                    if (VrHandJoints.TryIndexOut(hand, out var isOut) || VrBodyTracking.TryIndexOut(hand, out isOut))
+                        return isOut && TriggerValue <= FingerOnTrigger;
+                    return IndexSensed && leftAt > pulledAt && Time.unscaledTime - indexTouchedAt > IndexOffAfter;
+                }
+            }
+            // When the sensor last told of the finger leaving the trigger, and when the trigger was last pulled.
+            private float leftAt = -10f;
+            private float changedAt = -100f;
+            private float pulledAt = -20f;
+            // How long the sensor's last touch was told, and after how long without one the finger counts as off (OffAfter).
+            public float LastTouchLength;
+            public float IndexOffAfter = FingerOffAfter;
+            private float touchSince = -1f;
             // The thumb is off the controller, as the index finger is off the trigger (VrHands: thumbs up; Raik,
             // 2026-12-06): the touch sensors of the two buttons, the stick and the thumb rest, as many as the controller
             // has, tell of no touch for FingerOffAfter, and no button is pressed nor the stick moved. Without any such
@@ -147,6 +185,15 @@ namespace ShipbreakerVR
             // The aim pose (or the grip pose without one) of a tracked controller in tracking space, read now.
             public bool TryGetAimPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
+                if (!TryGetPointerPose(out position, out rotation, out pointer)) return false;
+                rotation *= Tilt;
+                return true;
+            }
+
+            // The same without the hands' own tilt (Steuerung/HandNeigung): for laser pointers on a menu, which go the way
+            // the controller itself points, along its buttons' face, whatever tilt the hands and tools are set to.
+            public bool TryGetPointerPose(out Vector3 position, out Quaternion rotation, out bool pointer)
+            {
                 position = Vector3.zero;
                 rotation = Quaternion.identity;
                 pointer = false;
@@ -155,8 +202,17 @@ namespace ShipbreakerVR
                 pointer = Device.TryGetFeatureValue(PointerPosition, out position) && Device.TryGetFeatureValue(PointerRotation, out rotation);
                 if (pointer) Steady(ref position, ref rotation);
                 else if (!TryGetGripPose(out position, out rotation)) return false;
-                rotation *= Tilt;
                 return true;
+            }
+
+            // The grip's position and where the controller points, in tracking space as the runtime gives them, without the
+            // hand smoothing (Steady): for measuring throws, where its lag would bend the way (VrClimb.Track).
+            public bool TryGetRawPose(out Vector3 position, out Quaternion rotation)
+            {
+                position = Vector3.zero;
+                rotation = Quaternion.identity;
+                if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
+                return Device.TryGetFeatureValue(PointerRotation, out rotation) || Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation);
             }
 
             // Where the controller points: the aim pose's rotation, or the grip pose's without one.
@@ -183,14 +239,11 @@ namespace ShipbreakerVR
             private const float SteadyAngle = 1.2f;
             private const float SteadyLag = 0.05f;
             // Raik (2026-11-23, for the trailer's videos: "the hands tremble in front of the face, that can hardly be
-            // avoided; a slight, really slight smoothing"): every controller's pose is smoothed a little
-            // (comfort option Anzeige/HandGlaettung, 0 = off by default since 0.33.0): the tremor within SmoothWithin and SmoothAngle
-            // times that setting is followed slowly, a real movement the faster the further the pose is behind
-            // (VrToolSteady.Follow), so a hand moved at 1 m/s lags under a centimeter. The same filter and the same
-            // rigid step for every pose read as for the charges, whose stronger steadying goes first.
-            private const float SmoothWithin = 0.002f;
-            private const float SmoothAngle = 0.8f;
-            private const float SmoothLag = 0.04f;
+            // avoided; a slight, really slight smoothing"): every controller's pose is smoothed (comfort option
+            // Anzeige/HandGlaettungStaerke, 0 to 100, 10 by default since 0.35.0, VrToolSteady.HandSmoothing): the
+            // tremor is followed slowly, a real movement the faster the further the pose is behind (VrToolSteady.Follow).
+            // The same filter and the same rigid step for every pose read as for the charges, whose stronger steadying
+            // goes first.
             private int steadyFrame = -1;
             private bool steadied;
             private Vector3 steadyRaw, steadyAt;
@@ -211,7 +264,8 @@ namespace ShipbreakerVR
                     var turn = Quaternion.identity;
                     var charge = VrXr.IsRunning && VrChargeByHand.Steadies(this);
                     var smooth = VrXr.IsRunning && VrSettings.HandSmoothing != null ? VrSettings.HandSmoothing.Value : 0f;
-                    var wanted = (charge || smooth > 0f)
+                    VrToolSteady.HandSmoothing(smooth, out var within, out var angle, out var lag);
+                    var wanted = (charge || within > 0f || angle > 0f)
                         && Device.TryGetFeatureValue(CommonUsages.devicePosition, out at) && Device.TryGetFeatureValue(CommonUsages.deviceRotation, out turn);
                     if (!wanted) steadied = false;
                     else
@@ -230,8 +284,8 @@ namespace ShipbreakerVR
                         else
                         {
                             var dt = Time.unscaledDeltaTime;
-                            steadyAt = Vector3.Lerp(steadyAt, at, VrToolSteady.Follow((at - steadyAt).magnitude, SmoothWithin * smooth, SmoothLag, dt));
-                            steadyTurn = Quaternion.Slerp(steadyTurn, turn, VrToolSteady.Follow(VrToolSteady.Angle(steadyTurn, turn), SmoothAngle * smooth, SmoothLag, dt));
+                            steadyAt = Vector3.Lerp(steadyAt, at, VrToolSteady.Follow((at - steadyAt).magnitude, within, lag, dt));
+                            steadyTurn = Quaternion.Slerp(steadyTurn, turn, VrToolSteady.Follow(VrToolSteady.Angle(steadyTurn, turn), angle, lag, dt));
                         }
                         steadied = true;
                         steadyRaw = at;
@@ -310,7 +364,18 @@ namespace ShipbreakerVR
                     var touched = has && onTrigger;
                     if (touched != IndexTouchRaw)
                     {
+                        // For the log, the first of them: at which pull the sensor's telling changes, and after how long.
+                        if (TouchChanges < 40)
+                            Plugin.Log?.LogInfo($"Input: the {Name} trigger's sensor tells {(touched ? "of a touch" : "of none")} at a pull of {TriggerValue:0.00}, {Mathf.Min(Time.unscaledTime - changedAt, 99f):0.00} s after its last change");
+                        changedAt = Time.unscaledTime;
                         TouchChanges++;
+                        if (!touched) leftAt = Time.unscaledTime;
+                        if (touched) touchSince = Time.unscaledTime;
+                        else if (touchSince >= 0f)
+                        {
+                            LastTouchLength = Time.unscaledTime - touchSince;
+                            IndexOffAfter = OffAfter(LastTouchLength);
+                        }
                         if (!touched) goneSince = Time.unscaledTime;
                         else if (goneSince >= 0f)
                         {
@@ -354,6 +419,7 @@ namespace ShipbreakerVR
                         Plugin.Log?.LogInfo($"Input: the {Name} controller's trigger tells where the index finger is");
                     }
                     if (touched || TriggerValue > FingerOnTrigger) indexTouchedAt = Time.unscaledTime;
+                    if (TriggerValue > FingerOnTrigger) pulledAt = Time.unscaledTime;
                     Device.TryGetFeatureValue(CommonUsages.grip, out GripValue);
                     Device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Stick);
                     Device.TryGetFeatureValue(CommonUsages.primaryButton, out primary);

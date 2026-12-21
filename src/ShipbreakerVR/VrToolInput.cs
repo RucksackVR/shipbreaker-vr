@@ -34,11 +34,14 @@ namespace ShipbreakerVR
     //   A / X tap       let go of the tether the hand points at (otherwise interact)
     //   A / X held      recall all tethers
     //   B / Y           back to grappling, however long it is held
+    //   B / Y with the trigger held  drop the tether being placed (the game's CancelTether); the trigger's release
+    //                   then places nothing, and this press does not switch the mode
     // The game polls its actions through LynxControlExtensions; those methods are small enough for Mono to inline, so the
     // calls in the tool classes are redirected (ToolInputPatch) to versions that add these presses to the real ones.
     internal static class VrToolInput
     {
-        private enum Action { Fire, Throw, Interact, Angle, ToolMode, Tether, Recall, Retract, Grapple, Cutter, DemoCharge, Scanner, Holster }
+        // Up to Grapple each hand's own (Hand.Now), from there on for both (now): see Virtual.
+        private enum Action { Fire, Throw, Interact, Angle, ToolMode, Tether, Recall, Retract, CancelTether, Grapple, Cutter, DemoCharge, Scanner, Holster }
 
         private const float LongPress = 0.4f;
 
@@ -62,6 +65,7 @@ namespace ShipbreakerVR
             { GameplayActions.GameplayActionSet.ToolMode, Action.ToolMode },
             { GameplayActions.GameplayActionSet.PlaceTether, Action.Tether },
             { GameplayActions.GameplayActionSet.RecallTethers, Action.Recall },
+            { GameplayActions.GameplayActionSet.CancelTether, Action.CancelTether },
             { GameplayActions.GameplayActionSet.RetractionModifier, Action.Retract },
             { GameplayActions.GameplayActionSet.SelectGrapple, Action.Grapple },
             { GameplayActions.GameplayActionSet.SelectCutter, Action.Cutter },
@@ -100,6 +104,8 @@ namespace ShipbreakerVR
             public bool TriggerTethers;
             // Whether that press pointed at something; one that pointed at nothing places no tether.
             public bool TriggerAnchored;
+            // This press of B dropped the tether being placed: it does not switch the mode when it ends.
+            public bool BCancels;
 
             public Hand(VrHand vr)
             {
@@ -419,6 +425,19 @@ namespace ShipbreakerVR
                 hand.BDownAt = Time.unscaledTime;
                 hand.BLong = hand.BTether = false;
                 hand.BReels = trigger;
+                // With a tether being placed by the held trigger, B drops it (Raik, 2026-12-13: "one end is set, and I
+                // notice I do not want it after all: B while I still hold the trigger breaks off just that shot; letting
+                // go of the trigger then does nothing, and B in the open switches the mode as ever").
+                hand.BCancels = CancelsTether(hand.Trigger, hand.TriggerTethers);
+                if (hand.BCancels)
+                {
+                    // The game's own way out of placing (TetherController.HandlePlacing: CancelTether pressed), one press.
+                    now[(int)Action.CancelTether] = true;
+                    hand.TriggerAnchored = false;
+                    VrTetherMode.End(hand.Node);
+                    hand.Input.Buzz(0.4f, 0.05f);
+                    if (cancelLogs++ < 10) Plugin.Log.LogInfo($"Tool control: {hand.Name} B with the trigger held drops the tether being placed");
+                }
             }
             now[(int)Action.Retract] = b && hand.BReels;
             if (hand.BReels)
@@ -442,11 +461,16 @@ namespace ShipbreakerVR
             var tap = !b && hand.BDown && !hand.BLong;
             if (grapple)
             {
-                if (tap && !hand.Trigger) VrTetherMode.Toggle(hand.Input.Device);
+                if (tap && !hand.Trigger && !hand.BCancels) VrTetherMode.Toggle(hand.Input.Device);
             }
             else now[(int)Action.ToolMode] = tap;
             hand.BDown = b;
         }
+
+        // Whether a press of B drops a tether instead of anything else: the trigger is held and was pressed to place one.
+        internal static bool CancelsTether(bool triggerHeld, bool triggerTethers) => triggerHeld && triggerTethers;
+
+        private static int cancelLogs;
 
         // A of an empty hand: interact (with the trigger held too, since there is nothing to throw).
         private static void Interact(Hand hand)
@@ -660,6 +684,53 @@ namespace ShipbreakerVR
         // The flashlight has no code of its own to call: an InputHandlerGameplay on the player runs it when its action is
         // pressed. Pressing that action for the game would need a patch on every frame, so its event runs from here, and
         // only when the game does not block the action.
+        // The lights the flashlight's switch acts on (VrShipLight): those below what its event's targets are.
+        // Where the switch acts on no spot light of its own (its target only passes the switching on): the spot lights
+        // the player carries within HeadLampWithin meters of the eye. FlashlightSwitches: how many such switches there
+        // are just now (none in the menus); FlashlightTargets: what they act on, for the log.
+        internal static int FlashlightSwitches { get; private set; }
+        internal static string FlashlightTargets { get; private set; } = "";
+        private const float HeadLampWithin = 0.5f;
+
+        internal static List<Light> FlashlightLights()
+        {
+            var found = new List<Light>();
+            var seen = new HashSet<Light>();
+            var roots = new HashSet<Transform>();
+            var targets = new System.Text.StringBuilder();
+            FlashlightSwitches = 0;
+            var spot = false;
+            foreach (var handler in Object.FindObjectsOfType<InputHandlerGameplay>())
+            {
+                if (HandlerAction(handler) != GameplayActions.GameplayActionSet.ToggleFlashlight) continue;
+                FlashlightSwitches++;
+                roots.Add(handler.transform.root);
+                var action = HandlerEvent(handler);
+                if (action == null) continue;
+                for (var i = 0; i < action.GetPersistentEventCount(); i++)
+                {
+                    var target = action.GetPersistentTarget(i);
+                    if (targets.Length < 400) targets.Append($"{(targets.Length > 0 ? ", " : "")}{(target != null ? $"{target.GetType().Name} '{target.name}'" : "none")}.{action.GetPersistentMethodName(i)}");
+                    var on = target is GameObject go ? go : target is Component part ? part.gameObject : null;
+                    if (on == null) continue;
+                    foreach (var light in on.GetComponentsInChildren<Light>(true))
+                    {
+                        if (!seen.Add(light)) continue;
+                        found.Add(light);
+                        spot |= light.type == LightType.Spot;
+                    }
+                }
+            }
+            FlashlightTargets = targets.ToString();
+            var eye = LynxCameraController.MainCameraTransform;
+            if (spot || eye == null) return found;
+            foreach (var root in roots)
+                foreach (var light in root.GetComponentsInChildren<Light>(true))
+                    if (light.type == LightType.Spot && Vector3.Distance(light.transform.position, eye.position) <= HeadLampWithin * VrCamera.WorldScale && seen.Add(light))
+                        found.Add(light);
+            return found;
+        }
+
         private static void ToggleFlashlight(Hand hand)
         {
             var flashlight = GameplayActions.GameplayActionSet.ToggleFlashlight;

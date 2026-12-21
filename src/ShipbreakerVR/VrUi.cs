@@ -151,6 +151,14 @@ namespace ShipbreakerVR
         // For the F8 dump (VrDiagnostics).
         public RenderTexture Texture => texture;
 
+        // The HUD texture's size in pixels, the UI camera's screen (VrHudMarkers places markers in it).
+        public bool TexturePixels(out int width, out int height)
+        {
+            width = texture != null ? texture.width : 0;
+            height = texture != null ? texture.height : 0;
+            return width > 0 && height > 0;
+        }
+
         public bool IsConverted(Canvas canvas) => canvases.IsConverted(canvas);
 
         public void Adopt(Transform part) => canvases.Adopt(part);
@@ -171,6 +179,13 @@ namespace ShipbreakerVR
             visor = screenMatrix;
             head = vr != null ? vr.transform.position : Vector3.zero;
             return Active && !menuMode && vr != null;
+        }
+
+        // The menu's canvas, as drawn last (its picture spans -0.5 to 0.5 in that frame); false without one.
+        public bool Menu(out Matrix4x4 menu)
+        {
+            menu = screenMatrix;
+            return Active && menuMode && texture != null && ((Vector3)screenMatrix.GetColumn(0)).sqrMagnitude > 1e-6f;
         }
 
         public string Describe(Transform head)
@@ -248,7 +263,8 @@ namespace ShipbreakerVR
             // Not below a window of MinSharpHeight (Raik, 2026-12-08: with a smaller window the HUD came out coarser, the
             // headset is the same; a 1080p window now gets the HUD of a 1440p one).
             var sharpness = VrSettings.MonitorSharpness.Value * Mathf.Max(1f, (float)MinSharpHeight / height);
-            var sharp = (onMonitor || loading || hud) && sharpness > 1f;
+            // And the options, whose many small words are read from the canvas (Raik, 2026-12-16).
+            var sharp = (onMonitor || loading || hud || VrMenuPointer.Active) && sharpness > 1f;
             if (sharp)
             {
                 var factor = Mathf.Max(1f, Mathf.Min(sharpness, (float)MaxMonitorWidth / width));
@@ -510,6 +526,8 @@ namespace ShipbreakerVR
                 cmd.DrawMesh(quad, screenMatrix, shadeMaterial, 0, 0);
                 cmd.DrawMesh(quad, screenMatrix, glareMaterial, 0, 0);
             }
+            // The laser pointers in the options, over the menu they point at.
+            if (menuMode) VrMenuPointer.Draw(cmd, screenMatrix);
             renderContext.ExecuteCommandBuffer(cmd);
             cmd.Clear();
             renderContext.SetupCameraProperties(context.hdCamera.camera, true);

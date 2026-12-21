@@ -44,12 +44,17 @@ namespace ShipbreakerVR
         // The dust's alpha at full strength: in the shade, and added where the sun is seen through the pane.
         private const float DustShade = 0.05f;
         private const float DustSun = 1f;
-        // The cracks catch the light too.
-        private const float CrackShade = 0.7f;
-        private const float CrackSun = 0.6f;
+        // The cracks catch the light too. Raik (2026-12-09, 0.35.0): less white and bright (were 0.7 and 0.6, white):
+        // a light gray, as broken glass seen against space is.
+        private const float CrackShade = 0.5f;
+        private const float CrackSun = 0.4f;
+        private static readonly Color CrackTint = new Color(0.78f, 0.8f, 0.8f, 1f);
         // How fast the sun's light on the glass comes and goes as something moves in front of the sun (per second).
         private const float SunFade = 6f;
         private const float SunReach = 600f;
+        // The sun's disc as asked about: the tangent of its radius as seen, some 1.2 degrees (its bright middle in
+        // Raik's pictures).
+        private const float SunDiscRadius = 0.021f;
         // The sun still reaches the glass from a little behind the side (the cosine of its angle to the view).
         private const float SunFromBeside = -0.3f;
         private const float StateEvery = 0.25f;
@@ -75,10 +80,8 @@ namespace ShipbreakerVR
             // Raik, 2026-12-04, second look: the light over the whole glass was far too strong, "as through opal
             // glass"; one should see the sun well. So no wide veil any more, only a small glow close around the sun.
             Of(Picture.Glow, -1f, 0.45f, 0.45f, 1f, 0.96f, 0.88f, 0.14f),
-            // The halo, its colors apart a little.
-            Of(Picture.Ring, -1f, 0.55f, 0.55f, 1f, 0.45f, 0.35f, 0.03f),
-            Of(Picture.Ring, -1f, 0.57f, 0.57f, 0.5f, 1f, 0.5f, 0.027f),
-            Of(Picture.Ring, -1f, 0.59f, 0.59f, 0.4f, 0.55f, 1f, 0.03f),
+            // No halo (a ring in rainbow colors around the sun): Marc and Raik, 2026-12-09, release 0.35.0, the sun is
+            // nicer without it.
             // The streak and the star.
             Of(Picture.Glow, -1f, 1.8f, 0.02f, 0.8f, 0.9f, 1f, 0.22f),
             Of(Picture.Star, -1f, 0.8f, 0.8f, 1f, 0.98f, 0.94f, 0.6f),
@@ -187,7 +190,7 @@ namespace ShipbreakerVR
             if (cracks && crackMesh.vertexCount > 0 && adds) DrawLitCracks(cmd, frame, sunPoint, gain);
             else if (cracks && crackMesh.vertexCount > 0)
             {
-                crackMaterial.color = new Color(1f, 1f, 1f, Mathf.Clamp01(CrackShade + CrackSun * gain));
+                crackMaterial.color = new Color(CrackTint.r, CrackTint.g, CrackTint.b, Mathf.Clamp01(CrackShade + CrackSun * gain));
                 for (var i = 0; i < crackMesh.subMeshCount; i++) cmd.DrawMesh(crackMesh, frame, crackMaterial, i, 0);
             }
             context.renderContext.ExecuteCommandBuffer(cmd);
@@ -281,11 +284,75 @@ namespace ShipbreakerVR
                 // Where one sees the sun: its body in the sky if the game has one, else where the light comes from.
                 toSun = sunBody != null && sunBody.gameObject.activeInHierarchy ? (sunBody.position - head.position).normalized : -sun.transform.forward;
                 // Asked only when it can reach the glass: from ahead, or from the side for the sheen at the pane's rim.
-                if (Vector3.Dot(head.forward, toSun) > SunFromBeside
-                    && !Physics.Raycast(head.position, toSun, SunReach * VrCamera.WorldScale, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) seen = 1f;
+                // How much of its disc is free: a ship's edge or a hand before half of it leaves half the light.
+                if (Vector3.Dot(head.forward, toSun) > SunFromBeside) seen = SunFree(head.position, toSun);
             }
             else toSun = Vector3.zero;
             sunSeen = Mathf.MoveTowards(sunSeen, seen, SunFade * Time.unscaledDeltaTime);
+        }
+
+        // The share of the sun's disc that is seen from here: rays to VisorGlass.SunDisc's places on it, each stopped by
+        // the world or by a hand.
+        private static float SunFree(Vector3 from, Vector3 toSun)
+        {
+            var side = Vector3.Cross(toSun, Mathf.Abs(toSun.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            var over = Vector3.Cross(toSun, side);
+            var reach = SunReach * VrCamera.WorldScale;
+            var free = 0;
+            foreach (var place in VisorGlass.SunDisc)
+            {
+                var dir = (toSun + (side * place.x + over * place.y) * SunDiscRadius).normalized;
+                if (!Physics.Raycast(from, dir, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !HandsBlock(from, dir)) free++;
+            }
+            return (float)free / VisorGlass.SunDisc.Length;
+        }
+
+        // Raik, 2026-12-09: a hand held before the sun must shade the glass as a floating anchor does; the hands have no
+        // colliders the ray above could hit. So the ray is tested against each hand's shape as drawn (VrHands.
+        // TryGetHandShape: a capsule per finger and thumb bone, the palm's boxes) and the forearm, wrist to elbow.
+        private static readonly List<Vector3> shapeFrom = new List<Vector3>();
+        private static readonly List<Vector3> shapeTo = new List<Vector3>();
+        private static readonly List<float> shapeRadius = new List<float>();
+        private static readonly List<Vector3> boxCenter = new List<Vector3>();
+        private static readonly List<Quaternion> boxTurn = new List<Quaternion>();
+        private static readonly List<Vector3> boxHalf = new List<Vector3>();
+        // The forearm's radius, in tracked meters.
+        private const float ForearmRadius = 0.04f;
+        // How far from the head a hand can be, in tracked meters.
+        private const float HandReach = 2f;
+        private static bool blockLogged;
+
+        private static bool HandsBlock(Vector3 from, Vector3 toSun)
+        {
+            var scale = VrCamera.WorldScale;
+            var to = from + toSun * HandReach * scale;
+            for (var side = 0; side < 2; side++)
+            {
+                var left = side == 0;
+                shapeFrom.Clear();
+                shapeTo.Clear();
+                shapeRadius.Clear();
+                if (VrHands.TryGetArm(left, out _, out var elbow, out var wrist, out _))
+                {
+                    shapeFrom.Add(wrist);
+                    shapeTo.Add(elbow);
+                    shapeRadius.Add(ForearmRadius * scale);
+                }
+                if (!VrHands.TryGetHandShape(left, shapeFrom, shapeTo, shapeRadius, boxCenter, boxTurn, boxHalf) && shapeFrom.Count == 0) continue;
+                var blocked = false;
+                for (var i = 0; i < shapeFrom.Count && !blocked; i++)
+                    blocked = RayShapes.SegmentsCloser(from, to, shapeFrom[i], shapeTo[i], shapeRadius[i]);
+                for (var i = 0; i < boxCenter.Count && !blocked; i++)
+                    blocked = RayShapes.RayHitsBox(from, toSun, HandReach * scale, boxCenter[i], boxTurn[i], boxHalf[i]);
+                if (!blocked) continue;
+                if (!blockLogged)
+                {
+                    blockLogged = true;
+                    Plugin.Log.LogInfo($"Visor glass: the {(left ? "left" : "right")} hand shades the sun");
+                }
+                return true;
+            }
+            return false;
         }
 
         // Raik, 2026-12-04: the reflection stood beside the sun one sees, "two suns in the picture". The bay's main
@@ -445,7 +512,6 @@ namespace ShipbreakerVR
             dust = Paint("Dust", DustSize, VisorGlass.Dust(DustSize, 20261204), TextureWrapMode.Repeat);
             Pictures[(int)Picture.Glow] = Paint("Glow", 128, VisorGlass.Glow(128), TextureWrapMode.Clamp);
             Pictures[(int)Picture.Star] = Paint("Star", 512, VisorGlass.Star(512, 7), TextureWrapMode.Clamp);
-            Pictures[(int)Picture.Ring] = Paint("Ring", 256, VisorGlass.Ring(256), TextureWrapMode.Clamp);
             Pictures[(int)Picture.Hexagon] = Paint("Hexagon", 128, VisorGlass.Hexagon(128), TextureWrapMode.Clamp);
 
             dustMaterial = Overlay("Dust", dust);

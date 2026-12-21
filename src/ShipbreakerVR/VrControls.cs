@@ -227,6 +227,12 @@ namespace ShipbreakerVR
                 if (!tool || charges) braking = left.Secondary.Down && (Allowed(GameplayActions.GameplayActionSet.ThrustBrakeLeft) || Allowed(GameplayActions.GameplayActionSet.ThrustBrakeRight));
                 // The suit shut down by the campaign (VrSuitPower): no turning at all, only the head moves.
                 if (VrSuitPower.Off) VrFlightComfort.StopAligning("the suit is shut down");
+                // Standing on magnetic boots (VrMagBoots, Raik 2026-12-09): upright on the surface, the right stick only
+                // turns around its up, the left stick walks; no pitching, rolling or levelling to the horizon.
+                else if (VrMagBoots.Attached)
+                {
+                    if (VrInput.Right.Valid) TurnOnBoots(VrInput.Right.Stick, playspace);
+                }
                 else
                 {
                     if (VrInput.Right.Valid) TurnFromStick(VrInput.Right.Stick, playspace);
@@ -238,6 +244,8 @@ namespace ShipbreakerVR
                 }
             }
             if (tool) { held = false; triggerFromTool = true; return; }
+            // The left stick walks on magnetic boots; it does not thrust then.
+            if (Active == Scheme.Shooter && VrMagBoots.Attached && GameSession.CurrentGameState == GameSession.GameState.Gameplay) { held = false; return; }
             if (Active == Scheme.Shooter)
             {
                 held = false;
@@ -372,6 +380,15 @@ namespace ShipbreakerVR
 
         private static int leanRollWay;
         private static int leanRollLogs;
+
+        // On magnetic boots: left and right turn around the body's up (the surface's), smoothly or in steps; no pitch.
+        private static void TurnOnBoots(Vector2 stick, Quaternion playspace)
+        {
+            TakeTurnSpeed();
+            var yaw = VrSettings.TurnStyle.Value == TurnStyle.Schritte ? SnapTurn(stick.x, VrSettings.TurnStepDegrees.Value)
+                : Ramp(Mathf.Abs(stick.x), StickDeadzone, 1f) * Mathf.Sign(stick.x) * VrSettings.TurnSpeedDegrees.Value * Time.deltaTime;
+            if (yaw != 0f) turn = Quaternion.AngleAxis(yaw, playspace * Vector3.up) * turn;
+        }
 
         // Right stick left/right turns around the body's up axis (smoothly or in snap steps), up/down pitches around its
         // right axis (stick up looks up, like the mouse), smoothly turning faster the further the stick is pushed.

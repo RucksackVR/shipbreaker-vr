@@ -1,3 +1,4 @@
+using UnityEngine;
 using BBI.Unity.Game;
 using Xunit;
 using Equipment = BBI.Unity.Game.EquipmentController.Equipment;
@@ -127,6 +128,35 @@ namespace ShipbreakerVR.Tests
             Assert.True(VrHand.StartHolding(Left));
             VrHand.TakeGameTool(Left, Equipment.GrappleHook);
             Assert.Equal(HandState.GameTool, Left.State);
+        }
+
+        // A trigger sensor that tells of the lying finger only in short pulses: after such a pulse the finger counts as
+        // off only much later; after a touch held, a lift counts quickly.
+        [Fact]
+        public void AfterAShortPulseTheIndexFingerStaysInLonger()
+        {
+            Assert.Equal(1.5f, VrInput.OffAfter(0.05f), 4);
+            Assert.Equal(1.5f, VrInput.OffAfter(0.29f), 4);
+            Assert.Equal(0.4f, VrInput.OffAfter(0.3f), 4);
+            Assert.Equal(0.4f, VrInput.OffAfter(5f), 4);
+        }
+
+        // The index finger by the body tracking's joints: straight is no curl, a fist's finger a lot; out only well
+        // towards straight of what was seen, and in again sooner than out.
+        [Fact]
+        public void TheIndexFingerIsOutOnlyWellTowardsStraight()
+        {
+            var straight = VrBodyTracking.Curl(new Vector3(0, 0, 0), new Vector3(0, 0, 0.07f), new Vector3(0, 0, 0.11f), new Vector3(0, 0, 0.135f), new Vector3(0, 0, 0.155f));
+            Assert.InRange(straight, 0f, 0.5f);
+            var bent = VrBodyTracking.Curl(new Vector3(0, 0, 0), new Vector3(0, 0, 0.07f), new Vector3(0, -0.04f, 0.07f), new Vector3(0, -0.04f, 0.045f), new Vector3(0, -0.02f, 0.045f));
+            Assert.InRange(bent, 269f, 271f);
+            // Seen 10 to 110 degrees: out below 40, in again above 60.
+            Assert.True(VrBodyTracking.IndexOutBy(30f, 10f, 110f, false));
+            Assert.False(VrBodyTracking.IndexOutBy(50f, 10f, 110f, false));
+            Assert.True(VrBodyTracking.IndexOutBy(50f, 10f, 110f, true));
+            Assert.False(VrBodyTracking.IndexOutBy(70f, 10f, 110f, true));
+            // Too little seen to tell: never out by this.
+            Assert.False(VrBodyTracking.IndexOutBy(5f, 10f, 20f, false));
         }
     }
 }

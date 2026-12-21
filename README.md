@@ -210,6 +210,7 @@ The controller buzzes twice when the tether mode starts and once when grappling 
 | I want to … | Grappling (light blue laser) | Placing tethers (light blue laser with a ring) |
 |---|---|---|
 | Place a tether | – | Pull the trigger at the start, let go at the end. |
+| Drop a tether I have started | – | Press B while still holding the trigger. Letting go then places nothing. |
 | Remove one tether | – | Point at it (it lights up orange) and tap A. |
 | Recall all tethers | – | Hold A. |
 | Switch the mode | Press B, however long. | Press B, however long. |
@@ -242,7 +243,9 @@ message in the station's inbox after the tutorial shift.
 
 Choose **VR options** in the main menu or the pause menu, right above **Options**. The settings are in four tabs,
 **Comfort**, **Gameplay**, **Physics** and **Graphics**, and every row explains itself when you select it. Changes apply
-right away. Comfort, Gameplay and Physics start with a **Preset** row that sets the rows below at once: *Gentle*,
+right away. In VR you point at the options with either controller: the **trigger** (or **A** with the right hand) presses
+what the beam is on and holds sliders and the scroll bar, **B** goes back, the **grips** switch the tabs; the left stick
+goes from row to row as before. The chapters on the left take you to their part of the list. Comfort, Gameplay and Physics start with a **Preset** row that sets the rows below at once: *Gentle*,
 *Standard* or *Immersive* for Comfort, *Vanilla*, *Extended* or *Realistic* for the other two; it shows *Custom* when a
 row differs. What is yours alone (head height, hand tilt, visor, turning speed, forces) is left as it is.
 The ones you are most likely to need:
@@ -274,11 +277,11 @@ The ones you are most likely to need:
   looking up or down does not tip the turn.
 - **Head height** and **Head sideways:** move your view if you seem to sit too low or off to one side in the suit.
 - **Hand tilt:** tips the hands and tools forward or back against the controllers, if aiming feels bent.
-- **Body tracking: arms** (Physics, *Experimental*, off by default, needs **Body tracking**): the suit's elbows point as
+- **Body tracking: arms** (Physics, off by default, needs **Body tracking**): the suit's elbows point as
   your real ones do; your hands stay on the controllers.
-- **Body tracking: lean to roll** (Physics, *Experimental*, off by default, needs **Body tracking**): leaning sideways
+- **Body tracking: lean to roll** (Physics, off by default, needs **Body tracking**): leaning sideways
   more than 8 degrees rolls the suit that way, full speed at 25 degrees; not while holding on, not with **Keep level**.
-- **Hand gestures** (Physics, *Experimental*): on, a free hand with the grip pressed points while the index finger is off the trigger, the finger stiff, and gives a thumbs up while the thumb is off the buttons and the stick; off, the fist stays a fist. Needs controllers that sense touch; tested only with the Quest 3's.
+- **Hand gestures** (Gameplay, *Experimental*): on, a free hand with the grip pressed points while the index finger is off the trigger, the finger stiff, and gives a thumbs up while the thumb is off the buttons and the stick; off, the fist stays a fist. Needs controllers that sense touch; tested only with the Quest 3's.
 - **Show helmet:** on, the helmet frame is around your view and follows your head; off, the view is clear.
 - **Helmet glass:** shows the glass in front of your face, with or without the helmet frame: a trace of dust, the sun's reflection, and cracks and holes when your suit is damaged.
 - **Glass dust and glare:** how strong the dust and the sun's reflection are (0 is off; cracks still show).

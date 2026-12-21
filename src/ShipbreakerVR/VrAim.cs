@@ -42,6 +42,9 @@ namespace ShipbreakerVR
         // The grapple's laser and dots, in both its modes, and the tether mode's ring; the traced tether and the line
         // of the tether being placed stay orange.
         private static readonly Color GrappleColor = new Color(0.9f, 2.0f, 2.5f);
+        // The triangles around the grapple's dot (VrGrappleMarks) half again as bright as the beam, a little whiter:
+        // Raik, 2026-12-09, release 0.35.0, "they often get lost in the background".
+        private static readonly Color GrappleMarkColor = new Color(1.6f, 3.0f, 3.6f);
         private static readonly Color GrappleCoreColor = new Color(2.2f, 2.5f, 2.5f);
         private static readonly Color TetherColor = new Color(1f, 0.6f, 0.15f);
         // The ring at the end of the tether mode's laser: its outer radius as a share of the distance from the eye, so it
@@ -132,6 +135,7 @@ namespace ShipbreakerVR
         // mode's ring and lines are drawn over everything, since they lie on or along the surfaces they mark.
         private static Material beamMaterial;
         private static Material grappleMaterial;
+        private static Material grappleMarkMaterial;
         private static Material grappleCoreMaterial;
         private static Mesh ringMesh;
         private static Material tetherMaterial;
@@ -428,7 +432,7 @@ namespace ShipbreakerVR
         {
             if (tool != EquipmentController.Equipment.GrappleHook || tethers || !VrGrappleMarks.Takes(collider, start, end)) return;
             var radius = Mathf.Max(DotSize * scale, DotMinSize * Vector3.Distance(eye, end));
-            VrGrappleMarks.Draw(cmd, eye, end, normal, radius, up, grappleMaterial);
+            VrGrappleMarks.Draw(cmd, eye, end, normal, radius, up, grappleMarkMaterial);
         }
 
         // A laser's dot: a glow in its color with a white core, of a size in the world.
@@ -737,6 +741,7 @@ namespace ShipbreakerVR
             beamMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             beamMaterial = VrUtil.DepthTestedMaterial(LaserColor);
             grappleMaterial = VrUtil.DepthTestedMaterial(GrappleColor);
+            grappleMarkMaterial = VrUtil.DepthTestedMaterial(GrappleMarkColor);
             grappleCoreMaterial = VrUtil.DepthTestedMaterial(GrappleCoreColor);
             tetherMaterial = VrUtil.OverlayMaterial(TetherColor);
             coreMaterial = VrUtil.DepthTestedMaterial(DotCoreColor);
@@ -786,13 +791,14 @@ namespace ShipbreakerVR
         public static void Release()
         {
             if (aim != null) Object.Destroy(aim.gameObject);
-            foreach (var o in new Object[] { beamMesh, beamMaterial, grappleMaterial, grappleCoreMaterial, ringMesh, tetherMaterial, dotMesh, coreMaterial, lineDotMesh, lineCoreMaterial })
+            foreach (var o in new Object[] { beamMesh, beamMaterial, grappleMaterial, grappleMarkMaterial, grappleCoreMaterial, ringMesh, tetherMaterial, dotMesh, coreMaterial, lineDotMesh, lineCoreMaterial })
                 if (o != null) Object.Destroy(o);
             aim = null;
             throwOrigin = null;
             beamMesh = null;
             beamMaterial = null;
             grappleMaterial = null;
+            grappleMarkMaterial = null;
             grappleCoreMaterial = null;
             beamTether = secondBeamTether = null;
             ringMesh = null;
@@ -803,6 +809,8 @@ namespace ShipbreakerVR
             lineCoreMaterial = null;
             beamCollider = secondBeamCollider = null;
             VrGrappleMarks.Release();
+            VrHandDisplay.Release();
+            VrMagBoots.Release();
             cutPoints.Clear();
             lineDots.Clear();
             lineHits.Clear();

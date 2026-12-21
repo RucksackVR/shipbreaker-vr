@@ -14,8 +14,16 @@ namespace ShipbreakerVR
     // bone, the share its mirror image on the left has for the left one, out of what it had on the hand bone (then 2 mm
     // remain, the joints themselves are not quite mirrored). Nothing of the game's files changes, the weights come
     // from the game's own left hand at run time, and the arms get their mesh back when VR stops.
-    // The right hand's other base bones (index to little) and rig_right_elbow_stretchtracker are bare the same way and
-    // stay so: whether the game moves them on the right is not known.
+    // The right hand's other base bones (index to little) are bare the same way and stay so: whether the game moves
+    // them on the right is not known.
+    // The right elbow the same way (Raik, 2026-12-12, at the mirror: "on the right arm there is an offset at the elbow,
+    // the left works well"): on the left the skin from some 7 cm above the elbow to just below it hangs up to 41 % on
+    // rig_left_elbow_stretchtracker, a helper on the upper arm (the game's clips move it only drawing and stowing tools;
+    // in VR it stays with the upper arm); on the right that bone carries nothing and the same skin hangs on the elbow,
+    // so bending the arm took the upper arm's skin along with the forearm, a step where they meet. Measured on the
+    // game's mesh rebuilt, the elbow bent 90 degrees: 15 % of the skin there stretched over 1.6 times on the right,
+    // 6 % on the left. The right vertices take their mirror images' share for the stretch tracker out of what they had
+    // on the elbow (767 vertices, all of the left's 137.8): then right and left bend alike.
     internal static class VrThumbSkin
     {
         static VrThumbSkin() => VrSession.OnUnload("thumb skin", Release);
@@ -24,6 +32,9 @@ namespace ShipbreakerVR
         private const string LeftBase = "rig_left_hand_thumb_base";
         private const string RightBase = "rig_right_hand_thumb_base";
         private const string RightHand = "rig_right_hand";
+        private const string LeftStretch = "rig_left_elbow_stretchtracker";
+        private const string RightStretch = "rig_right_elbow_stretchtracker";
+        private const string RightElbow = "rig_right_elbow";
         // How far a vertex may lie from the mirror image of its twin, and how much weight counts as some.
         private const float Twin = 0.0005f;
         private const float Some = 1e-4f;
@@ -70,24 +81,34 @@ namespace ShipbreakerVR
                 return null;
             }
             var bones = renderer.bones;
-            int leftBase = -1, rightBase = -1, rightHand = -1;
-            for (var i = 0; i < bones.Length; i++)
-            {
-                if (bones[i] == null) continue;
-                if (bones[i].name == LeftBase) leftBase = i;
-                else if (bones[i].name == RightBase) rightBase = i;
-                else if (bones[i].name == RightHand) rightHand = i;
-            }
-            if (leftBase < 0 || rightBase < 0 || rightHand < 0) return null;
+            var vertices = own.vertices;
             var weights = own.boneWeights;
-            var changed = Bind(own.vertices, weights, leftBase, rightBase, rightHand, out var share);
+            // The thumb, then the elbow: each pair on its own, either may be bound already.
+            var changed = Mirror(own, bones, vertices, weights, LeftBase, RightBase, RightHand, "the right hand");
+            changed += Mirror(own, bones, vertices, weights, LeftStretch, RightStretch, RightElbow, "the right elbow");
             if (changed == 0) return null;
             var copy = Object.Instantiate(own);
             copy.name = own.name + " (ShipbreakerVR thumb)";
             copy.hideFlags = HideFlags.HideAndDontSave;
             copy.boneWeights = weights;
-            Plugin.Log.LogInfo($"Thumb skin: '{own.name}': {changed} vertices of the right hand now hang on {RightBase} as their mirror images on {LeftBase}, {share:0.0} of weight in all");
             return copy;
+        }
+
+        // Bind for one pair of bones found by name, logged; how many vertices changed.
+        private static int Mirror(Mesh own, Transform[] bones, Vector3[] vertices, BoneWeight[] weights, string leftName, string rightName, string fromName, string what)
+        {
+            int left = -1, right = -1, from = -1;
+            for (var i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == null) continue;
+                if (bones[i].name == leftName) left = i;
+                else if (bones[i].name == rightName) right = i;
+                else if (bones[i].name == fromName) from = i;
+            }
+            if (left < 0 || right < 0 || from < 0) return 0;
+            var changed = Bind(vertices, weights, left, right, from, out var share);
+            if (changed > 0) Plugin.Log.LogInfo($"Thumb skin: '{own.name}': {changed} vertices of {what} now hang on {rightName} as their mirror images on {leftName}, {share:0.0} of weight in all");
+            return changed;
         }
 
         // Gives each vertex of the right side, for the right thumb's base bone, the share its mirror image (x to -x in

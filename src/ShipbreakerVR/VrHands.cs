@@ -991,14 +991,16 @@ namespace ShipbreakerVR
             // What is in reach decides as the grip is pressed, as ever: there the hand takes hold and is not free. The
             // fist once made, the finger may come to a wall or a button (Poke).
             var pointed = arm.Pointing;
-            arm.Pointing = free && grip && squeeze > 0f && arm.Input.IndexOff && VrSettings.HandGestures.Value;
+            // Near the hand display (VrHandDisplay) the right index finger points with the grip alone, gestures on or
+            // off (Raik, 2026-12-09).
+            arm.Pointing = free && grip && squeeze > 0f && ((arm.Input.IndexOff && VrSettings.HandGestures.Value) || (arm == RightArm && VrHandDisplay.WantsPoint));
             // What decided it, each time it changes and once a second while the grip is held on nothing without it
             // (Raik, 2026-12-05: in the game it "somehow does not work really well").
             if (arm.Driven && grip && (arm.Pointing != pointed || (!arm.Pointing && !tool && Time.unscaledTime >= arm.PointLogAt)) && pointLogs < 200)
             {
                 pointLogs++;
                 arm.PointLogAt = Time.unscaledTime + 1f;
-                Plugin.Log.LogInfo($"Hands: {arm.Name} index finger {(arm.Pointing ? "points" : "does not point")}: hand {hand.State}{(tool ? " with a tool" : "")}{(support ? ", supporting" : "")}, grip {arm.Input.GripValue:0.00} (closes {squeeze:0.00}), trigger {arm.Input.TriggerValue:0.000} (sensor {(arm.Input.IndexTouchRaw ? "touch" : "none")}, touch told from a pull of {arm.Input.TouchAtLeastPull:0.000} on, changed {arm.Input.TouchChanges} times, gaps {arm.Input.ShortestGap:0.00} to {arm.Input.LongestGap:0.00} s), at {Time.unscaledTime:0.0} s, "
+                Plugin.Log.LogInfo($"Hands: {arm.Name} index finger {(arm.Pointing ? "points" : "does not point")}: hand {hand.State}{(tool ? " with a tool" : "")}{(support ? ", supporting" : "")}, grip {arm.Input.GripValue:0.00} (closes {squeeze:0.00}), trigger {arm.Input.TriggerValue:0.000} (sensor {(arm.Input.IndexTouchRaw ? "touch" : "none")}, touch told from a pull of {arm.Input.TouchAtLeastPull:0.000} on, changed {arm.Input.TouchChanges} times, gaps {arm.Input.ShortestGap:0.00} to {arm.Input.LongestGap:0.00} s, the last touch {arm.Input.LastTouchLength:0.00} s long, off after {arm.Input.IndexOffAfter:0.0} s); {VrHandJoints.IndexText(arm == RightArm ? 1 : 0)}; {VrBodyTracking.IndexText(arm == RightArm ? 1 : 0)}, at {Time.unscaledTime:0.0} s, "
                     + $"finger {(arm.Input.IndexOff ? "off the trigger" : arm.Input.IndexSensed ? "on the trigger" : "not sensed")}, flat {arm.Flat:0.0}{(flat ? " (on a surface)" : "")}, at a button {atButton}, out {arm.Point:0.0}");
             }
             arm.Point = Mathf.MoveTowards(arm.Point, arm.Pointing ? 1f : 0f, step);
@@ -2814,7 +2816,10 @@ namespace ShipbreakerVR
         // The forearm's twist bone takes TwistShare of the wrist's turn about the forearm (from the bind pose), so the skin
         // between elbow and wrist turns along instead of twisting at the wrist (Raik: the wrist's skin sometimes looks
         // deformed). Not where the wrist hangs on the twist bone.
-        private const float TwistShare = 0.5f;
+        // All of it since 2026-12-12 (Raik: "the right wrist looks twisted"): with half, half the turn was in the 3 cm
+        // between the hand and the wrist device. The device turns with the hand now, and VrForearmSkin spreads the turn
+        // over the sleeve between the elbow and the device.
+        private const float TwistShare = 1f;
 
         private static void Twist(Arm arm, float weight)
         {

@@ -35,10 +35,15 @@ namespace ShipbreakerVR
         private const float HandsFrom = 0.15f;
         // The most the model moves to the tracked head, in meters of the model; beyond that it stays where the game has it.
         private const float MostShift = 0.6f;
+        private const float MostShiftOnBoots = 2f;
 
         private static Animator animator;
         private static Transform hips;
         private static Transform neck;
+        // The first bone of the spine above the hips: it keeps its direction when the pelvis turns with a step.
+        private static Transform spine;
+        private static Quaternion spineAnimated, spineSet;
+        private static bool spineIsSet;
         private static bool found;
         private static float weight;
         private static float heading;
@@ -98,6 +103,7 @@ namespace ShipbreakerVR
                 Restore();
                 RestoreLegs();
                 Lean = LeanWorld = Quaternion.identity;
+                VrMagBoots.HipsLeaned = Vector3.zero;
                 return;
             }
 
@@ -115,25 +121,69 @@ namespace ShipbreakerVR
                 NeckFromEye = Vector3.Lerp(NeckFromEye, fromEye, 1f - Mathf.Exp(-NeckRate * Time.unscaledDeltaTime));
             }
             var shift = Vector3.zero;
+            var eyeKnown = false;
             if (VrToolModels.TrackingToWorld(vr.transform.localPosition, vr.HeadRotation, out var eye, out var eyeRotation))
             {
+                eyeKnown = true;
                 // The neck below the tracked head as it is below the game camera now.
                 var wantedNeck = eye + eyeRotation * camera.transform.InverseTransformPoint(pivot);
-                shift = Vector3.ClampMagnitude(wantedNeck - pivot, MostShift) * weight;
+                // Standing on magnetic boots a real crouch takes the hips further down than a lean ever does, and the
+                // hips sag a little walking (VrMagBoots.HipShift): the model only, never the view.
+                shift = (Vector3.ClampMagnitude(wantedNeck - pivot, VrMagBoots.Attached ? MostShiftOnBoots : MostShift) + VrMagBoots.HipShift) * weight;
             }
             hips.SetPositionAndRotation(pivot + turn * (hips.position - pivot) + shift, turn * hips.rotation);
             // With body tracking (VrBodyTracking): bent as the real body is. The model turns about its neck by the
             // spine's tilt, so the hips stay back where the real ones are while the head goes forward and down; the
             // legs keep the direction they had, they do not swing out behind.
             Lean = VrBodyTracking.Lean();
+            // Without body tracking, standing on magnetic boots: a bend guessed from the head alone (the head ahead of
+            // the standing feet and lower than standing), so the hips stay over the feet as with a tracked bend.
+            // With body tracking, on the boots: its lean no further than that guess explains, and a little (LeanBeyond).
+            // Raik's log of 2026-12-12: walking by the stick, and standing, the tracked spine's tilt came and went (he
+            // looks down at his feet; the headset guesses the hips), the model's hips swung up to 56 cm away from the
+            // feet, the legs fell short by up to 28 cm, the hips came down 25 cm for them and the feet chased the hips
+            // in short, quick steps. A body whose head is over its feet cannot have its hips that far behind them.
+            if (eyeKnown && VrMagBoots.Attached)
+            {
+                var guessed = VrMagBoots.GuessedLean(eye, hips.position, Time.deltaTime);
+                if (!VrBodyTracking.Tells)
+                {
+                    if (guessed != Quaternion.identity) Lean = Quaternion.Inverse(vr.Playspace) * guessed * vr.Playspace;
+                }
+                else if (Lean != Quaternion.identity)
+                {
+                    Lean.ToAngleAxis(out var leaned, out var about);
+                    var most = VrMagBoots.LeanWithin(Quaternion.Angle(guessed, Quaternion.identity));
+                    if (leaned > most) Lean = Quaternion.AngleAxis(most, about);
+                }
+            }
+            // How much of the lean is the real body's, tracked (the rest is the bend the boots ask for).
+            var trackedShare = Lean != Quaternion.identity ? 1f : 0f;
+            // Crouched on magnetic boots lower than the folded legs allow, the model bends forward at the neck so its
+            // hips stay above the surface (VrMagBoots.BendFor); a tracked bend is made as large, in its own direction.
+            var bend = VrMagBoots.BendFor(pivot + shift, Vector3.Distance(hips.position, pivot + shift));
+            if (bend > 0f)
+            {
+                Lean.ToAngleAxis(out var tracked, out var axis);
+                if (tracked > 180f) tracked = 360f - tracked;
+                if (tracked < bend)
+                {
+                    Lean = tracked > 10f ? Quaternion.AngleAxis(bend, axis) : Quaternion.AngleAxis(bend, Quaternion.AngleAxis(heading, Vector3.up) * Vector3.right);
+                    trackedShare = tracked > 10f ? tracked / bend : 0f;
+                }
+            }
             LeanWorld = Quaternion.identity;
             RestoreLegs();
+            VrMagBoots.HipsLeaned = Vector3.zero;
             if (Lean != Quaternion.identity && weight > 0f)
             {
                 var around = vr.Playspace * Lean * Quaternion.Inverse(vr.Playspace);
                 LeanWorld = Quaternion.Slerp(Quaternion.identity, around, weight);
                 var at = pivot + shift;
+                var before = hips.position;
                 hips.SetPositionAndRotation(at + LeanWorld * (hips.position - at), LeanWorld * hips.rotation);
+                // What of it the feet stay out of: a standing body's tracked lean leaves the hips over the feet.
+                VrMagBoots.HipsLeaned = (hips.position - before) * VrMagBoots.FeetStayNow(trackedShare);
                 for (var i = 0; i < 2; i++)
                 {
                     var leg = legs[i];
@@ -143,6 +193,18 @@ namespace ShipbreakerVR
                     legSet[i] = leg.localRotation;
                     legIsSet[i] = true;
                 }
+            }
+            // On magnetic boots the pelvis turns a few degrees with each step, the hip of the foot ahead going ahead
+            // (VrMagBoots.PelvisTurn); the body above it stays as it is.
+            var pelvis = VrMagBoots.PelvisTurn * weight;
+            if (spine != null && Mathf.Abs(pelvis) > 0.01f)
+            {
+                spineAnimated = spine.localRotation;
+                var above = spine.rotation;
+                hips.rotation = Quaternion.AngleAxis(pelvis, VrMagBoots.SurfaceUp) * hips.rotation;
+                spine.rotation = above;
+                spineSet = spine.localRotation;
+                spineIsSet = true;
             }
             // The neck and the head on it stay as the game had them, at the eye: only the body below turns.
             neck.rotation = neckRotation;
@@ -245,6 +307,9 @@ namespace ShipbreakerVR
 
         private static void Restore()
         {
+            // The spine first, as it was before the pelvis' turn (it hangs on the hips).
+            if (spineIsSet && spine != null && spine.localRotation == spineSet) spine.localRotation = spineAnimated;
+            spineIsSet = false;
             if (set && hips != null && hips.localPosition == setPosition && hips.localRotation == setRotation)
             {
                 hips.localPosition = animatedPosition;
@@ -263,10 +328,11 @@ namespace ShipbreakerVR
             if (animator == null) return false;
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             neck = animator.GetBoneTransform(HumanBodyBones.Neck) ?? animator.GetBoneTransform(HumanBodyBones.Head);
+            spine = animator.GetBoneTransform(HumanBodyBones.Spine);
             legs[0] = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             legs[1] = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
             found = true;
-            Plugin.Log.LogInfo($"Torso: hips {(hips != null ? $"'{hips.name}'" : "missing")}, neck {(neck != null ? $"'{neck.name}'" : "missing")}");
+            Plugin.Log.LogInfo($"Torso: hips {(hips != null ? $"'{hips.name}'" : "missing")}, spine {(spine != null ? $"'{spine.name}'" : "missing")}, neck {(neck != null ? $"'{neck.name}'" : "missing")}");
             return true;
         }
 
@@ -275,7 +341,8 @@ namespace ShipbreakerVR
         {
             Restore();
             animator = null;
-            hips = neck = null;
+            hips = neck = spine = null;
+            spineIsSet = false;
             found = false;
             weight = 0f;
             headingKnown = false;

@@ -386,5 +386,20 @@ namespace ShipbreakerVR.Tests
             // The halo's colors lie apart.
             Assert.NotEqual(VisorGlass.Ring(size, 0.76f), VisorGlass.Ring(size, 0.84f));
         }
+
+        [Fact]
+        public void TheSunIsAskedAboutInItsMiddleAndEvenlyAroundIt()
+        {
+            var disc = VisorGlass.SunDisc;
+            Assert.Equal(13, disc.Length);
+            Assert.Equal(0f, disc[0].magnitude, 4);
+            var sum = Vector2.zero;
+            foreach (var place in disc)
+            {
+                Assert.True(place.magnitude <= 1.0001f);
+                sum += place;
+            }
+            Assert.Equal(0f, sum.magnitude, 3);
+        }
     }
 }

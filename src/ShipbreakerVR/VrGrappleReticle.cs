@@ -97,9 +97,11 @@ namespace ShipbreakerVR
             if (reticle == null || !Wanted || !VrAim.Aiming || VrToolModels.Equipped != EquipmentController.Equipment.GrappleHook)
             {
                 copyingFrames = 0;
+                VrGrappleLoosen.Update(null);
                 return;
             }
             Copying = true;
+            VrGrappleLoosen.Update(reticle);
             var canvas = reticle.HUDCanvas;
             var camera = canvas != null && canvas.worldCamera != null ? canvas.worldCamera : reticle.HUDCamera;
             if (camera == null || camera.pixelWidth <= 0 || camera.pixelHeight <= 0) return;
@@ -358,6 +360,7 @@ namespace ShipbreakerVR
         // On unload (hot reload).
         public static void Release()
         {
+            VrGrappleLoosen.Release();
             if (holed != null) Object.Destroy(holed);
             if (copy != null) Object.Destroy(copy);
             holed = copy = null;
@@ -365,6 +368,101 @@ namespace ShipbreakerVR
             measured = false;
             holedReady = drawn = drawnBefore = false;
             builtFrame = -1;
+        }
+    }
+
+    // How far a part the grapple holds is loosened from where it is mounted, in the middle of the grapple's target
+    // display (Raik, 2026-12-09, release 0.35.0: "the bar that shows how far the grapple has loosened the part ... in
+    // the middle of that square, the colored bar going down as you loosen it"). The flat game shows it in the object
+    // information window (ObjectInfoUIController.UpdateBreakableJointsUIElements: the joint's durability as the fill,
+    // red when whole, green as it gives way), and only while the part grappled is the one the window shows. Here it
+    // goes by the part the grapple holds (GrapplingHook.GrappledStructurePart and its joint, ForceAppliedBy.Generic,
+    // as the window takes it): a field filled from the bottom, a child of the grapple's icon, which the target display
+    // copies to the laser's point with the rest of the icon. Only while the target display shows and the icon does.
+    internal static class VrGrappleLoosen
+    {
+        private static readonly Color Whole = new Color(1f, 0f, 0f, 0.75f);
+        private static readonly Color GivingWay = new Color(0f, 1f, 0f, 0.75f);
+        // The field's share of the icon, each way, around its middle.
+        private const float Inset = 0.32f;
+
+        private static Image bar;
+        private static Sprite white;
+        private static Texture2D whiteTexture;
+        private static int logs;
+
+        public static void Update(GrappleCrosshairController reticle)
+        {
+            var icon = reticle != null ? reticle.CrosshairIcon : null;
+            if (icon == null || !icon.isActiveAndEnabled || !Loosening(out var durability, out var part))
+            {
+                if (bar != null && bar.enabled) bar.enabled = false;
+                return;
+            }
+            if (bar == null || bar.transform.parent != icon.rectTransform) Make(icon.rectTransform);
+            bar.fillAmount = durability;
+            bar.color = Color.Lerp(Whole, GivingWay, Fill(durability));
+            if (!bar.enabled)
+            {
+                bar.enabled = true;
+                if (logs++ < 6) Plugin.Log.LogInfo($"Grapple loosening shown for '{part}': {durability * 100f:0} % of the joint's durability left");
+            }
+        }
+
+        // How green the field is: none while whole, all of it as the joint gives way (as the game's window has it).
+        internal static float Fill(float durability) => Mathf.Clamp01(1f - durability);
+
+        private static bool Loosening(out float durability, out string part)
+        {
+            durability = 0f;
+            part = null;
+            var hook = GameRefs.Grapple;
+            var held = hook != null ? hook.GrappledStructurePart : null;
+            if (held == null || !StructureHelpers.TryGetBreakableJointComponent(held, BreakableJointComponent.ForceAppliedBy.Generic, out var joint) || joint == null) return false;
+            durability = joint.GetJointDurability;
+            part = held.name;
+            return durability > 0f;
+        }
+
+        private static void Make(RectTransform icon)
+        {
+            if (bar != null) Object.Destroy(bar.gameObject);
+            if (white == null)
+            {
+                whiteTexture = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "ShipbreakerVR white", hideFlags = HideFlags.HideAndDontSave };
+                var pixels = new Color32[16];
+                for (var i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, 255);
+                whiteTexture.SetPixels32(pixels);
+                whiteTexture.Apply(false, true);
+                white = Sprite.Create(whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
+                white.hideFlags = HideFlags.HideAndDontSave;
+            }
+            var go = new GameObject("ShipbreakerVR Grapple loosening", typeof(RectTransform));
+            go.layer = icon.gameObject.layer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(icon, false);
+            rect.anchorMin = new Vector2(Inset, Inset);
+            rect.anchorMax = new Vector2(1f - Inset, 1f - Inset);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
+            bar = go.AddComponent<Image>();
+            bar.sprite = white;
+            bar.type = Image.Type.Filled;
+            bar.fillMethod = Image.FillMethod.Vertical;
+            bar.fillOrigin = (int)Image.OriginVertical.Bottom;
+            bar.raycastTarget = false;
+            bar.enabled = false;
+        }
+
+        public static void Release()
+        {
+            if (bar != null) Object.Destroy(bar.gameObject);
+            if (white != null) Object.Destroy(white);
+            if (whiteTexture != null) Object.Destroy(whiteTexture);
+            bar = null;
+            white = null;
+            whiteTexture = null;
         }
     }
 

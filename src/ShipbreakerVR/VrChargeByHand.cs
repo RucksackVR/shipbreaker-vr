@@ -50,6 +50,7 @@ namespace ShipbreakerVR
         private const float Drift = 0.1f;
         private const float TurnDrift = 60f;
         private const float MostThrow = 8f;
+        private static int throwLogs;
         private const string MeshName = "SM_Props_Demo_Charge";
 
         private static readonly AccessTools.FieldRef<DemoChargeController, DemoChargeState> State =
@@ -304,9 +305,13 @@ namespace ShipbreakerVR
             launch = player != null ? player.velocity : Vector3.zero;
             if (VrClimb.LetGoMotion(VrHand.GameToolHand.Input, Drift * scale, TurnDrift, out var speed, out _))
             {
-                var thrown = Vector3.ClampMagnitude(speed, MostThrow * scale);
+                var thrown = Vector3.ClampMagnitude(VrClimb.AimAssist(speed), MostThrow * scale);
                 launch += thrown;
                 VrRecoil.Throw(player, ChargeMass, thrown, "a demo charge");
+                // The hand's fastest moment as a thrown part takes it (VrClimb.Throw), to compare: the charges keep
+                // the average while their throw works well (Raik, 2026-12-09, a frisbee throw).
+                if (throwLogs++ < 40 && VrClimb.PeakLetGo(VrHand.GameToolHand.Input, out var peak, out var ago))
+                    Plugin.Log.LogInfo($"Throw: a demo charge at {thrown.magnitude:0.00} m/s by the 60 ms average; the hand's fastest {peak.magnitude:0.00} m/s {ago * 1000f:0} ms before, {Vector3.Angle(speed, peak):0}° off the average");
             }
             launchUntil = Time.unscaledTime + 2f;
             from = throwFrame;

@@ -219,6 +219,9 @@ namespace ShipbreakerVR
         public static bool Brakes(Rigidbody body, GrabController grab, GrapplingHook grapple, float charge)
         {
             if (!On || body == null) return false;
+            // On the magnetic boots the body goes as they set it (floor, pull, walking): no braking against them, nor
+            // fuel for it (review of 0.35.0).
+            if (VrMagBoots.Attached) return false;
             if (VrControls.Holding || Reeling(grapple))
             {
                 drivenAt = Time.time;
