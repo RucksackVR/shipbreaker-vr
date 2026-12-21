@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace ShipbreakerVR
 {
     // The mod's texts in more languages than English and German (Raik, 2026-12-21: French, Italian, Spanish and Simplified
-    // Chinese, in the game by its own language setting; more later). The texts stay written in the code as English and
+    // Chinese, then Brazilian Portuguese as the game has it, in the game by its own language setting; more later). The texts stay written in the code as English and
     // German (VrOptions.L); for every other language a file Lang/<code>.txt in the DLL holds one line per English text:
     // the English text, a tab, its translation, with line breaks as \n. The code is the game's own language code
     // (LynxGameUserOptions.Language: de, en, es, fr, it, pt, ru, tw, zh). A language without a file, or a text without
@@ -18,7 +18,7 @@ namespace ShipbreakerVR
     {
         static Lang() => VrSession.OnUnload("languages", Clear);
 
-        public static readonly string[] Codes = { "fr", "it", "es", "zh" };
+        public static readonly string[] Codes = { "fr", "it", "es", "zh", "pt" };
 
         private sealed class Table
         {

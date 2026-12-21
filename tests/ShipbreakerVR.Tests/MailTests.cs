@@ -13,10 +13,12 @@ namespace ShipbreakerVR.Tests
         [InlineData("KiKnoten-Abmahnung-it.txt")]
         [InlineData("KiKnoten-Abmahnung-es.txt")]
         [InlineData("KiKnoten-Abmahnung-zh.txt")]
+        [InlineData("KiKnoten-Abmahnung-pt.txt")]
         [InlineData("Moral-Mitteilung-fr.txt")]
         [InlineData("Moral-Mitteilung-it.txt")]
         [InlineData("Moral-Mitteilung-es.txt")]
         [InlineData("Moral-Mitteilung-zh.txt")]
+        [InlineData("Moral-Mitteilung-pt.txt")]
         public void EveryMailTextIsInTheDllWithSenderSubjectAndBody(string file)
         {
             using (var stream = typeof(VrModMail).Assembly.GetManifestResourceStream("Mails/" + file))

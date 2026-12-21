@@ -382,7 +382,7 @@ namespace ShipbreakerVR
             };
         }
 
-        // Texts follow the game's language: German as written here, French, Italian, Spanish and Simplified Chinese from
+        // Texts follow the game's language: German as written here, French, Italian, Spanish, Simplified Chinese and Portuguese from
         // the mod's language files (Lang), otherwise English.
         public static string L(string english, string german)
         {

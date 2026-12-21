@@ -2714,10 +2714,15 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
-## Languages: French, Italian, Spanish, Simplified Chinese (0.35.1, 2026-12-21)
+## Languages: French, Italian, Spanish, Simplified Chinese, Portuguese (0.35.1, 2026-12-21)
 
 Raik (by way of the launcher's session): the mod's texts also in French, Italian and Simplified Chinese, then Spanish;
-the language by the game's own setting; Russian not for now. The launcher does the same on its side.
+the language by the game's own setting; Russian not for now. The launcher does the same on its side. Then Portuguese
+(Raik has Portuguese friends): the game's `pt` is Brazilian (você, tela, Controles), so the mod's is too; the game's
+terms from its LocDB (Gancho, Cortador, Cargas Demo, Fornalha, Escâner, F3-RR4O for the Stinger, Serralhaço).
+- Checked by a back-translation of every text to English (Google Translate's free web endpoint): nothing left out; fixed
+  fr "Pas de rotation" (reads as "no turning"), es "rayo" (also "lightning") → "haz", pt "travar" (also "crash") →
+  "engasgar". Zh "面罩" for the visor kept (usual for a helmet visor).
 
 - The texts stay in the code as English and German (`VrOptions.L`, the settings' hints, the list names). For the other
   languages `Lang` reads `Lang/<code>.txt` from the DLL: per line the English text, a tab, the translation (`\n` for line
