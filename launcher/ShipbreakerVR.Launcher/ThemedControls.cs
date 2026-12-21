@@ -583,6 +583,15 @@ namespace ShipbreakerVR.Launcher
     // The dark look for the language menu: the window's colours, a yellow bar and yellow text on the language in use.
     internal sealed class DarkMenuRenderer : ToolStripRenderer
     {
+        // The Tag of an item in small grey print under the list (a note, not a choice).
+        public const string Note = "note";
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            var y = e.Item.Height / 2;
+            using (var pen = new Pen(Theme.PanelBorder)) e.Graphics.DrawLine(pen, 8, y, e.Item.Width - 8, y);
+        }
+
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
             using (var back = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(back, e.AffectedBounds);
@@ -611,7 +620,8 @@ namespace ShipbreakerVR.Launcher
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = e.Item is ToolStripMenuItem item && item.Checked ? Theme.Accent : Theme.Text;
+            if (Equals(e.Item.Tag, Note)) e.TextColor = e.Item.Selected ? Theme.Accent : Theme.Muted;
+            else e.TextColor = e.Item is ToolStripMenuItem item && item.Checked ? Theme.Accent : Theme.Text;
             base.OnRenderItemText(e);
         }
     }

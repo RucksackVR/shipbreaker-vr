@@ -1093,6 +1093,13 @@ namespace ShipbreakerVR.Launcher
                 "有什么新内容？",
                 "Novedades",
             },
+            ["Español, Français, Italiano and 简体中文 are machine-translated.\nFound a mistake? Please report it here (GitHub)."] = new[]
+            {
+                "Español, Français, Italiano et 简体中文 sont traduits automatiquement.\nVous avez trouvé une erreur ? Merci de la signaler ici (GitHub).",
+                "Español, Français, Italiano e 简体中文 sono tradotti automaticamente.\nHai trovato un errore? Segnalalo qui (GitHub).",
+                "Español、Français、Italiano 和简体中文均为机器翻译。\n发现错误？请在此反馈（GitHub）。",
+                "Español, Français, Italiano y 简体中文 están traducidos automáticamente.\n¿Has encontrado un error? Avísanos aquí (GitHub).",
+            },
         };
     }
 }
