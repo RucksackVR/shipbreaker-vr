@@ -241,6 +241,9 @@ message in the station's inbox after the tutorial shift.
 
 ## Settings
 
+The VR options follow the game's language: English, German, French, Italian, Spanish and Simplified Chinese (the last
+four machine-translated; corrections welcome). Other languages show English.
+
 Choose **VR options** in the main menu or the pause menu, right above **Options**. The settings are in four tabs,
 **Comfort**, **Gameplay**, **Physics** and **Graphics**, and every row explains itself when you select it. Changes apply
 right away. In VR you point at the options with either controller: the **trigger** (or **A** with the right hand) presses

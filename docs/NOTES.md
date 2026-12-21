@@ -2714,6 +2714,29 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Languages: French, Italian, Spanish, Simplified Chinese (0.35.1, 2026-12-21)
+
+Raik (by way of the launcher's session): the mod's texts also in French, Italian and Simplified Chinese, then Spanish;
+the language by the game's own setting; Russian not for now. The launcher does the same on its side.
+
+- The texts stay in the code as English and German (`VrOptions.L`, the settings' hints, the list names). For the other
+  languages `Lang` reads `Lang/<code>.txt` from the DLL: per line the English text, a tab, the translation (`\n` for line
+  breaks). The code is the first two letters of `LynxGameUserOptions.Language` (the game's LocDB folders: de, en, es,
+  fr, it, pt, ru, tw, zh). No file or no line: English. Texts with values (`{0}`) are matched as patterns. The mails:
+  `Mails/<name>-<code>.txt` beside the German and English ones.
+- 260 texts. `tools/lang-texts.py <code>` lists what a file lacks; a new language is a file and its code in
+  `Lang.Codes`. Tested: every file has every text with the same placeholders.
+- The game's terms from its LocDB (Grapple: Grappin, Morsa, Gancho, 抓钩枪; Stinger: Scalpel, AK-UL30, Cercenador, 精切器;
+  Cutter: Découpeur, Incisore, Cortador, 切割器; ...); "mod" as the launcher has it (le mod, la mod, el mod, 模组).
+- The hints of list settings show only the part of the choice set (`OptionHint`): a choice is found by its name and a
+  colon, now also with a space before it (French) or a full-width one (Chinese), after any mark that is no letter.
+- The fonts: the game does not change fonts per language (`LocalizedTextMeshProUGUI` only sets the text); its fonts
+  carry fallbacks for Chinese, and the rows are copies of the game's with its fonts, the mod's own texts take the same
+  font. Not yet seen in the game with Chinese.
+- Changed the game's language while the options screen has been built: the mod's rows keep the old language until the
+  next scene (the rows are built once per options screen).
+- Machine-made; to be read through by native speakers.
+
 ## Code review of 0.35.0 (2026-12-19)
 
 The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four things, all fixed:

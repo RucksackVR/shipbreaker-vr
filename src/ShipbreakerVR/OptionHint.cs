@@ -22,16 +22,31 @@ namespace ShipbreakerVR
             return hint.Substring(from, to - from).Trim();
         }
 
-        // Where a choice's part begins: its name and a colon, at the start or after a blank.
-        // A name with an addition in brackets ("VTOL (trigger)") is told of by its first part ("VTOL:").
+        // Where a choice's part begins: its name and a colon, at the start or after a blank (in Chinese a full-width colon
+        // after a full stop or another mark). A name with an addition in brackets ("VTOL (trigger)") is told of by its
+        // first part ("VTOL:").
         private static int Mark(string hint, string name)
         {
+            // French sets a space before the colon.
+            foreach (var colon in new[] { ":", " :", "\u00A0:", "\uFF1A" })
+            {
+                var at = Mark(hint, name, colon);
+                if (at >= 0) return at;
+            }
+            return -1;
+        }
+
+        private static int Mark(string hint, string name, string colon)
+        {
             if (string.IsNullOrEmpty(name)) return -1;
-            var bracket = name.IndexOf(" (", System.StringComparison.Ordinal);
-            if (bracket > 0 && hint.IndexOf(name + ":", System.StringComparison.Ordinal) < 0) name = name.Substring(0, bracket);
-            var mark = name + ":";
+            foreach (var bracket in new[] { " (", "（", "(" })
+            {
+                var cut = name.IndexOf(bracket, System.StringComparison.Ordinal);
+                if (cut > 0 && hint.IndexOf(name + colon, System.StringComparison.Ordinal) < 0) { name = name.Substring(0, cut); break; }
+            }
+            var mark = name + colon;
             var at = hint.IndexOf(mark, System.StringComparison.Ordinal);
-            while (at > 0 && hint[at - 1] != ' ') at = hint.IndexOf(mark, at + 1, System.StringComparison.Ordinal);
+            while (at > 0 && char.IsLetterOrDigit(hint[at - 1])) at = hint.IndexOf(mark, at + 1, System.StringComparison.Ordinal);
             return at;
         }
     }

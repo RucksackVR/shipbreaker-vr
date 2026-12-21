@@ -54,6 +54,9 @@ namespace ShipbreakerVR
         private readonly Func<ConfigEntry<int>> state;
         private readonly Func<ConfigEntry<long>> readAt;
         private readonly Dictionary<string, (string De, string En)> texts = new Dictionary<string, (string De, string En)>();
+        // The mail's text file, and its texts in the other languages (Mails\<file>-<code>.txt), read when first asked.
+        private string file;
+        private readonly Dictionary<string, (string Sender, string Subject, string Body)?> other = new Dictionary<string, (string, string, string)?>();
         private NarrativeMessageAsset message;
 
         private string Sender => prefix + "SENDER";
@@ -84,6 +87,7 @@ namespace ShipbreakerVR
         public VrModMail(string prefix, string guid, string name, Func<ConfigEntry<int>> state, Func<ConfigEntry<long>> readAt, string file)
             : this(prefix, guid, name, state, readAt, default, default, default)
         {
+            this.file = file;
             var de = Load(file + "-Deutsch.txt");
             var en = Load(file + "-English.txt");
             texts[Sender] = (de.Sender, en.Sender);
@@ -91,13 +95,13 @@ namespace ShipbreakerVR
             texts[Body] = (de.Body, en.Body);
         }
 
-        private static (string Sender, string Subject, string Body) Load(string file)
+        private static (string Sender, string Subject, string Body) Load(string file, bool optional = false)
         {
             using (var stream = typeof(VrModMail).Assembly.GetManifestResourceStream("Mails/" + file))
             {
                 if (stream == null)
                 {
-                    Plugin.Log.LogError($"Mod mail: text '{file}' is not in the DLL");
+                    if (!optional) Plugin.Log.LogError($"Mod mail: text '{file}' is not in the DLL");
                     return ("LYNX", "?", "?");
                 }
                 using (var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8))
@@ -113,6 +117,21 @@ namespace ShipbreakerVR
             while (start < lines.Length && lines[start].Trim().Length == 0) start++;
             var body = start < lines.Length ? string.Join("\n", lines, start, lines.Length - start).TrimEnd() : "";
             return (After(0), After(1), body);
+        }
+
+        // The sender, subject or body in another language, from its own file; null without one.
+        private string Other(string id, string code)
+        {
+            if (file == null || (id != Sender && id != Subject && id != Body)) return null;
+            if (!other.TryGetValue(code, out var texts))
+            {
+                var name = file + "-" + code + ".txt";
+                var has = typeof(VrModMail).Assembly.GetManifestResourceInfo("Mails/" + name) != null;
+                texts = has ? Load(name, true) : ((string, string, string)?)null;
+                other[code] = texts;
+            }
+            if (texts == null) return null;
+            return id == Sender ? texts.Value.Sender : id == Subject ? texts.Value.Subject : texts.Value.Body;
         }
 
         // A text of its own besides the message's, such as a name in a list.
@@ -191,8 +210,8 @@ namespace ShipbreakerVR
             foreach (var mail in All)
             {
                 if (!mail.texts.TryGetValue(id, out var both)) continue;
-                var german = (LynxGameUserOptions.Language ?? "").StartsWith("de", StringComparison.OrdinalIgnoreCase);
-                text = german ? both.De : both.En;
+                var code = VrOptions.Code;
+                text = code == "de" ? both.De : code == "en" ? both.En : mail.Other(id, code) ?? Lang.Of(both.En, code) ?? both.En;
                 return true;
             }
             return false;

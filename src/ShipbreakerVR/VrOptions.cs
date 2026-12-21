@@ -382,12 +382,35 @@ namespace ShipbreakerVR
             };
         }
 
-        // Texts follow the game's language: German, otherwise English.
-        public static string L(string english, string german) => German ? german : english;
+        // Texts follow the game's language: German as written here, French, Italian, Spanish and Simplified Chinese from
+        // the mod's language files (Lang), otherwise English.
+        public static string L(string english, string german)
+        {
+            var code = Code;
+            if (code == "de") return german;
+            if (code == "en" || code.Length == 0) return english;
+            return Lang.Of(english, code) ?? english;
+        }
 
-        public static string[] L(string[] english, string[] german) => German ? german : english;
+        public static string[] L(string[] english, string[] german)
+        {
+            var code = Code;
+            if (code == "de") return german;
+            if (code == "en" || code.Length == 0 || english == null) return english;
+            var shown = new string[english.Length];
+            for (var i = 0; i < english.Length; i++) shown[i] = Lang.Of(english[i], code) ?? english[i];
+            return shown;
+        }
 
-        private static bool German => (LynxGameUserOptions.Language ?? "").StartsWith("de", StringComparison.OrdinalIgnoreCase);
+        // The game's language as its two letters ("de", "fr", "zh"; Traditional Chinese is "tw").
+        public static string Code
+        {
+            get
+            {
+                var language = LynxGameUserOptions.Language ?? "";
+                return language.Length >= 2 ? language.Substring(0, 2).ToLowerInvariant() : "";
+            }
+        }
 
         public static string HintFor(OptionEntry entry) => entry != null && Rows.TryGetValue(entry, out var row) ? row.Hint : null;
 
