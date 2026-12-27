@@ -38,7 +38,7 @@ namespace ShipbreakerVR
             foreach (var data in Gone) Changed.Remove(data);
             var near = Near * VrCamera.WorldScale;
             var added = 0;
-            foreach (var data in Object.FindObjectsOfType<HDAdditionalLightData>())
+            foreach (var data in VrSceneParts.Lights())
             {
                 if (Changed.ContainsKey(data)) continue;
                 var light = data.GetComponent<Light>();
