@@ -2714,6 +2714,22 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
+
+Raik: like the ambient light of TVs (Philips Ambilight, Hyperion), which casts the picture coarsely onto the wall; to
+90 degrees to every side; if it looks good it stays. A star sky behind the video is the next variant to try.
+`VrVideoAmbient`, `Anzeige/FlugvideoUmgebung` (Aus / Umgebungslicht, default Umgebungslicht):
+- The picture: the largest active RawImage under `PRF_CinematicIntroCanvas`, else the whole UI texture (log line
+  "Video ambient light: takes its colours from ..."). Once a frame it is halved again and again (`cmd.Blit` into
+  half-size textures, so each texel averages its part) down to 16x9, then eased into a second 16x9 texture
+  (UI/Default with alpha 1 - e^(-6 dt), an exponential average as Hyperion smooths its LEDs).
+- A half sphere round the eyes (where they were when the video was placed, the video's facing), 1.4 times as far as the
+  video, 48x48 cells over ±90 degrees each way. Each point samples the eased picture at the video's edge nearest to it
+  (its direction projected onto the video's plane and clamped to the video), so it takes the colour of that edge strip
+  as Ambilight does. The light fades over 70 degrees past the edge (smoothstep, squared), the room under it darkens up
+  to 75 percent, and both fade out towards the rim (z under 0.35), so no edge shows at 90 degrees.
+- Drawn in VrUi.Draw before the video, without depth test, only while `VrContractDesk.FlightShown`.
+
 ## View jump while the grapple holds a heavy part (0.35.1, 2026-12-27)
 
 Found by the body traces of 2026-12-08 (`VrBodyTrace`, 'Body stall:'): twice, holding 19.5 t and 30 t with the grapple,

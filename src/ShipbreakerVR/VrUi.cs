@@ -77,6 +77,11 @@ namespace ShipbreakerVR
 
         // Pose and size of the quad in the world for the current frame.
         private Matrix4x4 screenMatrix;
+        // While the flight video shows: where the eyes were when it was placed, its facing and distance (VrVideoAmbient).
+        private bool videoPlaced, videoWasShown;
+        private Vector3 videoEye;
+        private Quaternion videoTurn;
+        private float videoDistance;
 
         // On a monitor in the Hab (VrHab.Monitor) the canvas gets a screen look, so it sits in the room like the game's
         // own screens: a little dimmer and cooler, fine scan lines, edges falling off towards the frame, a faint
@@ -445,8 +450,13 @@ namespace ShipbreakerVR
                 var at = menuPosition - forward + lowered * Vector3.forward * VrSettings.MenuDistance.Value;
                 w *= VideoSize;
                 screenMatrix = Matrix4x4.TRS(rig.TransformPoint(at), rig.rotation * lowered, new Vector3(w, w / aspect, 1f));
+                videoEye = rig.TransformPoint(menuPosition - forward);
+                videoTurn = rig.rotation * lowered;
+                videoDistance = (rig.TransformPoint(at) - videoEye).magnitude;
+                videoPlaced = true;
                 return;
             }
+            videoPlaced = false;
             screenMatrix = Matrix4x4.TRS(rig.TransformPoint(menuPosition), rig.rotation * menuRotation, new Vector3(w, w / aspect, 1f));
         }
 
@@ -494,6 +504,15 @@ namespace ShipbreakerVR
                 // Only here, after the last head pose update before rendering, so the display doesn't lag.
                 UpdatePlacement();
                 RenderUi(context);
+                var flight = menuMode && videoPlaced && VrContractDesk.FlightShown;
+                if (flight && !videoWasShown) VrVideoAmbient.Reset();
+                videoWasShown = flight;
+                if (flight)
+                {
+                    VrVideoAmbient.Update(cmd, VrContractDesk.Flight, texture);
+                    renderContext.ExecuteCommandBuffer(cmd);
+                    cmd.Clear();
+                }
             }
 
             var eye = GetEye(context.hdCamera, out var view, out var proj);
@@ -513,6 +532,13 @@ namespace ShipbreakerVR
             var look = onMonitor && !largeScreen && VrSettings.MonitorLook.Value && shadeMaterial != null;
             if (look) cmd.DrawMesh(quad, glowMatrix, glowMaterial, 0, 0);
             // The grapple's target display takes its part of the visor to the laser's point (VrGrappleReticle).
+            // The light round the flight video, under it.
+            if (menuMode && videoPlaced && videoWasShown && videoDistance > 1e-3f)
+            {
+                var halfX = ((Vector3)screenMatrix.GetColumn(0)).magnitude * 0.5f / videoDistance;
+                var halfY = ((Vector3)screenMatrix.GetColumn(1)).magnitude * 0.5f / videoDistance;
+                VrVideoAmbient.Draw(cmd, videoEye, videoTurn, videoDistance, halfX, halfY);
+            }
             var bend = menuMode ? 0f : HudBend;
             var visorMesh = menuMode ? null : VrGrappleReticle.Visor(screenMatrix, vr.transform.position, quadFlipped, bend);
             cmd.DrawMesh(visorMesh != null ? visorMesh : bend > 0f ? BentVisor(bend) : quad, screenMatrix, material, 0, 0);

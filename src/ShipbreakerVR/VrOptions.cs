@@ -309,6 +309,7 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Menu distance (m)", "Menüabstand (m)"), Entry = VrSettings.MenuDistance, Late = true, Format = "0.0" },
                 new SliderRow { Label = L("Menu width (m)", "Menübreite (m)"), Entry = VrSettings.MenuWidth, Late = true, Format = "0.0" },
                 EnumRow(L("Immersive computer screens", "Immersive Computerscreens"), VrSettings.ImmersiveScreens),
+                EnumRow(L("Round the flight video", "Um das Flugvideo"), VrSettings.VideoSurround),
                 Header(L("Gameplay", "Gameplay")),
                 PresetOf(GameplayPreset()),
                 Sub(L("Tools", "Werkzeuge")),

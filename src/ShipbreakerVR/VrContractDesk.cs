@@ -259,6 +259,8 @@ namespace ShipbreakerVR
         internal static bool ApartmentShown => room3D != null && room3D.activeInHierarchy;
         internal static float FadeDarkness => Darkness(fadeScreen);
         internal static bool FlightShown => Visible(flight);
+        // The flight video's canvas, for the light round it (VrVideoAmbient).
+        internal static Transform Flight => flight;
 
         // While a new career starts in the front end: the apartment or the flight video is there. VrRadio waits with
         // reading its model until then (2.7 MB of texture at once), for the black after the desk or the loading screen.
