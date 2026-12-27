@@ -260,3 +260,9 @@ Grapple: right hip	抓钩枪：右髋
 Straighten up	扶正
 AI Node	AI 节点
 Employee #[NOT FOUND]	员工编号 #[未找到]
+Grip force to hold (Index)	抓握所需力度（Index）
+Finger sensors (Touch Pro/Plus, restart)	手指传感器（Touch Pro/Plus，需重启）
+Own controller profiles (Index, Steam Frame, restart)	专用手柄配置（Index、Steam Frame，需重启）
+Experimental. Meta controllers also tell of a thumb on the thumb rest (the free space beside the buttons), so the hand's thumb stays down there. Touch Pro and Touch Plus are read through their own profiles, with the sensors for how far the index finger is bent and whether finger and thumb are near, if your runtime knows them (Virtual Desktop does not). Takes effect after restarting the game.	实验性。Meta 手柄也会报告拇指放在拇指托（按钮旁的空白处）上，此时手的拇指保持放下。如果你的运行时支持，Touch Pro 和 Touch Plus 会通过各自的配置读取，包括食指弯曲程度以及手指和拇指是否靠近的传感器（Virtual Desktop 不支持）。重启游戏后生效。
+Valve Index and Steam Frame controllers use profiles of their own, with all their buttons; on the Index holding on needs a squeeze, a hand only lying on the grip no longer holds. Off: SteamVR translates them to the Oculus Touch mapping. Takes effect after restarting the game.	Valve Index 和 Steam Frame 手柄使用各自的专用配置，包含全部按键；在 Index 上需要用力握紧才能抓住，手只是搭在握把上不再算抓住。关：SteamVR 将它们转换为 Oculus Touch 的按键映射。重启游戏后生效。
+Only Valve Index controllers: how hard you squeeze the grip to hold on, 0.05 a light squeeze, 0.7 a firm one. A hand only lying on the grip never holds.	仅限 Valve Index 手柄：需要多用力握紧握把才能抓住，0.05 为轻握，0.7 为用力握。手只是搭在握把上永远不算抓住。

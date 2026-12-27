@@ -2714,6 +2714,36 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Controllers: Valve Index, Steam Frame, PlayStation VR2 (0.35.1, 2026-12-27)
+
+Raik: build the controllers for Index, Steam Frame and PSVR2, after the makers' documentation and other projects. The
+occasion: a player with a Bigscreen Beyond and Index controllers grabbed walls now and then while working switches,
+with damage to the suit.
+- Brought over first: `VrControllerProfiles` from feature/handgesten-sensoren (Touch Pro/Plus/Touch with the thumb rest
+  behind Experimente/FingerSensoren). The profiles now share `VrOwnProfile` (actions with Unity's usage names, offered
+  only if the runtime has the extension).
+- **Index** (`VrIndexProfile`, core profile): everything Unity's ValveIndexControllerProfile has, plus `GripForce` on
+  `/input/squeeze/force`, and GripButton bound to the force. Unity's own binds GripButton to `squeeze/value`, and over
+  SteamVR's Touch translation the grip is that value too: the fingers' wrap round the handle, high with a hand only
+  resting on it (Blender T93509, an Unreal forum thread and other projects report the same). Holding now goes as
+  SteamVR's grab mode reads it (xrizer's account): one scale, the wrap 0 to 1 and above it 1 + force; it takes hold at
+  `Steuerung/IndexGriffkraft` (0.25, from 0.05 to 0.7) and lets go below 0.05 or half the setting (`VrInput.IndexHolds`).
+  Comparable values: NomaiVR force 0.3/0.1, KHARVOX 0.7/0.55, hello_xr 0.9. Only a hand whose force has once been above
+  0 counts by force (`ForceSensed`), so a dead sensor leaves the old rule. The plugin's own Index profile is switched off.
+- **Steam Frame** (`VrSteamFrameProfile`, `XR_VALVE_frame_controller_interaction`,
+  `/interaction_profiles/valve/frame_controller_valve`): Valve's own extension, not in the Khronos registry; documented
+  on partner.steamgames.com (steamframe/input) and in Valve's Unity package (com.valvesoftware.openxr.utils, BSD-3, needs
+  plugin 1.16; only the paths are taken). Right hand a/b/x/y and menu, left hand a d-pad and view; no grip force, the grip
+  holds by its value. The buttons as SteamVR lays Touch onto the Frame: primary = a and dpad_down, secondary = b, x, y and
+  the other three d-pad buttons. The shoulder button is left out: Valve renamed `bumper` to `shoulder` (package 1.0.9),
+  and one path a runtime does not know turns down the whole profile (xrSuggestInteractionProfileBindings).
+- **PlayStation VR2 Sense**: no OpenXR profile exists; SteamVR offers it as Oculus Touch (compatibility mode, L1/R1 the
+  grip, the left menu button on the right Options). Nothing to bind. `VrControllerInfo` reads the system's name
+  (xrGetSystemProperties: 'SteamVR/OpenXR : playstation_vr2', lighthouse, oculus, cv for the Frame) and the profile each
+  hand got (GetCurrentInteractionProfile) for the log ("Input: the left controller is ... through ... on ...").
+- `Steuerung/EigeneControllerProfile` (on) switches Index and Frame profiles off again (SteamVR's Touch translation),
+  replacing Experimente/IndexProfil. Untested on all three: Raik has only a Quest; the Quest's profiles are unchanged.
+
 ## Languages: French, Italian, Spanish, Simplified Chinese, Portuguese (0.35.1, 2026-12-21)
 
 Raik (by way of the launcher's session): the mod's texts also in French, Italian and Simplified Chinese, then Spanish;

@@ -25,6 +25,22 @@ namespace ShipbreakerVR
         // The thumb rest's touch sensor, where a controller and the plugin have it (the buttons' and the stick's are
         // CommonUsages).
         public static readonly InputFeatureUsage<bool> ThumbrestTouch = new InputFeatureUsage<bool>("ThumbrestTouch");
+        // The grip's force sensor of the Valve Index (VrIndexProfile); its GripValue is the fingers' wrap round the handle.
+        public static readonly InputFeatureUsage<float> GripForceUsage = new InputFeatureUsage<float>("GripForce");
+        // With a force sensor the grip lets go below this force (or with the fingers opening, see IndexHolds).
+        private const float ForceLetGo = 0.05f;
+
+        // Whether a hand holds by its grip's force (Index controllers through our profile), not by its value.
+        public static bool ForceGrip => Left.ForceSensed || Right.ForceSensed;
+
+        // The Index's grip, as SteamVR's grab mode reads it (xrizer's account of it): one scale, the wrap from 0 to 1 and
+        // above that 1 plus the force, so a hand only resting on the handle (a high wrap, no force) never holds. It takes
+        // hold at the force set (VrSettings.IndexGripForce) and lets go below ForceLetGo, or once the fingers open.
+        internal static bool IndexHolds(float wrap, float force, bool held, float holdAt)
+        {
+            var scale = force > 0f ? 1f + force : wrap;
+            return scale >= (held ? 1f + Mathf.Min(ForceLetGo, holdAt * 0.5f) : 1f + holdAt);
+        }
         // A stick moved this far has a thumb on it, whatever its sensor tells.
         private const float ThumbOnStick = 0.2f;
         // A trigger pulled this far has a finger on it, whatever its sensor tells; and a finger is off only after this
@@ -137,6 +153,10 @@ namespace ShipbreakerVR
             private bool thumbDead;
             public bool ThumbOff => Valid && ThumbSensed && Time.unscaledTime - thumbTouchedAt > ThumbOffAfter;
             public float GripValue;
+            // The grip's force (Index), and whether this hand has told of one: a sensor that never gives more than 0 is
+            // not trusted, the grip holds by its value then as on every other controller.
+            public float GripForce;
+            public bool ForceSensed;
             public Vector2 Stick;
             public Button Trigger;
             public Button Grip;
@@ -363,7 +383,7 @@ namespace ShipbreakerVR
                 Valid = VrXr.IsRunning && Get();
                 Tracked = Valid && (!Device.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) || tracked)
                     && Device.TryGetFeatureValue(CommonUsages.devicePosition, out _);
-                TriggerValue = GripValue = 0f;
+                TriggerValue = GripValue = GripForce = 0f;
                 Stick = Vector2.zero;
                 bool primary = false, secondary = false, stickClick = false;
                 if (Valid)
@@ -432,6 +452,11 @@ namespace ShipbreakerVR
                     if (touched || TriggerValue > FingerOnTrigger) indexTouchedAt = Time.unscaledTime;
                     if (TriggerValue > FingerOnTrigger) pulledAt = Time.unscaledTime;
                     Device.TryGetFeatureValue(CommonUsages.grip, out GripValue);
+                    if (Device.TryGetFeatureValue(GripForceUsage, out GripForce) && GripForce > 0f && !ForceSensed)
+                    {
+                        ForceSensed = true;
+                        Plugin.Log?.LogInfo($"Input: the {Name} controller's grip tells its force (Index): it holds by a squeeze of {VrSettings.IndexGripForce?.Value ?? 0.25f:0.00}, not by the fingers lying on it");
+                    }
                     Device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Stick);
                     Device.TryGetFeatureValue(CommonUsages.primaryButton, out primary);
                     Device.TryGetFeatureValue(CommonUsages.secondaryButton, out secondary);
@@ -439,7 +464,8 @@ namespace ShipbreakerVR
                     ReadThumb(primary || secondary || stickClick, Stick.magnitude > ThumbOnStick);
                 }
                 Trigger.Set(TriggerValue >= (Trigger.Down ? ReleaseAt : PressAt));
-                Grip.Set(GripValue >= (Grip.Down ? ReleaseAt : PressAt));
+                Grip.Set(ForceSensed ? IndexHolds(GripValue, GripForce, Grip.Down, VrSettings.IndexGripForce?.Value ?? 0.25f)
+                    : GripValue >= (Grip.Down ? ReleaseAt : PressAt));
                 Primary.Set(primary);
                 Secondary.Set(secondary);
                 StickClick.Set(stickClick);

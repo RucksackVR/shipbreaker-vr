@@ -205,7 +205,7 @@ namespace ShipbreakerVR
             if (openXr != null && VrSettings.MultiPass.Value) openXr.renderMode = OpenXRSettings.RenderMode.MultiPass;
             Plugin.Log.LogInfo($"XR settings loaded, OpenXR render mode: {openXr?.renderMode}");
             if (openXr != null) EnableControllerProfile(openXr);
-            // Touch Plus, Touch Pro and Index, each behind its switch (VrControllerProfiles).
+            // Touch Plus, Touch Pro, Index and Steam Frame, each behind its switch, and what the system is (VrControllerProfiles).
             if (openXr != null) VrControllerProfiles.Add(openXr);
             if (openXr != null) AddAlternateEyesFeature(openXr);
             if (openXr != null && VrSettings.TestMode.Value) AddFeature<VrTestFeature>(openXr, "ShipbreakerVR Test Input");

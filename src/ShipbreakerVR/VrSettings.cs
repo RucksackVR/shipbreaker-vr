@@ -61,7 +61,8 @@ namespace ShipbreakerVR
         public static ConfigEntry<float> WalkSpeed;
         public static ConfigEntry<float> BodyHeight;
         public static ConfigEntry<bool> FingerSensors;
-        public static ConfigEntry<bool> IndexProfile;
+        public static ConfigEntry<bool> OwnProfiles;
+        public static ConfigEntry<float> IndexGripForce;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -503,14 +504,23 @@ namespace ShipbreakerVR
                 ("Only used if your headset does not report where the floor is. Your real height in centimeters: the suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor when your hands reach the real one.",
                     "Wird nur gebraucht, wenn dein Headset den Boden nicht meldet. Deine echte Körpergröße in Zentimetern: Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
                 range: Between(140f, 210f));
-            // Handover of 2026-12-10 (hand gestures): the profiles of Touch Pro and Touch Plus with their finger sensors, and
-            // the plugin's own Index profile (VrControllerProfiles). Both only at VR's start: they take effect after a restart.
+            // Handover of 2026-12-10 (hand gestures): the profiles of Touch Pro and Touch Plus with their finger sensors
+            // (VrControllerProfiles). Only at VR's start: it takes effect after a restart.
             FingerSensors = Bind("Experimente", "FingerSensoren", false,
                 ("Experimental. Meta controllers also tell of a thumb on the thumb rest (the free space beside the buttons), so the hand's thumb stays down there. Touch Pro and Touch Plus are read through their own profiles, with the sensors for how far the index finger is bent and whether finger and thumb are near, if your runtime knows them (Virtual Desktop does not). Takes effect after restarting the game.",
                     "Experimentell. Meta-Controller melden auch einen Daumen auf der Daumenablage (der freien Fläche neben den Knöpfen), dort bleibt der Daumen der Hand dann unten. Touch Pro und Touch Plus werden über ihre eigenen Profile gelesen, mit den Sensoren dafür, wie weit der Zeigefinger gebeugt ist und ob Finger und Daumen in der Nähe sind, wenn deine Laufzeit sie kennt (Virtual Desktop nicht). Wirkt nach einem Neustart des Spiels."));
-            IndexProfile = Bind("Experimente", "IndexProfil", false,
-                ("Experimental and untested. Valve Index controllers use their own profile instead of the Oculus Touch mapping SteamVR translates them to. Takes effect after restarting the game.",
-                    "Experimentell und ungetestet. Valve-Index-Controller nutzen ihr eigenes Profil statt der Oculus-Touch-Belegung, auf die SteamVR sie übersetzt. Wirkt nach einem Neustart des Spiels."));
+            // Raik (2026-12-27): profiles of our own for the Valve Index and the Steam Frame controllers (VrControllerProfiles),
+            // on by default; off, SteamVR translates both to the Oculus Touch mapping as before. Only at VR's start.
+            OwnProfiles = Bind("Steuerung", "EigeneControllerProfile", true,
+                ("Valve Index and Steam Frame controllers use profiles of their own, with all their buttons; on the Index holding on needs a squeeze, a hand only lying on the grip no longer holds. Off: SteamVR translates them to the Oculus Touch mapping. Takes effect after restarting the game.",
+                    "Valve-Index- und Steam-Frame-Controller nutzen eigene Profile mit allen ihren Tasten; beim Index braucht Festhalten einen Druck, eine nur aufliegende Hand hält nicht mehr fest. Aus: SteamVR übersetzt sie auf die Oculus-Touch-Belegung. Wirkt nach einem Neustart des Spiels."));
+            // A player with Index controllers grabbed walls while working switches (Reddit, December 2026): the grip's value
+            // is the fingers wrapped round the handle, high already with a hand resting on it. Holding on counts by the
+            // grip's force sensor instead (VrInput.IndexHolds), as other games bind the Index (SteamVR's grab mode, NomaiVR).
+            IndexGripForce = Bind("Steuerung", "IndexGriffkraft", 0.25f,
+                ("Only Valve Index controllers: how hard you squeeze the grip to hold on, 0.05 a light squeeze, 0.7 a firm one. A hand only lying on the grip never holds.",
+                    "Nur Valve-Index-Controller: wie fest du den Griff drückst, um festzuhalten, 0,05 ein leichter Druck, 0,7 ein fester. Eine nur aufliegende Hand hält nie fest."),
+                range: Between(0.05f, 0.7f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),
