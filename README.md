@@ -60,7 +60,8 @@ your motion controllers.
 - **A PC VR headset**, for example:
   - Meta Quest 2, 3 or Pro connected through Virtual Desktop (this is what the mod is tested with), Quest Link or
     Air Link
-  - Valve Index, HTC Vive and other SteamVR headsets (not tested yet, but should work)
+  - Valve Index, Steam Frame, PlayStation VR2, HTC Vive and other SteamVR headsets (not tested yet, but should work;
+    Index and Steam Frame controllers have profiles of their own)
 - **VR controllers** to fly and use the menus. Without them you can still play with mouse and keyboard or a gamepad
   and only use the headset to look around.
 - **Good VR legs.** You float in zero gravity and turn in every direction. If VR easily makes you feel sick, start
