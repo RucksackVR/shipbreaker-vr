@@ -44,6 +44,9 @@ namespace ShipbreakerVR
 
         // Set when the right stick was pressed in the Hab; HabPausePatch opens the station's pause menu and clears it.
         public static bool HabPauseRequested { get; set; }
+        // The mod opens the pause menu (VrAdjust, back to the options): the menu button held for a few ticks.
+        public static bool PauseRequested { set { if (value) pauseTicks = 4; } }
+        private static int pauseTicks;
 
         private VrMenuInput() : base("ShipbreakerVR controllers")
         {
@@ -119,7 +122,8 @@ namespace ShipbreakerVR
                     && right.StickClick.Down;
                 if (gameplay)
                 {
-                    pressed[7] = menu;
+                    pressed[7] = menu || pauseTicks > 0;
+                    if (pauseTicks > 0) pauseTicks--;
                 }
                 else
                 {

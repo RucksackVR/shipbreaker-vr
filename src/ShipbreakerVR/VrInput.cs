@@ -164,6 +164,10 @@ namespace ShipbreakerVR
             public Button Primary;
             public Button Secondary;
             public Button StickClick;
+            // While fitting (VrAdjust): the trigger as the panel's laser sees it; Trigger itself stays released then, so no
+            // tool fires.
+            public bool AdjustTriggerPressed;
+            private Button adjustTrigger;
 
             public Hand(XRNode node, string name)
             {
@@ -469,6 +473,13 @@ namespace ShipbreakerVR
                 Primary.Set(primary);
                 Secondary.Set(secondary);
                 StickClick.Set(stickClick);
+                adjustTrigger.Set(TriggerValue >= (adjustTrigger.Down ? ReleaseAt : PressAt));
+                AdjustTriggerPressed = adjustTrigger.Pressed;
+                if (VrAdjust.On)
+                {
+                    Trigger = default;
+                    TriggerValue = 0f;
+                }
             }
         }
 

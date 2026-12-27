@@ -499,7 +499,7 @@ namespace ShipbreakerVR
             else deadzone.Value = Mathf.Max(full.Value - MinThrustRange, 0f);
         }
 
-        public static bool Flying => Active != Scheme.Aus && GameSession.CurrentGameState == GameSession.GameState.Gameplay;
+        public static bool Flying => Active != Scheme.Aus && GameSession.CurrentGameState == GameSession.GameState.Gameplay && !VrAdjust.On;
 
         // Holding the thrust: the trigger with VTOL, the left stick pushed with Shooter.
         public static bool Holding => held || stickThrust;

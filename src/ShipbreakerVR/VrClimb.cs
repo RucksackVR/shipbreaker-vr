@@ -1036,11 +1036,14 @@ namespace ShipbreakerVR
             rigPlaced = false;
         }
 
+        // The player's body, for VrAdjust to hold it still.
+        internal static Rigidbody HeldStillBody => player;
+
         // VR in gameplay with the option on, and the player's body found.
         private static bool Usable()
         {
             var vr = VrCamera.Instance;
-            if (!VrXr.IsRunning || !VrSettings.Climbing.Value || vr == null || vr.FollowsHab
+            if (!VrXr.IsRunning || !VrSettings.Climbing.Value || vr == null || vr.FollowsHab || VrAdjust.On
                 || GameSession.CurrentGameState != GameSession.GameState.Gameplay) return false;
             if ((grab == null || player == null) && Time.unscaledTime >= nextSearch)
             {

@@ -16,21 +16,18 @@ namespace ShipbreakerVR
     // them").
     internal static class VrToolPlace
     {
-        public static ConfigEntry<bool> Positioning;
         private static readonly VrToolFit.Hold GrappleHold = new VrToolFit.Hold();
         private static readonly VrToolFit.Hold DetonatorHold = new VrToolFit.Hold();
 
-        public static bool On => Positioning != null && Positioning.Value;
+        // Placing the tools on the body (VrAdjust, from the VR options).
+        public static bool On => VrAdjust.Is(VrAdjust.Mode.ToolPlace);
 
         // For the tests: the stored places, so they can try the mod's own.
         internal static ConfigEntry<string>[] PlaceEntries => new[] { GrappleHold.Entry, DetonatorHold.Entry };
+        internal static ConfigEntry<string>[] Entries => PlaceEntries;
 
         public static void Bind()
         {
-            Positioning = VrSettings.Bind("Justierung", "WerkzeugPositionAnpassen", false,
-                ("Squeeze the grip at the grapple on the right hip or the detonator on the left to take hold of the tool itself instead of drawing it; move it where you like it, and where you let go it stays, its grip zone with it. Switch it off when they hang right.",
-                    "Grip am Greifhaken an der rechten Hüfte oder am Zünder an der linken greift das Werkzeug selbst, statt es zu ziehen; bewege es, wohin du es haben willst. Wo du loslässt, bleibt es, sein Griffbereich mit ihm. Danach wieder ausschalten."),
-                "The places are stored in the entries below; delete an entry to get the mod's place back.");
             // As Raik placed them in the headset, the standard since 2026-11-27 (before, empty: the mod's own places).
             GrappleHold.Entry = VrSettings.Bind("Justierung", "GreifhakenPlatz", "33.0 -72.2 -10.4 / 58.8 11.0 28.2",
                 "Where the grapple hangs on the body: its body's middle in centimeters from the eye, in the axes the belt is measured in (x right, y up, z forward, as when looking down at the hip), then its turn against the body's heading in degrees (pitch, yaw, roll), as \"x y z / pitch yaw roll\". Stored while placing the tools; empty for the mod's place.");

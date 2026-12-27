@@ -33,6 +33,7 @@ namespace ShipbreakerVR
         {
             ("input", VrInput.Update),
             ("controller test log", VrControllerTestLog.Update),
+            ("adjust", VrAdjust.Update),
             ("tool input", VrToolInput.Update),
             ("grapple reel", VrToolInput.ReelLength),
             ("loose tools", VrLooseTools.Track),

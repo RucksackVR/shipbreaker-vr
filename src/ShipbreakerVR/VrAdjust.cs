@@ -1,0 +1,568 @@
+using System.Collections.Generic;
+using BBI.Unity.Game;
+using BepInEx.Configuration;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.UI;
+
+namespace ShipbreakerVR
+{
+    // Fitting the tools in the game itself (Raik, 2026-12-27): instead of switching an option on, going back into the
+    // game, fitting and switching it off again, a row in the VR options starts the fitting: the options and the pause
+    // menu close, the game stands still (time stopped, the body held: no thrust, no climbing, no tools fired), a mirror
+    // stands 3 m ahead (as the local test mirror, VrSuitLocal) and above it a panel in the options' font and colours
+    // tells what to do, with three buttons worked by a laser from either hand and its trigger: reset (the mod's places),
+    // undo (the last change) and close. Closing opens the pause menu and the VR options again, on the tab left.
+    // Modes: the tools' grip in the hands (VrToolFit) and the tools' places on the body (VrToolPlace). Drawing a tool
+    // from the body lets the time run for a moment, as the game's tool change needs it, the body held still.
+    internal static class VrAdjust
+    {
+        public enum Mode { None, ToolGrip, ToolPlace }
+
+        private enum Phase { None, Leaving, Active, Returning }
+
+        static VrAdjust() => VrSession.OnUnload("adjust mode", Abort);
+
+        private static Mode mode;
+        private static Phase phase;
+        private static float phaseSince;
+        private static int menu = -1;
+        private static float runTimeUntil = -1f;
+        private static TMP_FontAsset font;
+        private static Color textColor = new Color(0.92f, 0.92f, 0.9f, 1f);
+
+        // What the options' look gives the panel; the accent is the game's yellow (VrMenuPointer.SpotOn).
+        private static readonly Color Back = new Color(0.04f, 0.05f, 0.06f, 0.92f);
+        private static readonly Color ButtonBack = new Color(0.16f, 0.17f, 0.19f, 1f);
+        private static readonly Color Accent = new Color(1f, 0.764f, 0f, 1f);
+        private static readonly Color BeamColor = new Color(0.2f, 0.8f, 1f, 1f);
+
+        public static bool Is(Mode m) => phase == Phase.Active && mode == m;
+        public static bool On => phase == Phase.Active;
+
+        private static string L(string en, string de) => VrOptions.L(en, de);
+
+        // From an options row: leaves the menus and starts fitting.
+        public static void Start(Mode m)
+        {
+            if (!VrXr.IsRunning || phase != Phase.None) return;
+            mode = m;
+            menu = VrOptionsMenu.Menu;
+            TakeLook();
+            Set(Phase.Leaving);
+            var open = VrOptionsTab.Open;
+            if (open != null) open.TryGoBack();
+            Plugin.Log.LogInfo($"Adjust: {mode} starts from VR menu {menu}, leaving the options");
+        }
+
+        // From VrToolInput.Draw: the game's tool change needs time to run.
+        public static void Drawn()
+        {
+            if (On) runTimeUntil = Time.unscaledTime + 1.5f;
+        }
+
+        // From VrFrame right after VrInput: leaving and coming back, the time held still, the panel worked.
+        public static void Update()
+        {
+            if (phase == Phase.None) return;
+            var state = GameSession.CurrentGameState;
+            var since = Time.unscaledTime - phaseSince;
+            switch (phase)
+            {
+                case Phase.Leaving:
+                    if (state == GameSession.GameState.Gameplay)
+                    {
+                        Begin();
+                        return;
+                    }
+                    var pause = PauseMenuController.Instance;
+                    if (VrOptionsTab.Open == null && pause != null && pause.IsShowing) pause.HidePauseMenu();
+                    if (since > 4f)
+                    {
+                        Plugin.Log.LogWarning($"Adjust: could not leave the menus ({state}), stopped");
+                        Set(Phase.None);
+                    }
+                    return;
+                case Phase.Returning:
+                    var shown = PauseMenuController.Instance;
+                    if (state == GameSession.GameState.Paused && shown != null && shown.IsShowing && since > 0.2f)
+                    {
+                        var opened = VrOptionsMenu.Open(menu);
+                        Plugin.Log.LogInfo($"Adjust: back in the pause menu, VR options {(opened ? "opened" : "not found")}");
+                        Set(Phase.None);
+                    }
+                    else if (since > 4f)
+                    {
+                        Plugin.Log.LogWarning($"Adjust: the pause menu did not open ({state}), left in the game");
+                        Set(Phase.None);
+                    }
+                    return;
+            }
+            if (state != GameSession.GameState.Gameplay || !VrXr.IsRunning)
+            {
+                Plugin.Log.LogInfo($"Adjust: {mode} ends, the game went to {state}");
+                End();
+                Set(Phase.None);
+                return;
+            }
+            var running = Time.unscaledTime < runTimeUntil;
+            Time.timeScale = running ? 1f : 0f;
+            if (running)
+            {
+                var body = VrClimb.HeldStillBody;
+                if (body != null && !body.isKinematic)
+                {
+                    body.velocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                }
+            }
+            Track();
+            VrAdjustMirror.Update();
+            Panel.Update();
+        }
+
+        private static void Set(Phase p)
+        {
+            phase = p;
+            phaseSince = Time.unscaledTime;
+        }
+
+        private static void Begin()
+        {
+            Set(Phase.Active);
+            Time.timeScale = 0f;
+            runTimeUntil = -1f;
+            Undo.Clear();
+            Known.Clear();
+            foreach (var entry in Entries()) Known[entry] = entry.Value;
+            var head = VrCamera.Instance != null && VrCamera.Instance.Camera != null ? VrCamera.Instance.Camera.transform : null;
+            var rig = VrCamera.Instance != null ? VrCamera.Instance.transform.parent : null;
+            if (head == null || rig == null)
+            {
+                Close();
+                return;
+            }
+            var up = rig.up;
+            var forward = Vector3.ProjectOnPlane(head.forward, up);
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(rig.forward, up);
+            forward.Normalize();
+            var scale = VrCamera.WorldScale;
+            var centre = head.position + forward * (MirrorAhead * scale) - up * (MirrorBelowEyes * scale);
+            VrAdjustMirror.Place(centre, forward, up, scale);
+            Panel.Build(centre + up * ((VrAdjustMirror.Height / 2f + PanelGap + Panel.Height / 2f) * scale), forward, up, scale);
+            Plugin.Log.LogInfo($"Adjust: {mode} in the game, time stopped, mirror {MirrorAhead} m ahead");
+        }
+
+        // The mirror's middle ahead of the eyes and below them, in m at world scale 1; the panel above it.
+        private const float MirrorAhead = 3f;
+        private const float MirrorBelowEyes = 0.45f;
+        private const float PanelGap = 0.05f;
+
+        private static void End()
+        {
+            VrAdjustMirror.Remove();
+            Panel.Remove();
+            if (GameSession.CurrentGameState == GameSession.GameState.Gameplay) Time.timeScale = 1f;
+        }
+
+        private static void Close()
+        {
+            Plugin.Log.LogInfo($"Adjust: {mode} closed, back to the VR options");
+            End();
+            Time.timeScale = 1f;
+            VrMenuInput.PauseRequested = true;
+            Set(Phase.Returning);
+        }
+
+        private static void Abort()
+        {
+            if (phase == Phase.Active) End();
+            Set(Phase.None);
+        }
+
+        // The options' font and text colour, as the panel's.
+        private static void TakeLook()
+        {
+            var open = VrOptionsTab.Open;
+            if (open == null) return;
+            foreach (var text in open.GetComponentsInChildren<TextMeshProUGUI>(false))
+            {
+                if (text.font == null || string.IsNullOrEmpty(text.text)) continue;
+                font = text.font;
+                textColor = text.color;
+                textColor.a = 1f;
+                return;
+            }
+        }
+
+        // The settings this mode changes, for undo and reset.
+        private static IEnumerable<ConfigEntry<string>> Entries() =>
+            mode == Mode.ToolGrip ? VrToolFit.Entries : mode == Mode.ToolPlace ? VrToolPlace.Entries : new ConfigEntry<string>[0];
+
+        private static readonly Dictionary<ConfigEntry<string>, string> Known = new Dictionary<ConfigEntry<string>, string>();
+        private static readonly Stack<List<KeyValuePair<ConfigEntry<string>, string>>> Undo = new Stack<List<KeyValuePair<ConfigEntry<string>, string>>>();
+
+        // Each change stored by fitting (a tool let go) is one step to undo.
+        private static void Track()
+        {
+            List<KeyValuePair<ConfigEntry<string>, string>> step = null;
+            foreach (var entry in Entries())
+            {
+                if (!Known.TryGetValue(entry, out var was)) was = entry.Value;
+                if (was == entry.Value) continue;
+                (step = step ?? new List<KeyValuePair<ConfigEntry<string>, string>>()).Add(new KeyValuePair<ConfigEntry<string>, string>(entry, was));
+                Known[entry] = entry.Value;
+            }
+            if (step != null) Undo.Push(step);
+        }
+
+        private static void UndoLast()
+        {
+            if (Undo.Count == 0) return;
+            foreach (var change in Undo.Pop())
+            {
+                change.Key.Value = change.Value;
+                Known[change.Key] = change.Value;
+            }
+            Plugin.Log.LogInfo($"Adjust: last change undone, {Undo.Count} left");
+        }
+
+        private static void Reset()
+        {
+            var step = new List<KeyValuePair<ConfigEntry<string>, string>>();
+            foreach (var entry in Entries())
+            {
+                var standard = (string)entry.DefaultValue;
+                if (entry.Value == standard) continue;
+                step.Add(new KeyValuePair<ConfigEntry<string>, string>(entry, entry.Value));
+                entry.Value = standard;
+                Known[entry] = standard;
+            }
+            if (step.Count > 0) Undo.Push(step);
+            Plugin.Log.LogInfo($"Adjust: {step.Count} place(s) reset to the mod's");
+        }
+
+        // The panel above the mirror: what to do, and the three buttons, worked by a laser from either hand.
+        private static class Panel
+        {
+            public const float Width = 1.5f;
+            public const float Height = 0.5f;
+            // Canvas units per meter.
+            private const float Units = 1000f;
+            private static GameObject root;
+            private static RectTransform canvas;
+            private static readonly List<(RectTransform Rect, Image Image, System.Action Run)> Buttons = new List<(RectTransform, Image, System.Action)>();
+            private static Transform beam;
+            private static Material beamMaterial;
+
+            public static void Build(Vector3 centre, Vector3 forward, Vector3 up, float scale)
+            {
+                Remove();
+                root = new GameObject("ShipbreakerVR Adjust Panel");
+                root.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(forward, up));
+                root.transform.localScale = Vector3.one * (scale / Units);
+                var made = root.AddComponent<Canvas>();
+                made.renderMode = RenderMode.WorldSpace;
+                canvas = (RectTransform)root.transform;
+                canvas.sizeDelta = new Vector2(Width * Units, Height * Units);
+                Box(root.transform, "Back", new Rect(-Width * Units / 2f, -Height * Units / 2f, Width * Units, Height * Units), Back);
+                var title = mode == Mode.ToolGrip ? L("Adjust tool grip", "Werkzeuggriff justieren") : L("Place tools on the body", "Werkzeugposition anpassen");
+                var how = mode == Mode.ToolGrip
+                    ? L("Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.",
+                        "Zieh ein Werkzeug vom Körper. Drück die Greiftaste der anderen Hand am Werkzeug, um es zu greifen, und bewege es, bis es richtig in der Hand sitzt: Wo du loslässt, bleibt es.")
+                    : L("Squeeze the grip at the grapple on your right hip or the detonator on your left to take it and move it where you want it: where you let go, it stays, and is drawn from there.",
+                        "Drück die Greiftaste am Greifhaken an der rechten Hüfte oder am Zünder an der linken, um ihn zu greifen, und bewege ihn, wohin du willst: Wo du loslässt, bleibt er und wird von dort gezogen.");
+                var w = Width * Units;
+                var h = Height * Units;
+                Text(root.transform, title.ToUpperInvariant(), new Rect(-w / 2f + 30f, h / 2f - 90f, w - 60f, 70f), 46f, Accent, TextAlignmentOptions.Left);
+                Text(root.transform, how + "\n" + L("Point at a button and pull the trigger.", "Zeig auf einen Knopf und drück den Trigger."),
+                    new Rect(-w / 2f + 30f, -40f, w - 60f, 150f), 30f, textColor, TextAlignmentOptions.TopLeft);
+                var labels = new[] { L("Reset", "Zurücksetzen"), L("Undo last change", "Letzte Änderung rückgängig"), L("Close", "Schließen") };
+                var runs = new System.Action[] { Reset, UndoLast, Close };
+                const float gap = 30f;
+                var bw = (w - 4f * gap) / 3f;
+                for (var i = 0; i < 3; i++)
+                {
+                    var area = new Rect(-w / 2f + gap + i * (bw + gap), -h / 2f + gap, bw, 100f);
+                    var image = Box(root.transform, "Button", area, ButtonBack);
+                    Text(image.transform, labels[i], new Rect(-bw / 2f, -50f, bw, 100f), 32f, textColor, TextAlignmentOptions.Center);
+                    Buttons.Add(((RectTransform)image.transform, image, runs[i]));
+                }
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.Destroy(cube.GetComponent<Collider>());
+                cube.name = "ShipbreakerVR Adjust Beam";
+                beamMaterial = VrAdjustMirror.Unlit(BeamColor, null);
+                var renderer = cube.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = beamMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                beam = cube.transform;
+                beam.gameObject.SetActive(false);
+            }
+
+            private static Image Box(Transform parent, string name, Rect area, Color color)
+            {
+                var made = new GameObject(name);
+                made.transform.SetParent(parent, false);
+                var rect = made.AddComponent<RectTransform>();
+                rect.sizeDelta = area.size;
+                rect.anchoredPosition = area.center;
+                var image = made.AddComponent<Image>();
+                image.color = color;
+                image.raycastTarget = false;
+                return image;
+            }
+
+            private static void Text(Transform parent, string text, Rect area, float size, Color color, TextAlignmentOptions align)
+            {
+                var made = new GameObject("Text");
+                made.transform.SetParent(parent, false);
+                var rect = made.AddComponent<RectTransform>();
+                rect.sizeDelta = area.size;
+                rect.anchoredPosition = area.center;
+                var shown = made.AddComponent<TextMeshProUGUI>();
+                if (font != null) shown.font = font;
+                shown.text = text;
+                shown.fontSize = size;
+                shown.color = color;
+                shown.alignment = align;
+                shown.enableWordWrapping = true;
+                shown.raycastTarget = false;
+            }
+
+            public static void Update()
+            {
+                if (root == null) return;
+                var hovered = -1;
+                VrInput.Hand pointing = null;
+                Vector3 from = Vector3.zero, to = Vector3.zero;
+                foreach (var hand in new[] { VrInput.Right, VrInput.Left })
+                {
+                    if (!Aim(hand, out var origin, out var way)) continue;
+                    var plane = new Plane(-root.transform.forward, root.transform.position);
+                    if (!plane.Raycast(new Ray(origin, way), out var distance) || distance <= 0f) continue;
+                    var hit = origin + way * distance;
+                    var local = canvas.InverseTransformPoint(hit);
+                    if (Mathf.Abs(local.x) > Width * Units / 2f || Mathf.Abs(local.y) > Height * Units / 2f) continue;
+                    pointing = hand;
+                    from = origin;
+                    to = hit;
+                    for (var i = 0; i < Buttons.Count; i++)
+                        if (Buttons[i].Rect.rect.Contains(Buttons[i].Rect.InverseTransformPoint(hit))) hovered = i;
+                    break;
+                }
+                for (var i = 0; i < Buttons.Count; i++) Buttons[i].Image.color = i == hovered ? Accent : ButtonBack;
+                ShowBeam(pointing != null, from, to);
+                if (pointing == null || hovered < 0) return;
+                if (pointing.AdjustTriggerPressed)
+                {
+                    pointing.Buzz(0.4f, 0.04f);
+                    Buttons[hovered].Run();
+                }
+            }
+
+            private static bool Aim(VrInput.Hand hand, out Vector3 origin, out Vector3 way)
+            {
+                origin = way = Vector3.zero;
+                var rig = VrCamera.Instance != null ? VrCamera.Instance.transform.parent : null;
+                if (rig == null || !hand.Valid || !hand.TryGetPointerPose(out var at, out var turn, out _)) return false;
+                origin = rig.TransformPoint(at);
+                way = rig.rotation * turn * Vector3.forward;
+                return true;
+            }
+
+            private static void ShowBeam(bool show, Vector3 from, Vector3 to)
+            {
+                if (beam == null) return;
+                if (beam.gameObject.activeSelf != show) beam.gameObject.SetActive(show);
+                if (!show) return;
+                var width = 0.005f * VrCamera.WorldScale;
+                beam.position = (from + to) / 2f;
+                beam.rotation = Quaternion.LookRotation(to - from);
+                beam.localScale = new Vector3(width, width, (to - from).magnitude);
+            }
+
+            public static void Remove()
+            {
+                if (root != null) Object.Destroy(root);
+                if (beam != null) Object.Destroy(beam.gameObject);
+                if (beamMaterial != null) Object.Destroy(beamMaterial);
+                root = null;
+                canvas = null;
+                beam = null;
+                beamMaterial = null;
+                Buttons.Clear();
+            }
+        }
+    }
+
+    // The mirror of the fitting (VrAdjust), as Raik's local test mirror (VrSuitLocal): 1.5 m wide and 2.5 m high, a
+    // camera of its own at the head's mirror image looks through the mirror's frame (an off-centre frustum, its near
+    // plane the mirror's), one picture from between the eyes, shown flat on the mirror like a screen.
+    internal static class VrAdjustMirror
+    {
+        public const float Width = 1.5f;
+        public const float Height = 2.5f;
+        private static GameObject placed;
+        private static Transform surface;
+        private static Camera camera;
+        private static RenderTexture picture;
+        private static Material look;
+        private static float size = 1f;
+
+        public static void Place(Vector3 centre, Vector3 forward, Vector3 up, float scale)
+        {
+            Remove();
+            try
+            {
+                size = scale;
+                placed = new GameObject("ShipbreakerVR Adjust Mirror");
+                placed.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(forward, up));
+                // Unity's quad shows its face against its +z, to the player; its picture's left and right swapped (the
+                // camera behind the mirror sees the world the other way round)
+                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.Destroy(quad.GetComponent<Collider>());
+                quad.name = "ShipbreakerVR Adjust Mirror Surface";
+                quad.transform.SetParent(placed.transform, false);
+                quad.transform.localScale = new Vector3(Width * scale, Height * scale, 1f);
+                var filter = quad.GetComponent<MeshFilter>();
+                var mesh = Object.Instantiate(filter.sharedMesh);
+                mesh.hideFlags = HideFlags.HideAndDontSave;
+                var uv = mesh.uv;
+                for (var i = 0; i < uv.Length; i++) uv[i] = new Vector2(1f - uv[i].x, uv[i].y);
+                mesh.uv = uv;
+                filter.sharedMesh = mesh;
+                surface = quad.transform;
+                picture = new RenderTexture(900, 1500, 24, RenderTextureFormat.ARGBHalf) { name = "ShipbreakerVR adjust mirror" };
+                picture.Create();
+                var renderer = quad.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = look = Unlit(Color.white, picture);
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var eye = new GameObject("ShipbreakerVR Adjust Mirror Camera");
+                eye.transform.SetParent(placed.transform, false);
+                camera = eye.AddComponent<Camera>();
+                camera.targetTexture = picture;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                var hd = eye.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.clearColorMode = HDAdditionalCameraData.ClearColorMode.Sky;
+                camera.enabled = false;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"Adjust: no mirror ({e})");
+                Remove();
+            }
+        }
+
+        // Unlit, a colour or a picture as it is: a loaded HDRP/Unlit material copied and made opaque if there is one,
+        // else the shader itself, else UI/Default (as the local mirror's, whose first try took over an additive glow).
+        public static Material Unlit(Color color, Texture texture)
+        {
+            Material source = null;
+            foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
+            {
+                if (m == null || m.shader == null || m.shader.name != "HDRP/Unlit") continue;
+                if (source == null) source = m;
+                if (m.renderQueue < 2500 && (!m.HasProperty("_SurfaceType") || m.GetFloat("_SurfaceType") == 0f)) { source = m; break; }
+            }
+            Material made;
+            if (source != null)
+            {
+                made = new Material(source) { name = "ShipbreakerVR adjust", hideFlags = HideFlags.HideAndDontSave };
+                foreach (var k in made.shaderKeywords) made.DisableKeyword(k);
+            }
+            else
+            {
+                var shader = Shader.Find("HDRP/Unlit");
+                if (shader == null)
+                    return new Material(Shader.Find("UI/Default")) { name = "ShipbreakerVR adjust", mainTexture = texture, color = color, hideFlags = HideFlags.HideAndDontSave };
+                made = new Material(shader) { name = "ShipbreakerVR adjust", hideFlags = HideFlags.HideAndDontSave };
+            }
+            Opaque(made);
+            made.SetTexture("_UnlitColorMap", texture);
+            made.SetTextureScale("_UnlitColorMap", Vector2.one);
+            made.SetTextureOffset("_UnlitColorMap", Vector2.zero);
+            made.SetColor("_UnlitColor", color);
+            return made;
+        }
+
+        private static void Opaque(Material material)
+        {
+            void Set(string name, float value) { if (material.HasProperty(name)) material.SetFloat(name, value); }
+            Set("_SurfaceType", 0f);
+            Set("_BlendMode", 0f);
+            Set("_SrcBlend", 1f);
+            Set("_DstBlend", 0f);
+            Set("_AlphaSrcBlend", 1f);
+            Set("_AlphaDstBlend", 0f);
+            Set("_ZWrite", 1f);
+            Set("_TransparentZWrite", 1f);
+            Set("_AlphaCutoffEnable", 0f);
+            Set("_EnableFogOnTransparent", 0f);
+            Set("_CullMode", 2f);
+            Set("_CullModeForward", 2f);
+            Set("_ZTestDepthEqualForOpaque", 4f);
+            material.SetOverrideTag("RenderType", "Opaque");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+        }
+
+        public static void Update()
+        {
+            if (camera == null || surface == null) return;
+            var vr = VrCamera.Instance;
+            var head = vr != null && vr.Camera != null ? vr.Camera.transform : null;
+            if (head == null) return;
+            var width = Width * size;
+            var height = Height * size;
+            var centre = surface.position;
+            var normal = -surface.forward;    // to the player
+            var right = surface.right;
+            var up = surface.up;
+            var eye = head.position;
+            var ahead = Vector3.Dot(eye - centre, normal);
+            camera.enabled = ahead > 0.05f * size;
+            if (!camera.enabled) return;
+            var mirrored = eye - 2f * ahead * normal;
+            // behind the mirror, looking through it: its right is the mirror's left
+            camera.transform.SetPositionAndRotation(mirrored, Quaternion.LookRotation(normal, up));
+            var camRight = -right;
+            var toCentre = centre - mirrored;
+            var near = ahead;
+            var l = Vector3.Dot(toCentre, camRight) - width / 2f;
+            var r = l + width;
+            var b = Vector3.Dot(toCentre, up) - height / 2f;
+            var t = b + height;
+            const float far = 500f;
+            camera.nearClipPlane = near;
+            camera.farClipPlane = far;
+            camera.cullingMask = vr.Camera.cullingMask;
+            var p = new Matrix4x4();
+            p[0, 0] = 2f * near / (r - l);
+            p[0, 2] = (r + l) / (r - l);
+            p[1, 1] = 2f * near / (t - b);
+            p[1, 2] = (t + b) / (t - b);
+            p[2, 2] = -(far + near) / (far - near);
+            p[2, 3] = -2f * far * near / (far - near);
+            p[3, 2] = -1f;
+            camera.projectionMatrix = p;
+        }
+
+        public static void Remove()
+        {
+            if (camera != null) camera.targetTexture = null;
+            if (placed != null) Object.Destroy(placed);
+            if (picture != null)
+            {
+                picture.Release();
+                Object.Destroy(picture);
+            }
+            if (look != null) Object.Destroy(look);
+            placed = null;
+            surface = null;
+            camera = null;
+            picture = null;
+            look = null;
+        }
+    }
+}
