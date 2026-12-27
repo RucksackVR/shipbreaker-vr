@@ -2730,6 +2730,8 @@ boots both hands may push the same part (Raik: more force to set it moving): eac
 The hand on the switch is laid on its grip by VrHands as when held free (`VrNacelle.HeldBy`: turned round the grip
 with the controller, `SwitchHandShift` off it) also while it holds as a wall: without, the handle lay inside the palm
 (Raik's snapshot 20261227-160413).
+Still inside on the next snapshot (161843): the grip is thick, and its middle line lies just over the palm
+(`VrClimb.PalmAhead`, right for thin bars). On the switch the hand is drawn `SwitchGripOut` (3 cm) off it, along the palm.
 Pushing braced (boots or a hand on the wall), a part that cannot be braked in time no longer drags the hold out of
 reach while still held: past 15 cm (the push is full at 10 cm, so it still brakes with all it has) the hold slides over
 the part towards the hand (`VrClimb.PushSlide`, `MoveHold`, the normal taken from the surface found); it lets go over an

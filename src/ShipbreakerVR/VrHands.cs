@@ -2518,6 +2518,10 @@ namespace ShipbreakerVR
             arm.GripWorld = turn;
             var placed = arm.GripAnchor.TransformPoint(arm.GripPoint) + turn * arm.GripOffset;
             if (free) placed += SwitchHandShift(placed);
+            // The nacelle switch's grip is thick: the hand off it along the palm, so the grip lies under the palm and
+            // between the fingers, not inside the palm (Raik, 2026-12-27, snapshots 160413 and 161843).
+            if (free && VrNacelle.HeldBy(arm.Input))
+                placed -= turn * new Vector3(arm == LeftArm ? 1f : -1f, 0f, 0f) * (SwitchGripOut * VrCamera.WorldScale);
             if (arm.GripFlat) placed = HeldOut(arm, OutOfSurface(arm, placed, turn), turn);
             wrist = Vector3.Lerp(wrist, placed, arm.GripBlend);
             frame = Quaternion.Slerp(frame, turn, arm.GripBlend);
@@ -2600,6 +2604,8 @@ namespace ShipbreakerVR
         // it): drawn SwitchHandUp higher and SwitchHandBack level towards the head, in the body's upright.
         private const float SwitchHandUp = 0.01f;
         private const float SwitchHandBack = 0.01f;
+        // How far the hand on the nacelle switch's thick grip is drawn off it, away from the palm, in m at world scale 1.
+        private const float SwitchGripOut = 0.03f;
 
         private static Vector3 SwitchHandShift(Vector3 placed)
         {
