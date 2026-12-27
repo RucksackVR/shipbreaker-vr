@@ -881,6 +881,8 @@ namespace ShipbreakerVR
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
+            // Held at the kiosk while fitting the tools (VrAdjust): the boots stay as they were.
+            if (VrAdjust.On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
             if (player != null && vr != null)

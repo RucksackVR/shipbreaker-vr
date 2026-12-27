@@ -329,11 +329,11 @@ The ones you are most likely to need:
   [Free walking in the station](#free-walking-in-the-station)).
 - **Performance display:** shows the frame rate in the visor, to see what a setting changes.
 - **Adjust tool grip / Place tools on the body:** if the cutter, the grapple or the detonator does not sit right in
-  your hand, or the grapple and the detonator do not hang where you reach for them, press the row. You go back into
-  the game, which stands still, with a mirror in front of you: grab the tool with your other hand (or at your hip) and
+  your hand, or the grapple and the detonator do not hang where you reach for them, press the row. You are put on the
+  kiosk's platform in front of a mirror (the world goes on, your oxygen and the shift's clock stand still): grab the tool with your other hand (or at your hip) and
   move it into place, letting go stores it. A demo charge placed by hand (*Manual*) is passed from hand to hand until
-  it lies right. The panel above the mirror (point at it, pull the trigger) resets, undoes the last change or closes
-  and brings you back to the VR options.
+  it lies right. The panel above the mirror (point at it, pull the trigger) resets, undoes the last change or closes,
+  puts you back where you were and brings you back to the VR options.
 
 ## Something is wrong
 

@@ -99,12 +99,13 @@ flat game.
   and a grip that leans forward. With it off, the mod copies the detailed left side onto the right, mirrored (small
   print there reads backwards); `CutterSpiegeln = false` under `[Bild]` in the config file switches that off too.
 - If the cutter, the grapple or the detonator does not sit right in your hand, press "Adjust tool grip" in the
-  VR options: you go back into the game, which stands still, with a mirror 3 m in front of you and a panel above it.
+  VR options: you are put on the kiosk's platform in front of a mirror with a panel above it; you stay there, the world
+  goes on, but your oxygen and the shift's clock stand still.
   While one hand holds the tool, squeeze the grip of the other hand at the tool to grab it, then move and
   turn it into place; letting go stores it, separately for each tool and hand (the detonator once, mirrored for the
   other hand). A demo charge placed by hand is passed from hand to hand until it lies right; when the other hand lets
-  go, that hold is stored. Point at the panel and pull the trigger to reset, to undo the last change or to close
-  and come back to the VR options. "Place tools on the body" works the same way for where the grapple and the
+  go, that hold is stored. Point at the panel and pull the trigger to reset, to undo the last change or to close:
+  you are put back where you were and come back to the VR options. "Place tools on the body" works the same way for where the grapple and the
   detonator hang. The values are in `BepInEx\config\de.marczahn.shipbreakervr.cfg`
   under `[Justierung]`; delete one to get its default back.
 

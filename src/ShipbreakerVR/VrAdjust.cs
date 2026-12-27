@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BBI.Unity.Game;
 using BepInEx.Configuration;
 using TMPro;
+using Unity.Entities;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.UI;
@@ -9,18 +10,21 @@ using UnityEngine.UI;
 namespace ShipbreakerVR
 {
     // Fitting the tools in the game itself (Raik, 2026-12-27): instead of switching an option on, going back into the
-    // game, fitting and switching it off again, a row in the VR options starts the fitting: the options and the pause
-    // menu close, the game stands still (time stopped, the body held: no thrust, no climbing, no tools fired), a mirror
-    // stands 3 m ahead (as the local test mirror, VrSuitLocal) and above it a panel in the options' font and colours
-    // tells what to do, with three buttons worked by a laser from either hand and its trigger: reset (the mod's places),
-    // undo (the last change) and close. Closing opens the pause menu and the VR options again, on the tab left.
-    // Modes: the tools' grip in the hands (VrToolFit) and the tools' places on the body (VrToolPlace). Drawing a tool
-    // from the body lets the time run for a moment, as the game's tool change needs it, the body held still.
+    // game, fitting and switching it off again, a row in the VR options starts the fitting. The options and the pause
+    // menu close and the player is put on the kiosk's platform, where the game puts a player back who left the playable
+    // area (its RespawnLocation, as PlayableAreaUIController.TeleportPlayer does), in front of a mirror beside the kiosk
+    // (where Raik's local test mirror stands, VrSuitLocal). The world runs on; the player's body is held still there
+    // (kinematic: no thrust, no climbing, no magnetic boots), the oxygen is not used (the game's InvulnerableOxygen on the
+    // player) and the shift's clock stands (the game's TimerPausedByTrigger on the session, as TriggerableStopShiftTimer
+    // does). Above the mirror a panel in the options' font and colours tells what to do, with three buttons worked by a
+    // laser from either hand and its trigger: reset (the mod's places), undo (the last change) and close. Closing puts
+    // the player back where they were, at rest, and opens the pause menu and the VR options again, on the tab left.
+    // Modes: the tools' grip in the hands (VrToolFit) and the tools' places on the body (VrToolPlace).
     internal static class VrAdjust
     {
         public enum Mode { None, ToolGrip, ToolPlace }
 
-        private enum Phase { None, Leaving, Active, Returning }
+        private enum Phase { None, Leaving, Arriving, Active, Returning }
 
         static VrAdjust() => VrSession.OnUnload("adjust mode", Abort);
 
@@ -28,7 +32,6 @@ namespace ShipbreakerVR
         private static Phase phase;
         private static float phaseSince;
         private static int menu = -1;
-        private static float runTimeUntil = -1f;
         private static TMP_FontAsset font;
         private static Color textColor = new Color(0.92f, 0.92f, 0.9f, 1f);
 
@@ -38,8 +41,21 @@ namespace ShipbreakerVR
         private static readonly Color Accent = new Color(1f, 0.764f, 0f, 1f);
         private static readonly Color BeamColor = new Color(0.2f, 0.8f, 1f, 1f);
 
+        // Where the player was, and what the mod changed on the player and the session, to give it back.
+        private static Rigidbody body;
+        private static Vector3 wasAt;
+        private static Quaternion wasTurned;
+        private static bool wasKinematic;
+        private static RigidbodyInterpolation wasInterpolation;
+        private static CollisionDetectionMode wasDetection;
+        private static Entity player = Entity.Null;
+        private static Entity session = Entity.Null;
+        private static bool addedOxygen, addedClock;
+        private static bool releaseBody;
+
         public static bool Is(Mode m) => phase == Phase.Active && mode == m;
-        public static bool On => phase == Phase.Active;
+        // From leaving the menus until back where the player was: the body is not moved by anything else then.
+        public static bool On => phase == Phase.Arriving || phase == Phase.Active;
 
         private static string L(string en, string de) => VrOptions.L(en, de);
 
@@ -56,15 +72,10 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"Adjust: {mode} starts from VR menu {menu}, leaving the options");
         }
 
-        // From VrToolInput.Draw: the game's tool change needs time to run.
-        public static void Drawn()
-        {
-            if (On) runTimeUntil = Time.unscaledTime + 1.5f;
-        }
-
-        // From VrFrame right after VrInput: leaving and coming back, the time held still, the panel worked.
+        // From VrFrame right after VrInput: leaving and coming back, the player held at the kiosk, the panel worked.
         public static void Update()
         {
+            if (releaseBody) ReleaseBody();
             if (phase == Phase.None) return;
             var state = GameSession.CurrentGameState;
             var since = Time.unscaledTime - phaseSince;
@@ -73,7 +84,8 @@ namespace ShipbreakerVR
                 case Phase.Leaving:
                     if (state == GameSession.GameState.Gameplay)
                     {
-                        Begin();
+                        if (ToKiosk()) Set(Phase.Arriving);
+                        else Set(Phase.None);
                         return;
                     }
                     var pause = PauseMenuController.Instance;
@@ -102,20 +114,16 @@ namespace ShipbreakerVR
             if (state != GameSession.GameState.Gameplay || !VrXr.IsRunning)
             {
                 Plugin.Log.LogInfo($"Adjust: {mode} ends, the game went to {state}");
-                End();
+                PutBack();
                 Set(Phase.None);
                 return;
             }
-            var running = Time.unscaledTime < runTimeUntil;
-            Time.timeScale = running ? 1f : 0f;
-            if (running)
+            Hold();
+            if (phase == Phase.Arriving)
             {
-                var body = VrClimb.HeldStillBody;
-                if (body != null && !body.isKinematic)
-                {
-                    body.velocity = Vector3.zero;
-                    body.angularVelocity = Vector3.zero;
-                }
+                // The rig follows the body a frame later: the mirror is placed once the eyes are at the kiosk.
+                if (since > 0.3f) Begin();
+                return;
             }
             Track();
             VrAdjustMirror.Update();
@@ -128,11 +136,61 @@ namespace ShipbreakerVR
             phaseSince = Time.unscaledTime;
         }
 
+        // The player onto the kiosk's platform, held there; oxygen and the shift's clock stopped.
+        private static bool ToKiosk()
+        {
+            var world = World.DefaultGameObjectInjectionWorld;
+            if (world == null) return Fail("no entity world");
+            var manager = world.EntityManager;
+            var players = manager.CreateEntityQuery(ComponentType.ReadOnly<SingletonLocalPlayer>());
+            if (players.CalculateEntityCount() != 1) return Fail("no player entity");
+            player = players.GetSingletonEntity();
+            if (!manager.HasComponent<RespawnLocation>(player)) return Fail("no respawn place");
+            var spot = manager.GetComponentData<RespawnLocation>(player);
+            var shape = manager.HasComponent<Transform>(player) ? manager.GetComponentObject<Transform>(player) : null;
+            body = manager.HasComponent<Rigidbody>(player) ? manager.GetComponentObject<Rigidbody>(player) : null;
+            if (shape == null || body == null) return Fail("no player body");
+            Main.EventSystem.Post(ForceReleaseEvent.GetEvent(ForceReleaseEvent.ReleaseState.HandsAndGrapple, null));
+            wasAt = shape.position;
+            wasTurned = shape.rotation;
+            wasKinematic = body.isKinematic;
+            wasInterpolation = body.interpolation;
+            wasDetection = body.collisionDetectionMode;
+            body.interpolation = RigidbodyInterpolation.None;
+            body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+            if (!body.isKinematic)
+            {
+                body.velocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+            body.isKinematic = true;
+            shape.position = spot.Position;
+            shape.rotation = spot.Rotation;
+            addedOxygen = !manager.HasComponent<InvulnerableOxygen>(player);
+            if (addedOxygen) manager.AddComponent<InvulnerableOxygen>(player);
+            var sessions = manager.CreateEntityQuery(ComponentType.ReadOnly<SingletonSessionEntity>());
+            session = sessions.CalculateEntityCount() == 1 ? sessions.GetSingletonEntity() : Entity.Null;
+            addedClock = session != Entity.Null && !manager.HasComponent<TimerPausedByTrigger>(session);
+            if (addedClock) manager.AddComponentData(session, default(TimerPausedByTrigger));
+            Plugin.Log.LogInfo($"Adjust: {mode}, the player put from {wasAt} onto the kiosk's platform at {spot.Position}; oxygen {(addedOxygen ? "stopped" : "already stopped")}, shift clock {(addedClock ? "stopped" : session == Entity.Null ? "not found" : "already stopped")}");
+            return true;
+        }
+
+        private static bool Fail(string why)
+        {
+            Plugin.Log.LogWarning($"Adjust: cannot go to the kiosk ({why}), stopped");
+            return false;
+        }
+
+        // The body stays where it was put, whatever pushes it.
+        private static void Hold()
+        {
+            if (body != null && !body.isKinematic) body.isKinematic = true;
+        }
+
         private static void Begin()
         {
             Set(Phase.Active);
-            Time.timeScale = 0f;
-            runTimeUntil = -1f;
             Undo.Clear();
             Known.Clear();
             foreach (var entry in Entries()) Known[entry] = entry.Value;
@@ -143,41 +201,109 @@ namespace ShipbreakerVR
                 Close();
                 return;
             }
-            var up = rig.up;
-            var forward = Vector3.ProjectOnPlane(head.forward, up);
-            if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(rig.forward, up);
-            forward.Normalize();
             var scale = VrCamera.WorldScale;
-            var centre = head.position + forward * (MirrorAhead * scale) - up * (MirrorBelowEyes * scale);
+            var up = rig.up;
+            Vector3 centre, forward;
+            var kiosk = FindKiosk();
+            if (kiosk != null)
+            {
+                // As the local mirror: beside the kiosk, 1.2 m to its side seen from the player, 30 cm towards the player.
+                up = kiosk.up;
+                var toPlayer = Vector3.ProjectOnPlane(head.position - kiosk.position, up);
+                if (toPlayer.sqrMagnitude < 0.01f) toPlayer = Vector3.ProjectOnPlane(kiosk.forward, up);
+                toPlayer.Normalize();
+                var side = Vector3.Cross(up, toPlayer).normalized;
+                var foot = kiosk.position - side * KioskAside + toPlayer * 0.3f;
+                centre = Vector3.ProjectOnPlane(foot, up) + up * Vector3.Dot(head.position - up * (MirrorBelowEyes * scale), up);
+                forward = Vector3.ProjectOnPlane(centre - head.position, up);
+                if (forward.sqrMagnitude < 0.01f) forward = -toPlayer;
+                forward.Normalize();
+            }
+            else
+            {
+                forward = Vector3.ProjectOnPlane(head.forward, up);
+                if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(rig.forward, up);
+                forward.Normalize();
+                centre = head.position + forward * (MirrorAhead * scale) - up * (MirrorBelowEyes * scale);
+            }
             VrAdjustMirror.Place(centre, forward, up, scale);
             Panel.Build(centre + up * ((VrAdjustMirror.Height / 2f + PanelGap + Panel.Height / 2f) * scale), forward, up, scale);
-            Plugin.Log.LogInfo($"Adjust: {mode} in the game, time stopped, mirror {MirrorAhead} m ahead");
+            Plugin.Log.LogInfo($"Adjust: {mode} at the kiosk, mirror {(kiosk != null ? $"beside '{kiosk.name}'" : $"{MirrorAhead} m ahead (no kiosk found)")}, {Vector3.Distance(centre, head.position):0.0} m away");
         }
 
-        // The mirror's middle ahead of the eyes and below them, in m at world scale 1; the panel above it.
-        private const float MirrorAhead = 3f;
+        private const string KioskName = "PRF_Kiosk_MasterJack";
+        private const float KioskAside = 1.2f;
+        // Without a kiosk: the mirror's middle ahead of the eyes; and below them, in m at world scale 1; the panel above.
+        private const float MirrorAhead = 2.5f;
         private const float MirrorBelowEyes = 0.45f;
         private const float PanelGap = 0.05f;
 
-        private static void End()
+        private static Transform FindKiosk()
+        {
+            foreach (var t in Object.FindObjectsOfType<Transform>())
+                if (t.name.StartsWith(KioskName, System.StringComparison.Ordinal) && t.gameObject.activeInHierarchy) return t;
+            return null;
+        }
+
+        // Back where the player was, at rest; oxygen and the clock as before.
+        private static void PutBack()
         {
             VrAdjustMirror.Remove();
             Panel.Remove();
-            if (GameSession.CurrentGameState == GameSession.GameState.Gameplay) Time.timeScale = 1f;
+            var world = World.DefaultGameObjectInjectionWorld;
+            if (world != null)
+            {
+                var manager = world.EntityManager;
+                if (addedOxygen && manager.Exists(player) && manager.HasComponent<InvulnerableOxygen>(player)) manager.RemoveComponent<InvulnerableOxygen>(player);
+                if (addedClock && manager.Exists(session) && manager.HasComponent<TimerPausedByTrigger>(session)) manager.RemoveComponent<TimerPausedByTrigger>(session);
+            }
+            addedOxygen = addedClock = false;
+            if (body != null)
+            {
+                Main.EventSystem.Post(ForceReleaseEvent.GetEvent(ForceReleaseEvent.ReleaseState.HandsAndGrapple, null));
+                body.transform.position = wasAt;
+                body.transform.rotation = wasTurned;
+                // As the game does after its teleport: kinematic for a physics step, then at rest.
+                releaseBody = true;
+                releaseAfter = Time.frameCount + 2;
+                Plugin.Log.LogInfo($"Adjust: the player put back at {wasAt}");
+            }
+        }
+
+        private static int releaseAfter;
+
+        private static void ReleaseBody()
+        {
+            if (Time.frameCount < releaseAfter) return;
+            releaseBody = false;
+            if (body == null) return;
+            body.isKinematic = wasKinematic;
+            if (!body.isKinematic)
+            {
+                body.velocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+            body.interpolation = wasInterpolation;
+            body.collisionDetectionMode = wasDetection;
+            body = null;
         }
 
         private static void Close()
         {
             Plugin.Log.LogInfo($"Adjust: {mode} closed, back to the VR options");
-            End();
-            Time.timeScale = 1f;
+            PutBack();
             VrMenuInput.PauseRequested = true;
             Set(Phase.Returning);
         }
 
         private static void Abort()
         {
-            if (phase == Phase.Active) End();
+            if (On) PutBack();
+            if (releaseBody)
+            {
+                releaseAfter = 0;
+                ReleaseBody();
+            }
             Set(Phase.None);
         }
 

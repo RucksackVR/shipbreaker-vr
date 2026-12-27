@@ -3492,24 +3492,32 @@ profile, every change (3 %) of grip wrap, grip force, trigger, buttons, stick an
 hand) and each grab/let go with its values. Flushed each second, closed when switched off or at unload, stops at 20 MB;
 a write error switches it off. Called from VrFrame right after VrInput.
 
-## Fitting in the game, before a mirror (0.35.1, 2026-12-27)
+## Fitting at the kiosk, before a mirror (0.35.1, 2026-12-27)
 
 Raik: no more switching *Adjust tool grip* / *Place tools on the body* on, going into the game and switching them off
 again. The rows are actions now (`VrAdjust.Start`, modes ToolGrip and ToolPlace; the bools Justierung/WerkzeugeJustieren
-and WerkzeugPositionAnpassen are gone, `VrToolFit.On` / `VrToolPlace.On` ask `VrAdjust.Is`).
+and WerkzeugPositionAnpassen are gone, `VrToolFit.On` / `VrToolPlace.On` ask `VrAdjust.Is`). First built with the game
+standing still (timeScale 0) and the mirror ahead wherever the player was; Raik then asked for the kiosk instead.
 - Leaving: `UnifiedOptionsScreen.TryGoBack` (as the B button), then `PauseMenuController.HidePauseMenu`; once the state is
-  Gameplay the mode begins. Coming back: `VrMenuInput.PauseRequested` holds the menu button (pressed[7]) for four ticks,
-  the game opens its pause menu, then `VrOptionsMenu.Open(menu)` runs the VR entry's click; a VR menu opens on the tab
-  it was left on. Pausing during the mode (right stick) just ends it.
-- Standing still: `Time.timeScale = 0` each frame while in Gameplay (the game sets the scale only when its state
-  changes). Drawing a tool (`VrToolInput.Draw` → `VrAdjust.Drawn`) lets time run for 1.5 s, as the game's tool change
-  needs it, with the body's velocity held at zero. `VrClimb.Usable` and `VrControls.Flying` are off meanwhile.
+  Gameplay the player is put on the kiosk's platform. Coming back: `VrMenuInput.PauseRequested` holds the menu button
+  (pressed[7]) for four ticks, the game opens its pause menu, then `VrOptionsMenu.Open(menu)` runs the VR entry's click;
+  a VR menu opens on the tab it was left on. Pausing during the mode (right stick) puts the player back and ends it.
+- To the kiosk as the game's own out-of-bounds teleport (`PlayableAreaUIController.TeleportPlayer`): the player
+  entity's `RespawnLocation`, `ForceReleaseEvent` (hands and grapple), the body kinematic and moved there. It stays
+  kinematic all through the mode (`VrAdjust.On`: also `VrClimb.Usable`, `VrControls.Flying` off, `VrMagBoots.Update`
+  skipped). Back: moved to where it was, kinematic for two more frames, then at rest with its old interpolation and
+  collision mode.
+- Oxygen: the game's `InvulnerableOxygen` on the player (OxygenSystem leaves such entities out). The shift's clock: the
+  game's `TimerPausedByTrigger` on the session entity (as `TriggerableStopShiftTimer`). Each only added if not there,
+  and only then taken off again.
 - The trigger: `VrInput.Hand.AdjustTriggerPressed` is a trigger of its own for the panel; `Trigger`/`TriggerValue` stay
   released while the mode is on, so no tool fires.
 - Mirror `VrAdjustMirror` (the local test mirror's technique: own camera at the head's mirror image, off-centre frustum,
-  HDRP/Unlit copy made opaque), 1.5 × 2.5 m, 3 m ahead of the eyes, its middle 0.45 m below them. Panel above it: a
-  world-space canvas in the options' font and text colour (taken from the open options screen), the game's yellow as
-  accent; the laser (pointer pose of either hand) shows only while it meets the panel.
+  HDRP/Unlit copy made opaque), 1.5 × 2.5 m, where the local mirror stands: 1.2 m beside 'PRF_Kiosk_MasterJack' seen
+  from the player, 30 cm towards them, its middle 0.45 m below the eyes, facing the player (without a kiosk 2.5 m
+  ahead). Placed 0.3 s after the teleport, once the rig is there. Panel above it: a world-space canvas in the options'
+  font and text colour (taken from the open options screen), the game's yellow as accent; the laser (pointer pose of
+  either hand) shows only while it meets the panel.
 - Undo/reset: each change of the mode's `[Justierung]` entries (`VrToolFit.Entries`, `VrToolPlace.Entries`) is one step;
   reset sets them to their defaults as one step.
 - There was no fitting of the hands against the controllers to convert (asked for "if we had it").

@@ -597,7 +597,6 @@ namespace ShipbreakerVR
 
         private static bool Draw(Hand hand, VrToolBelt.Zone zone, bool asTool = false)
         {
-            VrAdjust.Drawn();
             if (zone == VrToolBelt.Zone.Flashlight)
             {
                 ToggleFlashlight(hand);
