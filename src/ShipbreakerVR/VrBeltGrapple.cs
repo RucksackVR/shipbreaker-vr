@@ -259,7 +259,7 @@ namespace ShipbreakerVR
             foreach (var filter in prop.GetComponentsInChildren<MeshFilter>(true))
             {
                 var source = filter.GetComponent<MeshRenderer>();
-                if (source == null || filter.sharedMesh == null) continue;
+                if (source == null || filter.sharedMesh == null || InPreview(filter.transform, prop)) continue;
                 var copy = new GameObject(filter.name) { layer = filter.gameObject.layer };
                 copy.transform.SetParent(root.transform, false);
                 copy.transform.SetPositionAndRotation(filter.transform.position, filter.transform.rotation);
@@ -281,6 +281,15 @@ namespace ShipbreakerVR
             middle = root.transform.InverseTransformPoint(sum / parts);
             root.SetActive(false);
             return root;
+        }
+
+        // The game's charge has the frames of its cut on it, inactive until it is placed ('Deployed Cut Preview', 'Detonating
+        // Cut Preview'): copied they stood around the player as an orange frame (Raik, 2026-12-27).
+        private static bool InPreview(Transform piece, Transform prop)
+        {
+            for (var t = piece; t != null && t != prop; t = t.parent)
+                if (t.name.IndexOf("Cut Preview", System.StringComparison.Ordinal) >= 0) return true;
+            return false;
         }
 
         // Moves a tool's rest points so that the tool, once it lies on them, has its anchor (in its own axes) at the point
