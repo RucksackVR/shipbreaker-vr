@@ -283,7 +283,9 @@ namespace ShipbreakerVR
         private const float Straight = 0.985f;
 
         public static bool On { get; private set; }
-        public static bool Attached { get; private set; }
+        // Not while the player is at the kiosk to fit the tools (VrAdjust): they hold again once back.
+        public static bool Attached { get => attached && !VrAdjust.On; private set => attached = value; }
+        private static bool attached;
         public static bool Walking => Attached && walk.sqrMagnitude > 1e-4f;
         // From VrTorso: how far the model's hips moved by bending (the body's lean), in the world; the feet stay below
         // where the hips were before.
@@ -987,7 +989,7 @@ namespace ShipbreakerVR
 
         private static void Detach(string why)
         {
-            if (!Attached) return;
+            if (!attached) return;
             Attached = false;
             lostSince = -1f;
             surface = null;
@@ -1007,7 +1009,7 @@ namespace ShipbreakerVR
         // From VrFrame, each physics step.
         public static void FixedUpdate()
         {
-            if (!On) return;
+            if (!On || VrAdjust.On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
             if (player == null || vr == null || !eyeKnown) return;

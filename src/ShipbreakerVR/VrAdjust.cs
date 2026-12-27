@@ -45,6 +45,7 @@ namespace ShipbreakerVR
         private static Rigidbody body;
         private static Vector3 wasAt;
         private static Quaternion wasTurned;
+        private static Quaternion wasPlayspace;
         private static bool wasKinematic;
         private static RigidbodyInterpolation wasInterpolation;
         private static CollisionDetectionMode wasDetection;
@@ -140,7 +141,7 @@ namespace ShipbreakerVR
         private static bool ToKiosk()
         {
             var world = World.DefaultGameObjectInjectionWorld;
-            if (world == null) return Fail("no entity world");
+            if (world == null || VrCamera.Instance == null) return Fail("no entity world or VR camera");
             var manager = world.EntityManager;
             var players = manager.CreateEntityQuery(ComponentType.ReadOnly<SingletonLocalPlayer>());
             if (players.CalculateEntityCount() != 1) return Fail("no player entity");
@@ -153,6 +154,7 @@ namespace ShipbreakerVR
             Main.EventSystem.Post(ForceReleaseEvent.GetEvent(ForceReleaseEvent.ReleaseState.HandsAndGrapple, null));
             wasAt = shape.position;
             wasTurned = shape.rotation;
+            wasPlayspace = VrCamera.Instance.Playspace;
             wasKinematic = body.isKinematic;
             wasInterpolation = body.interpolation;
             wasDetection = body.collisionDetectionMode;
@@ -166,6 +168,10 @@ namespace ShipbreakerVR
             body.isKinematic = true;
             shape.position = spot.Position;
             shape.rotation = spot.Rotation;
+            // Upright on the horizon and straight at the mirror, whichever way the head is turned in the room.
+            kiosk = FindKiosk();
+            Aim(spot.Position, out _, out var ahead);
+            VrBody.Place(Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Inverse(VrCamera.Yaw(VrCamera.Instance.HeadRotation)));
             addedOxygen = !manager.HasComponent<InvulnerableOxygen>(player);
             if (addedOxygen) manager.AddComponent<InvulnerableOxygen>(player);
             var sessions = manager.CreateEntityQuery(ComponentType.ReadOnly<SingletonSessionEntity>());
@@ -195,40 +201,40 @@ namespace ShipbreakerVR
             Known.Clear();
             foreach (var entry in Entries()) Known[entry] = entry.Value;
             var head = VrCamera.Instance != null && VrCamera.Instance.Camera != null ? VrCamera.Instance.Camera.transform : null;
-            var rig = VrCamera.Instance != null ? VrCamera.Instance.transform.parent : null;
-            if (head == null || rig == null)
+            if (head == null)
             {
                 Close();
                 return;
             }
             var scale = VrCamera.WorldScale;
-            var up = rig.up;
-            Vector3 centre, forward;
-            var kiosk = FindKiosk();
-            if (kiosk != null)
-            {
-                // As the local mirror: beside the kiosk, 1.2 m to its side seen from the player, 30 cm towards the player.
-                up = kiosk.up;
-                var toPlayer = Vector3.ProjectOnPlane(head.position - kiosk.position, up);
-                if (toPlayer.sqrMagnitude < 0.01f) toPlayer = Vector3.ProjectOnPlane(kiosk.forward, up);
-                toPlayer.Normalize();
-                var side = Vector3.Cross(up, toPlayer).normalized;
-                var foot = kiosk.position - side * KioskAside + toPlayer * 0.3f;
-                centre = Vector3.ProjectOnPlane(foot, up) + up * Vector3.Dot(head.position - up * (MirrorBelowEyes * scale), up);
-                forward = Vector3.ProjectOnPlane(centre - head.position, up);
-                if (forward.sqrMagnitude < 0.01f) forward = -toPlayer;
-                forward.Normalize();
-            }
-            else
-            {
-                forward = Vector3.ProjectOnPlane(head.forward, up);
-                if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(rig.forward, up);
-                forward.Normalize();
-                centre = head.position + forward * (MirrorAhead * scale) - up * (MirrorBelowEyes * scale);
-            }
+            var up = Vector3.up;
+            Aim(head.position, out var centre, out var forward);
             VrAdjustMirror.Place(centre, forward, up, scale);
             Panel.Build(centre + up * ((VrAdjustMirror.Height / 2f + PanelGap + Panel.Height / 2f) * scale), forward, up, scale);
             Plugin.Log.LogInfo($"Adjust: {mode} at the kiosk, mirror {(kiosk != null ? $"beside '{kiosk.name}'" : $"{MirrorAhead} m ahead (no kiosk found)")}, {Vector3.Distance(centre, head.position):0.0} m away");
+        }
+
+        private static Transform kiosk;
+
+        // Where the mirror's middle stands for these eyes, and the level way to it: as the local mirror beside the kiosk,
+        // 1.2 m to its side seen from the player, 30 cm towards the player. The world's up throughout: it hangs plumb.
+        private static void Aim(Vector3 eyes, out Vector3 centre, out Vector3 forward)
+        {
+            var scale = VrCamera.WorldScale;
+            if (kiosk == null)
+            {
+                forward = VrCamera.Yaw(VrCamera.Instance.Playspace * VrCamera.Instance.HeadRotation) * Vector3.forward;
+                centre = eyes + forward * (MirrorAhead * scale) - Vector3.up * (MirrorBelowEyes * scale);
+                return;
+            }
+            var toPlayer = Vector3.ProjectOnPlane(eyes - kiosk.position, Vector3.up);
+            if (toPlayer.sqrMagnitude < 0.01f) toPlayer = Vector3.ProjectOnPlane(kiosk.forward, Vector3.up);
+            toPlayer.Normalize();
+            centre = kiosk.position - Vector3.Cross(Vector3.up, toPlayer) * KioskAside + toPlayer * 0.3f;
+            centre.y = eyes.y - MirrorBelowEyes * scale;
+            forward = Vector3.ProjectOnPlane(centre - eyes, Vector3.up);
+            if (forward.sqrMagnitude < 0.01f) forward = -toPlayer;
+            forward.Normalize();
         }
 
         private const string KioskName = "PRF_Kiosk_MasterJack";
@@ -263,6 +269,7 @@ namespace ShipbreakerVR
                 Main.EventSystem.Post(ForceReleaseEvent.GetEvent(ForceReleaseEvent.ReleaseState.HandsAndGrapple, null));
                 body.transform.position = wasAt;
                 body.transform.rotation = wasTurned;
+                VrBody.Place(wasPlayspace);
                 // As the game does after its teleport: kinematic for a physics step, then at rest.
                 releaseBody = true;
                 releaseAfter = Time.frameCount + 2;
@@ -589,6 +596,8 @@ namespace ShipbreakerVR
             foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
             {
                 if (m == null || m.shader == null || m.shader.name != "HDRP/Unlit") continue;
+                // Not a glow: the first try copied 'M_FX_Glow_Red_01' and the mirror shone red (Raik, 2026-12-27).
+                if (m.name.IndexOf("glow", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (source == null) source = m;
                 if (m.renderQueue < 2500 && (!m.HasProperty("_SurfaceType") || m.GetFloat("_SurfaceType") == 0f)) { source = m; break; }
             }
@@ -610,6 +619,12 @@ namespace ShipbreakerVR
             made.SetTextureScale("_UnlitColorMap", Vector2.one);
             made.SetTextureOffset("_UnlitColorMap", Vector2.zero);
             made.SetColor("_UnlitColor", color);
+            // Whatever was copied, no light of its own over the picture.
+            foreach (var glow in new[] { "_EmissiveColor", "_EmissiveColorLDR", "_EmissionColor" })
+                if (made.HasProperty(glow)) made.SetColor(glow, Color.black);
+            if (made.HasProperty("_EmissiveColorMap")) made.SetTexture("_EmissiveColorMap", null);
+            if (made.HasProperty("_EmissiveIntensity")) made.SetFloat("_EmissiveIntensity", 0f);
+            if (texture != null) Plugin.Log.LogInfo($"Adjust: mirror picture on {(source != null ? $"a copy of '{source.name}'" : "the plain shader")}, its glow off");
             return made;
         }
 

@@ -3507,13 +3507,20 @@ standing still (timeScale 0) and the mirror ahead wherever the player was; Raik 
   kinematic all through the mode (`VrAdjust.On`: also `VrClimb.Usable`, `VrControls.Flying` off, `VrMagBoots.Update`
   skipped). Back: moved to where it was, kinematic for two more frames, then at rest with its old interpolation and
   collision mode.
+- The view there (Raik's first test, 2026-12-27: it kept jumping back): the kinematic body does not take
+  `MoveRotation`, after the two seconds `BodyTargets` keeps it counted as turned by something else and VrBody took its
+  orientation over (log: 'Body stall:', 'View jump:' up to 65 degrees). While `VrAdjust.On` VrBody leads with the
+  playspace: always level, turned only around the world's up (right stick), the body set to it at once. On arrival
+  `VrBody.Place` faces the mirror whichever way the head is turned; back, the playspace from before is set again.
+  `VrMagBoots.Attached` tells false meanwhile, or the boots' surface tilted the view.
 - Oxygen: the game's `InvulnerableOxygen` on the player (OxygenSystem leaves such entities out). The shift's clock: the
   game's `TimerPausedByTrigger` on the session entity (as `TriggerableStopShiftTimer`). Each only added if not there,
   and only then taken off again.
 - The trigger: `VrInput.Hand.AdjustTriggerPressed` is a trigger of its own for the panel; `Trigger`/`TriggerValue` stay
   released while the mode is on, so no tool fires.
 - Mirror `VrAdjustMirror` (the local test mirror's technique: own camera at the head's mirror image, off-centre frustum,
-  HDRP/Unlit copy made opaque), 1.5 × 2.5 m, where the local mirror stands: 1.2 m beside 'PRF_Kiosk_MasterJack' seen
+  HDRP/Unlit copy made opaque; not from a glow material and with its emissive colour
+  black, a copy of 'M_FX_Glow_Red_01' shone red over the picture), 1.5 × 2.5 m, where the local mirror stands: 1.2 m beside 'PRF_Kiosk_MasterJack' seen
   from the player, 30 cm towards them, its middle 0.45 m below the eyes, facing the player (without a kiosk 2.5 m
   ahead). Placed 0.3 s after the teleport, once the rig is there. Panel above it: a world-space canvas in the options'
   font and text colour (taken from the open options screen), the game's yellow as accent; the laser (pointer pose of

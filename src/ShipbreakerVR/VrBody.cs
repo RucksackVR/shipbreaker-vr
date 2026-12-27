@@ -28,6 +28,17 @@ namespace ShipbreakerVR
 
         public static void Resync() => synced = false;
 
+        // The playspace set by the mod (VrAdjust's way to the kiosk and back): the body follows it, however it stands
+        // now; it is not taken for turned by something else.
+        public static void Place(Quaternion playspace)
+        {
+            if (VrCamera.Instance == null) return;
+            VrCamera.Instance.Playspace = playspace;
+            placed = true;
+        }
+
+        private static bool placed;
+
         // The game starts a shift looking up at the ship, which feels off with a real neck: the shift starts level instead,
         // in the same heading.
         public static void LevelNext() => levelNext = true;
@@ -44,12 +55,30 @@ namespace ShipbreakerVR
                 return;
             }
 
+            // Held at the kiosk (VrAdjust): the body is kinematic there and does not take MoveRotation, so after two seconds
+            // it counted as turned by something else and the view jumped back to it (Raik, 2026-12-27; up to 65 degrees in
+            // the log). There the view leads: always level, the right stick turns it around the world's up, the head is
+            // free, and the body is turned at once.
+            if (VrAdjust.On)
+            {
+                VrClimb.TakeSpin(Time.deltaTime);
+                vr.Playspace = VrCamera.Yaw(VrControls.TakeTurn() * vr.Playspace);
+                body.rotation = vr.Playspace * vr.HeadRotation * Quaternion.Inverse(cameraOffset);
+                return;
+            }
+
             // A level start asked for while the shift was still loading: synced again once its gameplay runs, so it applies.
             if (levelNext && synced && GameSession.CurrentGameState == GameSession.GameState.Gameplay) synced = false;
 
             var current = body.rotation;
             var mouse = Quaternion.Inverse(current) * gameTarget;
             var head = vr.HeadRotation;
+            if (placed)
+            {
+                placed = false;
+                recent.Clear();
+                recent.Add(current, Time.time);
+            }
 
             if (!synced || !IsRecent(current))
             {
