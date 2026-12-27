@@ -199,8 +199,8 @@ namespace ShipbreakerVR
                 range: Between(20f, 150f));
             // Raik (2026-12-15): where the pictograms of lamp and boots go (VrHudSign).
             SignPlace = Bind("Steuerung", "PiktogrammPosition", HudSigns.Place.Unten,
-                ("Where the pictograms of the helmet lamp and the magnetic boots are in the HUD. Bottom edge: in the row of the bars, the lamp left of the flight globe, the boot right of the fuel and oxygen warnings. Middle: both side by side in the middle, right above the bars.",
-                    "Wo die Piktogramme von Helmlampe und Magnetstiefeln im HUD sitzen. Unterer Rand: in der Reihe der Balken, die Lampe links von der Schubkugel, der Stiefel rechts von den Warnungen für Treibstoff und O2. Mitte: beide nebeneinander in der Mitte, direkt über den Balken."),
+                ("Where the pictograms of the helmet lamp and the magnetic boots are in the HUD. Bottom edge: in the row of the bars, the boot left of the flight globe, the lamp right of the fuel and oxygen warnings. Middle: both side by side in the middle, right above the bars.",
+                    "Wo die Piktogramme von Helmlampe und Magnetstiefeln im HUD sitzen. Unterer Rand: in der Reihe der Balken, der Stiefel links von der Schubkugel, die Lampe rechts von den Warnungen für Treibstoff und O2. Mitte: beide nebeneinander in der Mitte, direkt über den Balken."),
                 (new[] { "Bottom edge", "Middle" }, new[] { "Unterer Rand", "Mitte" }));
             AmbientOcclusion = Bind("Bild", "Umgebungsverdeckung", VrPerformance.Occlusion.Niedrig,
                 ("Shading in corners and creases. Low looks nearly the same and saves a lot of performance; the game default can stutter on the station. Off for the most performance.",
