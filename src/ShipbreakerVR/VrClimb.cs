@@ -1360,6 +1360,14 @@ namespace ShipbreakerVR
                     holding++;
                     continue;
                 }
+                // A heavy part pushed with the body braced (on the magnetic boots or a hand on the wall) that the hands
+                // cannot brake in time: the hand slides over it instead of stretching after it (PushSlide), and lets go
+                // past an edge or once the part is out of reach.
+                if (Pushes(hand) && Braced(hand) && !PushSlide(hand, out var why))
+                {
+                    LetGo(hand, false, why);
+                    continue;
+                }
                 var error = Hold(hand) - (Pushes(hand) ? HandWorld(hand) : PullPoint(hand));
                 // A part that moves follows the hand softly (PartPullTime), so it lags further in a quick swing: torn off
                 // only at twice the distance, as a firmly held one. Not while the body is drawn back after a catch on an edge.
@@ -2550,6 +2558,52 @@ namespace ShipbreakerVR
                 hand.Point = hand.Anchor.InverseTransformPoint(onPart);
                 return;
             }
+        }
+
+        // Raik (2026-12-27): standing on the magnetic boots and moving a heavy part (an asteroid piece) with both hands,
+        // the part comes to where it cannot be braked in time; the arms stretch, and the hold went on further than the
+        // hand, still held. Now past PushSlideFrom (beyond the 10 cm at which the push is full, so it still brakes with all
+        // it has) the hold slides over the part towards the hand, the arm as stretched as it is; where the part stops,
+        // that is the new hold. Over an edge (the surface no longer under the hand's way) or with the part past
+        // PushOutOfReach (moving straight away), the hand lets go. In m at world scale 1.
+        private const float PushSlideFrom = 0.15f;
+        private const float PushOutOfReach = 0.3f;
+        private static int pushSlideLogs;
+
+        // False, with why, when the hand can no longer hold the part it pushes.
+        private static bool PushSlide(Hand hand, out string why)
+        {
+            why = null;
+            var scale = VrCamera.WorldScale;
+            var at = HandWorld(hand);
+            var off = (Hold(hand) - at).magnitude - PushSlideFrom * scale;
+            if (off <= 0f || hand.Anchor == null || hand.Collider == null) return true;
+            var surface = hand.Anchor.TransformPoint(hand.Surface);
+            var normal = hand.Anchor.TransformDirection(hand.Normal).normalized;
+            var along = Vector3.ProjectOnPlane(at - surface, normal);
+            if (along.magnitude > 1e-4f)
+            {
+                var step = Mathf.Min(off, along.magnitude);
+                var next = surface + along.normalized * step;
+                var probe = next + normal * (0.05f * scale);
+                var on = Closest(hand.Collider, probe, Reach * scale);
+                // Past an edge the nearest surface lies round the corner, far off the way the hand slid.
+                if ((on - next).magnitude > (0.04f * scale + 0.3f * step))
+                {
+                    why = $"slid over an edge of '{hand.Collider.name}' it pushed";
+                    return false;
+                }
+                var turned = probe - on;
+                MoveHold(hand, surface, on, turned.sqrMagnitude > 1e-6f ? turned.normalized : normal, hand.Collider);
+                if (pushSlideLogs++ < 30)
+                    Plugin.Log.LogInfo($"Climbing push: {hand.Name} hand slides {step * 100f:0} cm over '{hand.Collider.name}', which it could not brake in time");
+            }
+            if ((Hold(hand) - at).magnitude > PushOutOfReach * scale)
+            {
+                why = $"'{hand.Collider.name}' moved out of reach";
+                return false;
+            }
+            return true;
         }
 
         // That hand works a heavy part while the other is braced on something that does not move.

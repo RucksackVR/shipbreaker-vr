@@ -2730,6 +2730,16 @@ boots both hands may push the same part (Raik: more force to set it moving): eac
 The hand on the switch is laid on its grip by VrHands as when held free (`VrNacelle.HeldBy`: turned round the grip
 with the controller, `SwitchHandShift` off it) also while it holds as a wall: without, the handle lay inside the palm
 (Raik's snapshot 20261227-160413).
+Pushing braced (boots or a hand on the wall), a part that cannot be braked in time no longer drags the hold out of
+reach while still held: past 15 cm (the push is full at 10 cm, so it still brakes with all it has) the hold slides over
+the part towards the hand (`VrClimb.PushSlide`, `MoveHold`, the normal taken from the surface found); it lets go over an
+edge (the nearest surface off the slid way by more than 4 cm + 30 % of the step) or once the part is 30 cm off,
+moving straight away. Log "Climbing push: ... slides".
+
+## Helmet lamp with either hand (0.35.1, 2026-12-27)
+
+Raik: the lamp has to switch with the right hand too. Its zone stays at the left of the helmet (`VrToolBelt.ZoneAt`);
+`VrToolBelt.Find` no longer leaves it to the hand on that side, so the right hand reaches across for it.
 
 ## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
 

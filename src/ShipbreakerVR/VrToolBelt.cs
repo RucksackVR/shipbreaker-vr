@@ -144,8 +144,9 @@ namespace ShipbreakerVR
             var body = ZoneOf(controller, local);
             var zone = VrLooseTools.Zone(controller, body);
             onBody = zone == body;
-            // The flashlight's hand is the one on its side of the helmet.
-            return zone == Zone.Flashlight && controller.IsLeft == LeftHanded ? Zone.None : zone;
+            // The flashlight at its side of the helmet, reached with either hand (Raik, 2026-12-27: also with the right;
+            // until then only the hand on its side).
+            return zone;
         }
 
         // Where the controller is relative to the head, in meters along the head's heading (x right, y up, z forward), as
