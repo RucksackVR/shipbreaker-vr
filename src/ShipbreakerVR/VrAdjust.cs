@@ -441,8 +441,8 @@ namespace ShipbreakerVR
                 var how = mode == Mode.ToolGrip
                     ? L("Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.",
                         "Zieh ein Werkzeug vom Körper. Drück die Greiftaste der anderen Hand am Werkzeug, um es zu greifen, und bewege es, bis es richtig in der Hand sitzt: Wo du loslässt, bleibt es.")
-                    : L("Squeeze the grip at the grapple on your right hip, the detonator on your left or the demo charge on your back to take it and move it where you want it: where you let go, it stays, and is drawn from there.",
-                        "Drück die Greiftaste am Greifhaken an der rechten Hüfte, am Zünder an der linken oder am Sprengsatz auf dem Rücken, um ihn zu greifen, und bewege ihn, wohin du willst: Wo du loslässt, bleibt er und wird von dort gezogen.");
+                    : L("Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there.",
+                        "Drück die Greiftaste irgendwo an einem Werkzeug am Körper und bewege es, wohin du willst, auch hinter den Rücken. Die andere Hand kann mit zugreifen, zum Umgreifen. Sind beide Hände offen, bleibt es dort und wird von dort gezogen.");
                 var w = Width * Units;
                 var h = Height * Units;
                 Text(root.transform, title.ToUpperInvariant(), new Rect(-w / 2f + 30f, h / 2f - 90f, w - 60f, 70f), 46f, Accent, TextAlignmentOptions.Left);

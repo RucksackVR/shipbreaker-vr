@@ -3517,7 +3517,12 @@ platform, and after trying that for a platform of its own up in the sun.
   drawing: HDRP culls all cameras first. Only with the suit; the game's own body has no helmet.
 - A demo charge on the back (`VrBeltGrapple.HangCharge`, a copy of the one on the game's hand, while any are left):
   its place is SprengsatzPlatz in `[Justierung]` (empty: `ChargeAt`), and the space the charges are drawn from
-  (`VrToolBelt.LowerBack`) moves along with it.
+  (`VrToolBelt.LowerBack`) moves along with it. Without the meshes under '... Cut Preview' (the frames of its cut).
+- Placing with both hands (`VrToolPlace.Hands`): a tool on the body is taken anywhere within 10 cm of its parts' boxes,
+  else by its zone. The hand that took hold last leads, letting go hands the lead to the other, and only with both open
+  it is stored. A hand without tracking keeps the tool where it was. The cutter has its place too (CutterPlatz, empty:
+  over the shoulder): up to 25 cm from there its large space moves along, farther away it is drawn within 20 cm of its
+  grip (`VrToolPlace.CutterAway`), before the other places there, and the space over the shoulder is off.
 - There as the game's own out-of-bounds teleport (`PlayableAreaUIController.TeleportPlayer`): the player
   entity's `RespawnLocation`, `ForceReleaseEvent` (hands and grapple), the body kinematic and moved there. It stays
   kinematic all through the mode (`VrAdjust.On`: also `VrClimb.Usable`, `VrControls.Flying` off, `VrMagBoots.Update`
