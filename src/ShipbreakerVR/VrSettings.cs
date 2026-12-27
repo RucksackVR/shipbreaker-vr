@@ -62,6 +62,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<float> BodyHeight;
         public static ConfigEntry<bool> FingerSensors;
         public static ConfigEntry<bool> OwnProfiles;
+        public static ConfigEntry<bool> ControllerTestLog;
         public static ConfigEntry<VrVideoAmbient.Surround> VideoSurround;
         public static ConfigEntry<float> IndexGripForce;
         public static ConfigEntry<float> VisorGlass;
@@ -520,6 +521,10 @@ namespace ShipbreakerVR
             OwnProfiles = Bind("Steuerung", "EigeneControllerProfile", true,
                 ("Valve Index and Steam Frame controllers use profiles of their own, with all their buttons; on the Index holding on needs a squeeze, a hand only lying on the grip no longer holds. Off: SteamVR translates them to the Oculus Touch mapping. Takes effect after restarting the game.",
                     "Valve-Index- und Steam-Frame-Controller nutzen eigene Profile mit allen ihren Tasten; beim Index braucht Festhalten einen Druck, eine nur aufliegende Hand hält nicht mehr fest. Aus: SteamVR übersetzt sie auf die Oculus-Touch-Belegung. Wirkt nach einem Neustart des Spiels."));
+            // The controller test log (VrControllerTestLog), off by default.
+            ControllerTestLog = Bind("Experimente", "ControllerTestprotokoll", false,
+                ("Experimental, for testers with Valve Index, Steam Frame or PSVR2 controllers. Writes what your controllers report (grip, grip force, trigger, buttons, stick, trackpad) to a text file in the game's folder: BepInEx\\ShipbreakerVR-Controllertest. Nothing is sent online; the file stays on your computer until you send it yourself. Leave it off while you are not testing.",
+                    "Experimentell, für Tester mit Valve-Index-, Steam-Frame- oder PSVR2-Controllern. Schreibt, was deine Controller melden (Griff, Griffkraft, Trigger, Tasten, Stick, Trackpad), in eine Textdatei im Spielordner: BepInEx\\ShipbreakerVR-Controllertest. Es wird nichts online versendet; die Datei bleibt auf deinem Rechner, bis du sie selbst verschickst. Lass es aus, solange du nicht testest."));
             // A player with Index controllers grabbed walls while working switches (Reddit, December 2026): the grip's value
             // is the fingers wrapped round the handle, high already with a hand resting on it. Holding on counts by the
             // grip's force sensor instead (VrInput.IndexHolds), as other games bind the Index (SteamVR's grab mode, NomaiVR).

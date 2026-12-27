@@ -32,6 +32,7 @@ namespace ShipbreakerVR
         private static readonly (string Name, System.Action Step)[] Steps =
         {
             ("input", VrInput.Update),
+            ("controller test log", VrControllerTestLog.Update),
             ("tool input", VrToolInput.Update),
             ("grapple reel", VrToolInput.ReelLength),
             ("loose tools", VrLooseTools.Track),

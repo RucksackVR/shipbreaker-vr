@@ -348,6 +348,7 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Hand gestures", "Handgesten"), Entry = VrSettings.HandGestures },
                 new BoolRow { Label = L("Finger sensors (Touch Pro/Plus, restart)", "Fingersensoren (Touch Pro/Plus, Neustart)"), Entry = VrSettings.FingerSensors },
                 new BoolRow { Label = L("Own controller profiles (Index, Steam Frame, restart)", "Eigene Controller-Profile (Index, Steam Frame, Neustart)"), Entry = VrSettings.OwnProfiles },
+                new BoolRow { Label = L("Controller test log (file only, nothing sent)", "Controller-Testprotokoll (nur Datei, nichts wird versendet)"), Entry = VrSettings.ControllerTestLog },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),

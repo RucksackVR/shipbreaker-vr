@@ -3482,3 +3482,12 @@ nor XR_FB_touch_controller_proximity (it does offer XR_EXT_hand_tracking and XR_
 Oculus Touch; and a thumb on the free space beside the buttons showed a thumbs up: the thumb rest, which Unity's Touch
 profile never binds. With FingerSensoren on, Unity's Touch profile is switched off and `VrTouchRestProfile` (the same
 actions plus /input/thumbrest/touch, core spec, no extension) takes the Touch profile.
+
+## Controller test log (0.35.1, 2026-12-27)
+
+Raik: an Index test log for testers, switchable under Gameplay → Experimental, off by default, and plainly saying that
+nothing is sent online. `VrControllerTestLog` (Experimente/ControllerTestprotokoll, false): while on and VR runs, one
+text file a session in `BepInEx\ShipbreakerVR-Controllertest` with the runtime, each hand's device and interaction
+profile, every change (3 %) of grip wrap, grip force, trigger, buttons, stick and trackpad (at most 20 lines a second a
+hand) and each grab/let go with its values. Flushed each second, closed when switched off or at unload, stops at 20 MB;
+a write error switches it off. Called from VrFrame right after VrInput.

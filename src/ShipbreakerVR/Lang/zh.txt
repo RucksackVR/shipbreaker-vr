@@ -269,3 +269,5 @@ Only Valve Index controllers: how hard you squeeze the grip to hold on, 0.05 a l
 Round the flight video	飞行视频周围
 What lies round the flight video at a new career's start. Ambient light: the video's colours light up the space round it, as the ambient light of a TV does on the wall behind it.	开始新职业时飞行视频周围的内容。环境光：视频的颜色照亮其周围的空间，就像电视的环境光照亮其后方的墙壁。
 Ambient light	环境光
+Controller test log (file only, nothing sent)	控制器测试日志（仅保存为文件，不会发送任何内容）
+Experimental, for testers with Valve Index, Steam Frame or PSVR2 controllers. Writes what your controllers report (grip, grip force, trigger, buttons, stick, trackpad) to a text file in the game's folder: BepInEx\ShipbreakerVR-Controllertest. Nothing is sent online; the file stays on your computer until you send it yourself. Leave it off while you are not testing.	实验性功能，供使用 Valve Index、Steam Frame 或 PSVR2 控制器的测试者使用。将控制器报告的数据（握把、握力、扳机、按键、摇杆、触控板）写入游戏文件夹中的文本文件：BepInEx\ShipbreakerVR-Controllertest。不会在线发送任何内容；文件保存在你的电脑上，除非你自己发送。不测试时请保持关闭。
