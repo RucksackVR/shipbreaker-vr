@@ -154,6 +154,14 @@ namespace ShipbreakerVR
 
         public static bool Holds => Hands[0].Control != null || Hands[1].Control != null;
 
+        // Whether that controller's hand holds a switch's handle, free or as a wall (VrHands lays the fist on it either way).
+        public static bool HeldBy(VrInput.Hand input)
+        {
+            foreach (var held in Hands)
+                if (held.Input == input && held.Control != null) return true;
+            return false;
+        }
+
         // Whether at, where a hand takes hold, is on the switch's grip: then where the hand sits on it and its direction
         // (VrClimb holds it there; further off the hand holds the hull as anywhere).
         public static bool OnGrip(InteractableObject control, Vector3 at, out Vector3 onGrip, out Vector3 axis)

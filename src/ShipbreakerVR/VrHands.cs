@@ -2511,7 +2511,9 @@ namespace ShipbreakerVR
                 return;
             }
             // Held free (a nacelle switch, VrClimb.HeldFree), the hand stays on its hold but turns with the controller.
-            var free = arm.Gripping && VrClimb.HeldFree(arm.Input);
+            // On a nacelle switch also while it holds as a wall, not braced (Raik, 2026-12-27: without the shift off the
+            // grip the handle lay inside the palm instead of under it, between the fingers).
+            var free = arm.Gripping && (VrClimb.HeldFree(arm.Input) || VrNacelle.HeldBy(arm.Input));
             var turn = free ? AroundBar(arm, false) * frame : arm.GripAnchor.rotation * arm.GripTurn;
             arm.GripWorld = turn;
             var placed = arm.GripAnchor.TransformPoint(arm.GripPoint) + turn * arm.GripOffset;

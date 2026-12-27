@@ -2727,6 +2727,9 @@ Raik then: everywhere the other hand on something fixed is needed, standing on t
 `VrClimb.Braced(input)` (VrNacelle, VrPullOff), `VrPullOff.OnWall` (also with the other hand on nothing) and the
 heavy-part push (`VrClimb.Pushes` without the other hand, and `Braced(hand)`, so the body does not give way). On the
 boots both hands may push the same part (Raik: more force to set it moving): each pushes it with its own force.
+The hand on the switch is laid on its grip by VrHands as when held free (`VrNacelle.HeldBy`: turned round the grip
+with the controller, `SwitchHandShift` off it) also while it holds as a wall: without, the handle lay inside the palm
+(Raik's snapshot 20261227-160413).
 
 ## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
 
