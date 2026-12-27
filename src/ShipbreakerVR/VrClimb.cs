@@ -22,7 +22,7 @@ namespace ShipbreakerVR
     // is an impact to the game (PlayerMotion.OnCollisionEnter: sound, sparks, shake and damage). So a sweep along the
     // velocity stops the body just short of anything ahead (KeepClear), and what still touches the thing held at low
     // speed is no impact (Soft, ImpactPatch). The colliders stay on, so the body does not go through it.
-    // Steuerung/SchwereTeileSchieben: with one hand braced on something fixed, the other works a heavy part with a limited
+    // Steuerung/SchwereTeileSchieben: with one hand braced on something fixed (or standing on the magnetic boots), the other works a heavy part with a limited
     // force (Pushes, BracedPush), less the heavier it is: it gathers speed slowly, keeps it, and is out of reach when the
     // hold tears off. With both hands on two heavy parts they push each other apart, the body between them, shared by the
     // masses.
@@ -2558,6 +2558,8 @@ namespace ShipbreakerVR
         private static bool Pushes(Hand hand)
         {
             if (!Pushable(hand)) return false;
+            // Standing on the magnetic boots the body is braced by them (Raik, 2026-12-27), as by a hand on the wall.
+            if (VrMagBoots.Attached && (!hand.Movable || hand.Heavy)) return true;
             var other = Other(hand);
             if (!other.Holding || other.Body == hand.Body) return false;
             // Two parts the game lets one grab and move keep sharing the pull as before (Pull).
@@ -2575,7 +2577,7 @@ namespace ShipbreakerVR
         private static bool Fixed(Hand hand) =>
             hand.Body == null || hand.Body.isKinematic || hand.Body.gameObject.layer == StaticLayer || hand.Body.mass > BracedPush.MaxMass;
 
-        private static bool Braced(Hand hand) => Fixed(Other(hand));
+        private static bool Braced(Hand hand) => VrMagBoots.Attached || Fixed(Other(hand));
 
         private static Hand Other(Hand hand) => hand == LeftHand ? RightHand : LeftHand;
 
@@ -2879,9 +2881,11 @@ namespace ShipbreakerVR
             return false;
         }
 
-        // Whether the other hand than that controller's holds on to something fixed (a counter hold, VrNacelle).
+        // Whether the body is braced for that controller's hand (a counter hold, VrNacelle, VrPullOff): the other hand
+        // holds on to something fixed, or the magnetic boots stand on the floor (Raik, 2026-12-27).
         public static bool Braced(VrInput.Hand input)
         {
+            if (VrMagBoots.Attached) return true;
             foreach (var hand in Hands)
                 if (hand.Input != input && hand.Holding && !hand.Movable && !hand.Free && hand.Anchor != null) return true;
             return false;

@@ -319,7 +319,7 @@ namespace ShipbreakerVR
 
         // Braced: the other hand holds on to something fixed, or the magnetic boots stand on the floor (Raik, 2026-12-27:
         // standing on the boots the switch works as well).
-        private static bool Braced(Held held) => VrClimb.Braced(held.Input) || VrMagBoots.Attached;
+        private static bool Braced(Held held) => VrClimb.Braced(held.Input);
 
         private static void Rebase(Held held, Vector3 grip, float angleAt)
         {

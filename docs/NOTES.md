@@ -2723,6 +2723,9 @@ only while braced (`Held.FreeNow`, checked every frame): not braced, the handle 
 hangs on the arm and climbs from it, and the switch does not move; braced again, the hand holds free and the switch
 follows the controller from where it is then (`Based` reset, Rebase). Standing on the magnetic boots counts as braced
 (`VrMagBoots.Attached`, Raik). The light levers (VrLever) still hold free.
+Raik then: everywhere the other hand on something fixed is needed, standing on the boots does as well. That is
+`VrClimb.Braced(input)` (VrNacelle, VrPullOff), `VrPullOff.OnWall` (also with the other hand on nothing) and the
+heavy-part push (`VrClimb.Pushes` without the other hand, and `Braced(hand)`, so the body does not give way).
 
 ## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
 
