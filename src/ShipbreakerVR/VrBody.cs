@@ -28,7 +28,7 @@ namespace ShipbreakerVR
 
         public static void Resync() => synced = false;
 
-        // The playspace set by the mod (VrAdjust's way to the kiosk and back): the body follows it, however it stands
+        // The playspace set by the mod (VrAdjust's way to its platform and back): the body follows it, however it stands
         // now; it is not taken for turned by something else.
         public static void Place(Quaternion playspace)
         {
@@ -55,7 +55,7 @@ namespace ShipbreakerVR
                 return;
             }
 
-            // Held at the kiosk (VrAdjust): the body is kinematic there and does not take MoveRotation, so after two seconds
+            // Held on the fitting's platform (VrAdjust): the body is kinematic there and does not take MoveRotation, so after two seconds
             // it counted as turned by something else and the view jumped back to it (Raik, 2026-12-27; up to 65 degrees in
             // the log). There the view leads: always level, the right stick turns it around the world's up, the head is
             // free, and the body is turned at once.

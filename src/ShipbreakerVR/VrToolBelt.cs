@@ -101,7 +101,7 @@ namespace ShipbreakerVR
         public static Zone Update(VrInput.Hand hand, bool quiet)
         {
             var zone = Find(hand, out var local, out var onBody);
-            // Placing the grapple or the detonator on the body (VrToolPlace): the hand takes the tool, draws nothing.
+            // Placing the grapple, the detonator or the charges on the body (VrToolPlace): the hand takes the tool, draws nothing.
             if (VrToolPlace.Handle(hand, zone)) zone = Zone.None;
             // Raik (2026-11-26): reaching towards the tools with a wall near, the wall comes first, so climbing along it
             // does not keep drawing a tool; to draw one, turn a little away from the wall.
@@ -254,9 +254,13 @@ namespace ShipbreakerVR
         private const float BackDeep = -0.7f;
         private const float BackSide = 0.28f;
 
-        private static bool LowerBack(Vector3 local, float wider) =>
-            local.y < BackTop + wider && local.y > BackBottom - wider && local.z < BackFront + wider && local.z > BackDeep - wider
-            && Mathf.Abs(local.x) < BackSide + wider;
+        private static bool LowerBack(Vector3 local, float wider)
+        {
+            // Moved with the charge where it is placed in the headset (VrToolPlace).
+            local -= VrToolPlace.ChargeShift;
+            return local.y < BackTop + wider && local.y > BackBottom - wider && local.z < BackFront + wider && local.z > BackDeep - wider
+                && Mathf.Abs(local.x) < BackSide + wider;
+        }
 
         private static bool OverRightShoulderOfBody(VrInput.Hand controller) =>
             ShoulderLocal(controller, out var shoulder) && OverRightShoulder(shoulder, CutterBehindBody);

@@ -495,6 +495,9 @@ namespace ShipbreakerVR
             return true;
         }
 
+        // Whether charges are left on the back (true while the game's controller is not there to ask).
+        internal static bool AnyLeft => controller == null || !(AnyCharges?.Invoke(controller, null) is bool any) || any;
+
         public static bool TakesOut(VrInput.Hand hand)
         {
             if (!On) return false;

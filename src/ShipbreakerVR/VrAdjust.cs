@@ -11,12 +11,12 @@ namespace ShipbreakerVR
 {
     // Fitting the tools in the game itself (Raik, 2026-12-27): instead of switching an option on, going back into the
     // game, fitting and switching it off again, a row in the VR options starts the fitting. The options and the pause
-    // menu close and the player is put on the kiosk's platform, where the game puts a player back who left the playable
-    // area (its RespawnLocation, as PlayableAreaUIController.TeleportPlayer does), in front of a mirror beside the kiosk
-    // (where Raik's local test mirror stands, VrSuitLocal). The world runs on; the player's body is held still there
-    // (kinematic: no thrust, no climbing, no magnetic boots), the oxygen is not used (the game's InvulnerableOxygen on the
-    // player) and the shift's clock stands (the game's TimerPausedByTrigger on the session, as TriggerableStopShiftTimer
-    // does). Above the mirror a panel in the options' font and colours tells what to do, with three buttons worked by a
+    // menu close and the player is put on a platform of its own (VrAdjustDeck) Above metres over where a shift starts
+    // (the game's RespawnLocation), in the sun, in front of a mirror, facing the station. The world runs on; the
+    // player's body is held still there (kinematic: no thrust, no climbing, no magnetic boots), the oxygen is not used
+    // (the game's InvulnerableOxygen on the player) and the shift's clock stands (the game's TimerPausedByTrigger on the
+    // session, as TriggerableStopShiftTimer does). In the mirror the helmet shows, which the player's own view leaves
+    // out. Above the mirror a panel in the options' font and colours tells what to do, with three buttons worked by a
     // laser from either hand and its trigger: reset (the mod's places), undo (the last change) and close. Closing puts
     // the player back where they were, at rest, and opens the pause menu and the VR options again, on the tab left.
     // Modes: the tools' grip in the hands (VrToolFit) and the tools' places on the body (VrToolPlace).
@@ -73,7 +73,7 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"Adjust: {mode} starts from VR menu {menu}, leaving the options");
         }
 
-        // From VrFrame right after VrInput: leaving and coming back, the player held at the kiosk, the panel worked.
+        // From VrFrame right after VrInput: leaving and coming back, the player held on the platform, the panel worked.
         public static void Update()
         {
             if (releaseBody) ReleaseBody();
@@ -85,7 +85,7 @@ namespace ShipbreakerVR
                 case Phase.Leaving:
                     if (state == GameSession.GameState.Gameplay)
                     {
-                        if (ToKiosk()) Set(Phase.Arriving);
+                        if (ToPlatform()) Set(Phase.Arriving);
                         else Set(Phase.None);
                         return;
                     }
@@ -122,8 +122,10 @@ namespace ShipbreakerVR
             Hold();
             if (phase == Phase.Arriving)
             {
-                // The rig follows the body a frame later: the mirror is placed once the eyes are at the kiosk.
-                if (since > 0.3f) Begin();
+                // The rig follows the body a frame later: once it is there, the eyes are put exactly at their place (they
+                // may have been away from the game's camera in the room), then the mirror is placed.
+                if (!stands && since > 0.15f) StandUp();
+                else if (since > 0.35f) Begin();
                 return;
             }
             Track();
@@ -137,8 +139,64 @@ namespace ShipbreakerVR
             phaseSince = Time.unscaledTime;
         }
 
-        // The player onto the kiosk's platform, held there; oxygen and the shift's clock stopped.
-        private static bool ToKiosk()
+        // How far the platform is above where a shift starts, in m: the first of these where nothing is in the way and the
+        // sun reaches (Raik: 30 to 40).
+        private static readonly float[] Above = { 35f, 40f, 30f };
+        private const string StationName = "PRF_Hab_Entry";
+        private static Vector3 deck;
+        private static Quaternion deckTurn;
+        private static bool stands;
+
+        private static Vector3 EyesAt => deck + deckTurn * new Vector3(0f, VrMagBoots.StandHeight, VrAdjustDeck.StandAt);
+
+        // Where the platform is: over the start, its wide side to the station's middle (the way in to the Hab).
+        private static void ChoosePlace(Vector3 start, Quaternion startTurn)
+        {
+            var station = FindActive(StationName);
+            var way = station != null ? Vector3.ProjectOnPlane(station.position - start, Vector3.up) : Vector3.zero;
+            // Straight along the bay, as the game's platform lies: the door is a little to the side of the start.
+            var back = Vector3.ProjectOnPlane(-(startTurn * Vector3.forward), Vector3.up);
+            if (way.sqrMagnitude < 0.25f || Vector3.Angle(way, back) < 20f) way = back;
+            if (way.sqrMagnitude < 0.01f) way = Vector3.forward;
+            deckTurn = Quaternion.LookRotation(way.normalized, Vector3.up);
+            var sun = Vector3.zero;
+            var brightest = 0f;
+            foreach (var light in Object.FindObjectsOfType<Light>())
+                if (light.type == LightType.Directional && light.isActiveAndEnabled && light.intensity > brightest)
+                {
+                    brightest = light.intensity;
+                    sun = -light.transform.forward;
+                }
+            var told = "";
+            var found = false;
+            foreach (var above in Above)
+            {
+                var at = start + Vector3.up * above;
+                var free = !Physics.CheckBox(at + Vector3.up * 1.5f, new Vector3(4f, 2f, 4f), deckTurn, ~0, QueryTriggerInteraction.Ignore);
+                var sunny = sun == Vector3.zero || !Physics.Raycast(at + Vector3.up * 1.5f, sun, out _, 500f, ~0, QueryTriggerInteraction.Ignore);
+                told += $" {above:0} m {(free ? "free" : "blocked")}, {(sunny ? "in the sun" : "in shadow")};";
+                if (!free || !sunny) continue;
+                deck = at;
+                found = true;
+                break;
+            }
+            if (!found) deck = start + Vector3.up * Above[0];
+            Plugin.Log.LogInfo($"Adjust: platform over the start:{told} facing {deckTurn * Vector3.forward}, the sun from {sun}, station {(station != null ? $"'{station.name}'" : "not found")}");
+        }
+
+        // The eyes exactly at their place over the deck, wherever in the room the head is.
+        private static void StandUp()
+        {
+            stands = true;
+            var head = VrCamera.Instance != null && VrCamera.Instance.Camera != null ? VrCamera.Instance.Camera.transform : null;
+            if (head == null || body == null) return;
+            var off = EyesAt - head.position;
+            body.transform.position += off;
+            Plugin.Log.LogInfo($"Adjust: the eyes put {off.magnitude * 100f:0} cm further, {VrMagBoots.StandHeight:0.00} m over the deck");
+        }
+
+        // The player onto the platform, held there; oxygen and the shift's clock stopped.
+        private static bool ToPlatform()
         {
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null || VrCamera.Instance == null) return Fail("no entity world or VR camera");
@@ -166,25 +224,26 @@ namespace ShipbreakerVR
                 body.angularVelocity = Vector3.zero;
             }
             body.isKinematic = true;
-            shape.position = spot.Position;
-            shape.rotation = spot.Rotation;
+            ChoosePlace(spot.Position, spot.Rotation);
+            stands = false;
+            VrAdjustDeck.Build(deck, deckTurn);
+            shape.position = EyesAt;
+            shape.rotation = deckTurn;
             // Upright on the horizon and straight at the mirror, whichever way the head is turned in the room.
-            kiosk = FindKiosk();
-            Aim(spot.Position, out _, out var ahead);
-            VrBody.Place(Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Inverse(VrCamera.Yaw(VrCamera.Instance.HeadRotation)));
+            VrBody.Place(deckTurn * Quaternion.Inverse(VrCamera.Yaw(VrCamera.Instance.HeadRotation)));
             addedOxygen = !manager.HasComponent<InvulnerableOxygen>(player);
             if (addedOxygen) manager.AddComponent<InvulnerableOxygen>(player);
             var sessions = manager.CreateEntityQuery(ComponentType.ReadOnly<SingletonSessionEntity>());
             session = sessions.CalculateEntityCount() == 1 ? sessions.GetSingletonEntity() : Entity.Null;
             addedClock = session != Entity.Null && !manager.HasComponent<TimerPausedByTrigger>(session);
             if (addedClock) manager.AddComponentData(session, default(TimerPausedByTrigger));
-            Plugin.Log.LogInfo($"Adjust: {mode}, the player put from {wasAt} onto the kiosk's platform at {spot.Position}; oxygen {(addedOxygen ? "stopped" : "already stopped")}, shift clock {(addedClock ? "stopped" : session == Entity.Null ? "not found" : "already stopped")}");
+            Plugin.Log.LogInfo($"Adjust: {mode}, the player put from {wasAt} onto the platform at {deck}; oxygen {(addedOxygen ? "stopped" : "already stopped")}, shift clock {(addedClock ? "stopped" : session == Entity.Null ? "not found" : "already stopped")}");
             return true;
         }
 
         private static bool Fail(string why)
         {
-            Plugin.Log.LogWarning($"Adjust: cannot go to the kiosk ({why}), stopped");
+            Plugin.Log.LogWarning($"Adjust: cannot go to the platform ({why}), stopped");
             return false;
         }
 
@@ -208,46 +267,23 @@ namespace ShipbreakerVR
             }
             var scale = VrCamera.WorldScale;
             var up = Vector3.up;
-            Aim(head.position, out var centre, out var forward);
+            var forward = deckTurn * Vector3.forward;
+            // Standing on the deck; sideways where the eyes are, so one looks straight into it.
+            var side = deckTurn * Vector3.right;
+            var centre = deck + forward * VrAdjustDeck.MirrorAt + side * Vector3.Dot(head.position - deck, side)
+                + up * ((VrAdjustMirror.Height / 2f + 0.03f) * scale);
             VrAdjustMirror.Place(centre, forward, up, scale);
             Panel.Build(centre + up * ((VrAdjustMirror.Height / 2f + PanelGap + Panel.Height / 2f) * scale), forward, up, scale);
-            Plugin.Log.LogInfo($"Adjust: {mode} at the kiosk, mirror {(kiosk != null ? $"beside '{kiosk.name}'" : $"{MirrorAhead} m ahead (no kiosk found)")}, {Vector3.Distance(centre, head.position):0.0} m away");
+            Plugin.Log.LogInfo($"Adjust: {mode} on the platform, mirror {Vector3.Distance(centre, head.position):0.0} m away");
         }
 
-        private static Transform kiosk;
-
-        // Where the mirror's middle stands for these eyes, and the level way to it: as the local mirror beside the kiosk,
-        // 1.2 m to its side seen from the player, 30 cm towards the player. The world's up throughout: it hangs plumb.
-        private static void Aim(Vector3 eyes, out Vector3 centre, out Vector3 forward)
-        {
-            var scale = VrCamera.WorldScale;
-            if (kiosk == null)
-            {
-                forward = VrCamera.Yaw(VrCamera.Instance.Playspace * VrCamera.Instance.HeadRotation) * Vector3.forward;
-                centre = eyes + forward * (MirrorAhead * scale) - Vector3.up * (MirrorBelowEyes * scale);
-                return;
-            }
-            var toPlayer = Vector3.ProjectOnPlane(eyes - kiosk.position, Vector3.up);
-            if (toPlayer.sqrMagnitude < 0.01f) toPlayer = Vector3.ProjectOnPlane(kiosk.forward, Vector3.up);
-            toPlayer.Normalize();
-            centre = kiosk.position - Vector3.Cross(Vector3.up, toPlayer) * KioskAside + toPlayer * 0.3f;
-            centre.y = eyes.y - MirrorBelowEyes * scale;
-            forward = Vector3.ProjectOnPlane(centre - eyes, Vector3.up);
-            if (forward.sqrMagnitude < 0.01f) forward = -toPlayer;
-            forward.Normalize();
-        }
-
-        private const string KioskName = "PRF_Kiosk_MasterJack";
-        private const float KioskAside = 1.2f;
-        // Without a kiosk: the mirror's middle ahead of the eyes; and below them, in m at world scale 1; the panel above.
-        private const float MirrorAhead = 2.5f;
-        private const float MirrorBelowEyes = 0.45f;
+        // The panel over the mirror, in m at world scale 1.
         private const float PanelGap = 0.05f;
 
-        private static Transform FindKiosk()
+        private static Transform FindActive(string name)
         {
             foreach (var t in Object.FindObjectsOfType<Transform>())
-                if (t.name.StartsWith(KioskName, System.StringComparison.Ordinal) && t.gameObject.activeInHierarchy) return t;
+                if (t.name.StartsWith(name, System.StringComparison.Ordinal)) return t;
             return null;
         }
 
@@ -256,6 +292,7 @@ namespace ShipbreakerVR
         {
             VrAdjustMirror.Remove();
             Panel.Remove();
+            VrAdjustDeck.Remove();
             var world = World.DefaultGameObjectInjectionWorld;
             if (world != null)
             {
@@ -404,8 +441,8 @@ namespace ShipbreakerVR
                 var how = mode == Mode.ToolGrip
                     ? L("Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.",
                         "Zieh ein Werkzeug vom Körper. Drück die Greiftaste der anderen Hand am Werkzeug, um es zu greifen, und bewege es, bis es richtig in der Hand sitzt: Wo du loslässt, bleibt es.")
-                    : L("Squeeze the grip at the grapple on your right hip or the detonator on your left to take it and move it where you want it: where you let go, it stays, and is drawn from there.",
-                        "Drück die Greiftaste am Greifhaken an der rechten Hüfte oder am Zünder an der linken, um ihn zu greifen, und bewege ihn, wohin du willst: Wo du loslässt, bleibt er und wird von dort gezogen.");
+                    : L("Squeeze the grip at the grapple on your right hip, the detonator on your left or the demo charge on your back to take it and move it where you want it: where you let go, it stays, and is drawn from there.",
+                        "Drück die Greiftaste am Greifhaken an der rechten Hüfte, am Zünder an der linken oder am Sprengsatz auf dem Rücken, um ihn zu greifen, und bewege ihn, wohin du willst: Wo du loslässt, bleibt er und wird von dort gezogen.");
                 var w = Width * Units;
                 var h = Height * Units;
                 Text(root.transform, title.ToUpperInvariant(), new Rect(-w / 2f + 30f, h / 2f - 90f, w - 60f, 70f), 46f, Accent, TextAlignmentOptions.Left);
@@ -542,6 +579,7 @@ namespace ShipbreakerVR
         private static RenderTexture picture;
         private static Material look;
         private static float size = 1f;
+        private static bool helmetShown;
 
         public static void Place(Vector3 centre, Vector3 forward, Vector3 up, float scale)
         {
@@ -677,7 +715,14 @@ namespace ShipbreakerVR
             const float far = 500f;
             camera.nearClipPlane = near;
             camera.farClipPlane = far;
-            camera.cullingMask = vr.Camera.cullingMask;
+            // The pass layer besides: there the helmet is, which the player's own view leaves out.
+            camera.cullingMask = vr.Camera.cullingMask | 1 << VrUi.PassLayer;
+            var worn = VrSuitLocal.MirrorHelmet(true);
+            if (worn != helmetShown)
+            {
+                helmetShown = worn;
+                Plugin.Log.LogInfo($"Adjust: the helmet {(worn ? "shows in the mirror" : "is not in the mirror (no suit's helmet)")}");
+            }
             var p = new Matrix4x4();
             p[0, 0] = 2f * near / (r - l);
             p[0, 2] = (r + l) / (r - l);
@@ -691,6 +736,8 @@ namespace ShipbreakerVR
 
         public static void Remove()
         {
+            VrSuitLocal.MirrorHelmet(false);
+            helmetShown = false;
             if (camera != null) camera.targetTexture = null;
             if (placed != null) Object.Destroy(placed);
             if (picture != null)

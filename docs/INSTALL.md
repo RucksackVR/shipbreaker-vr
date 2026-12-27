@@ -99,7 +99,7 @@ flat game.
   and a grip that leans forward. With it off, the mod copies the detailed left side onto the right, mirrored (small
   print there reads backwards); `CutterSpiegeln = false` under `[Bild]` in the config file switches that off too.
 - If the cutter, the grapple or the detonator does not sit right in your hand, press "Adjust tool grip" in the
-  VR options: you are put on the kiosk's platform in front of a mirror with a panel above it; you stay there, the world
+  VR options: you are put on a platform high up in the sun in front of a mirror with a panel above it; you stay there, the world
   goes on, but your oxygen and the shift's clock stand still.
   While one hand holds the tool, squeeze the grip of the other hand at the tool to grab it, then move and
   turn it into place; letting go stores it, separately for each tool and hand (the detonator once, mirrored for the

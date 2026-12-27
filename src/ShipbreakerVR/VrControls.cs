@@ -229,7 +229,7 @@ namespace ShipbreakerVR
                 if (VrSuitPower.Off) VrFlightComfort.StopAligning("the suit is shut down");
                 // Standing on magnetic boots (VrMagBoots, Raik 2026-12-09): upright on the surface, the right stick only
                 // turns around its up, the left stick walks; no pitching, rolling or levelling to the horizon.
-                // The same held at the kiosk while fitting the tools (VrAdjust).
+                // The same held on its platform while fitting the tools (VrAdjust).
                 else if (VrMagBoots.Attached || VrAdjust.On)
                 {
                     if (VrInput.Right.Valid) TurnOnBoots(VrInput.Right.Stick, playspace);

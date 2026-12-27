@@ -12,18 +12,19 @@ namespace ShipbreakerVR
     // the detonator's box by as much as the detonator moved. Switched off, the tools are drawn as before, from where they
     // were put. Kept as for right-handers (the body's x to the right); the left-handed get the mirror image, as all of
     // the belt (VrToolBelt.Sided). Empty entries: the mod's own places (VrBeltGrapple.BodyAt, DetonatorAt).
-    // The cutter and the charges' place behind the back may follow later (Raik: "first those two, because one can see
-    // them").
+    // The charges' place behind the back since 2026-12-27 (Raik), a charge showing there now (VrBeltGrapple): stored in
+    // SprengsatzPlatz, the space they are drawn from moves along. The cutter may follow later.
     internal static class VrToolPlace
     {
         private static readonly VrToolFit.Hold GrappleHold = new VrToolFit.Hold();
         private static readonly VrToolFit.Hold DetonatorHold = new VrToolFit.Hold();
+        private static readonly VrToolFit.Hold ChargeHold = new VrToolFit.Hold();
 
         // Placing the tools on the body (VrAdjust, from the VR options).
         public static bool On => VrAdjust.Is(VrAdjust.Mode.ToolPlace);
 
         // For the tests: the stored places, so they can try the mod's own.
-        internal static ConfigEntry<string>[] PlaceEntries => new[] { GrappleHold.Entry, DetonatorHold.Entry };
+        internal static ConfigEntry<string>[] PlaceEntries => new[] { GrappleHold.Entry, DetonatorHold.Entry, ChargeHold.Entry };
         internal static ConfigEntry<string>[] Entries => PlaceEntries;
 
         public static void Bind()
@@ -33,6 +34,33 @@ namespace ShipbreakerVR
                 "Where the grapple hangs on the body: its body's middle in centimeters from the eye, in the axes the belt is measured in (x right, y up, z forward, as when looking down at the hip), then its turn against the body's heading in degrees (pitch, yaw, roll), as \"x y z / pitch yaw roll\". Stored while placing the tools; empty for the mod's place.");
             DetonatorHold.Entry = VrSettings.Bind("Justierung", "ZuenderPlatz", "-27.1 -76.1 3.4 / 44.2 41.4 17.5",
                 "Where the charges' detonator hangs on the body: its middle in centimeters, in the axes its zone is measured in (x right, y up, z forward), then its turn against the body's heading in degrees (pitch, yaw, roll), as \"x y z / pitch yaw roll\". Stored while placing the tools; empty for the mod's place.");
+            ChargeHold.Entry = VrSettings.Bind("Justierung", "SprengsatzPlatz", "",
+                "Where the demo charges hang on the back: the charge's middle in centimeters, in the axes their space is measured in (from the eye with the head upright: x right, y up, z forward), then its turn against the body's heading in degrees (pitch, yaw, roll), as \"x y z / pitch yaw roll\". Stored while placing the tools; empty for the mod's place.");
+        }
+
+        // The charge on the back, and how far the space the charges are drawn from is moved with it.
+        public static void Charge(out Vector3 at, out Quaternion turn)
+        {
+            if (dragging == Tool.Charge)
+            {
+                at = dragAt;
+                turn = dragTurn;
+                return;
+            }
+            if (ChargeHold.TryGet(out at, out turn)) return;
+            at = VrBeltGrapple.ChargeAt;
+            turn = VrBeltGrapple.ChargeTurn;
+        }
+
+        public static Vector3 ChargeShift
+        {
+            get
+            {
+                Vector3 at;
+                if (dragging == Tool.Charge) at = dragAt;
+                else if (ChargeHold.Entry == null || !ChargeHold.TryGet(out at, out _)) return Vector3.zero;
+                return at - VrBeltGrapple.ChargeAt;
+            }
         }
 
         private static Quaternion GrappleDefaultTurn =>
@@ -97,7 +125,19 @@ namespace ShipbreakerVR
         public static Quaternion Sided(Quaternion turn) =>
             VrToolBelt.LeftHanded ? new Quaternion(turn.x, -turn.y, -turn.z, turn.w) : turn;
 
-        private enum Tool { None, Grapple, Detonator }
+        private enum Tool { None, Grapple, Detonator, Charge }
+
+        private static string NameOf(Tool tool) => tool == Tool.Grapple ? "grapple" : tool == Tool.Detonator ? "detonator" : "demo charge";
+
+        private static Vector3 RefOf(Tool tool) =>
+            tool == Tool.Grapple ? VrToolBelt.HipRef : tool == Tool.Detonator ? VrToolBelt.ChargeRef : VrToolBelt.ShoulderRef;
+
+        private static void PlaceOf(Tool tool, out Vector3 at, out Quaternion turn)
+        {
+            if (tool == Tool.Grapple) Grapple(out at, out turn);
+            else if (tool == Tool.Detonator) Detonator(out at, out turn);
+            else Charge(out at, out turn);
+        }
 
         private static Tool dragging;
         private static XRNode draggedBy;
@@ -125,17 +165,17 @@ namespace ShipbreakerVR
             }
             if (!On || dragging != Tool.None || !hand.Grip.Pressed) return false;
             var tool = zone == VrToolBelt.Zone.Grapple && VrBeltGrapple.GrappleHanging ? Tool.Grapple
-                : zone == VrToolBelt.Zone.Detonator && VrBeltGrapple.DetonatorHanging ? Tool.Detonator : Tool.None;
+                : zone == VrToolBelt.Zone.Detonator && VrBeltGrapple.DetonatorHanging ? Tool.Detonator
+                : zone == VrToolBelt.Zone.DemoCharge && VrBeltGrapple.ChargeHanging ? Tool.Charge : Tool.None;
             if (tool == Tool.None) return false;
             if (!hand.TryGetGripPose(out var controller, out var controllerTurn) || !ToTracking(tool, out var toolAt, out var toolTurn)) return false;
             grabAt = Quaternion.Inverse(controllerTurn) * (toolAt - controller);
             grabTurn = Quaternion.Inverse(controllerTurn) * toolTurn;
-            if (tool == Tool.Grapple) Grapple(out dragAt, out dragTurn);
-            else Detonator(out dragAt, out dragTurn);
+            PlaceOf(tool, out dragAt, out dragTurn);
             dragging = tool;
             draggedBy = hand.Node;
             hand.Buzz(0.4f, 0.05f);
-            Plugin.Log.LogInfo($"Tool place: {hand.Name} hand takes the {(tool == Tool.Grapple ? "grapple" : "detonator")} to place it");
+            Plugin.Log.LogInfo($"Tool place: {hand.Name} hand takes the {NameOf(tool)} to place it");
             return true;
         }
 
@@ -147,9 +187,8 @@ namespace ShipbreakerVR
             if (!VrToolBelt.BodyFrame(out var neck, out var heading)) return false;
             Vector3 local;
             Quaternion localTurn;
-            if (tool == Tool.Grapple) Grapple(out local, out localTurn);
-            else Detonator(out local, out localTurn);
-            var reference = tool == Tool.Grapple ? VrToolBelt.HipRef : VrToolBelt.ChargeRef;
+            PlaceOf(tool, out local, out localTurn);
+            var reference = RefOf(tool);
             at = neck + heading * (VrToolBelt.Sided(local) - reference);
             turn = heading * Sided(localTurn);
             return true;
@@ -160,7 +199,7 @@ namespace ShipbreakerVR
             if (!hand.TryGetGripPose(out var controller, out var controllerTurn) || !VrToolBelt.BodyFrame(out var neck, out var heading)) return false;
             var at = controller + controllerTurn * grabAt;
             var turn = controllerTurn * grabTurn;
-            var reference = dragging == Tool.Grapple ? VrToolBelt.HipRef : VrToolBelt.ChargeRef;
+            var reference = RefOf(dragging);
             dragAt = VrToolBelt.Sided(Quaternion.Inverse(heading) * (at - neck) + reference);
             dragTurn = Sided(Quaternion.Inverse(heading) * turn);
             return true;
@@ -168,8 +207,8 @@ namespace ShipbreakerVR
 
         private static void Store()
         {
-            var hold = dragging == Tool.Grapple ? GrappleHold : DetonatorHold;
-            var name = dragging == Tool.Grapple ? "grapple" : "detonator";
+            var hold = dragging == Tool.Grapple ? GrappleHold : dragging == Tool.Detonator ? DetonatorHold : ChargeHold;
+            var name = NameOf(dragging);
             dragging = Tool.None;
             hold.Store(dragAt, dragTurn);
             Plugin.Log.LogInfo($"Tool place: the {name} stays at ({dragAt.x:0.00}, {dragAt.y:0.00}, {dragAt.z:0.00}) m, its zone with it");

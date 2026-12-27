@@ -283,7 +283,7 @@ namespace ShipbreakerVR
         private const float Straight = 0.985f;
 
         public static bool On { get; private set; }
-        // Not while the player is at the kiosk to fit the tools (VrAdjust): they hold again once back.
+        // Not while the player is on the platform to fit the tools (VrAdjust): they hold again once back.
         public static bool Attached { get => attached && !VrAdjust.On; private set => attached = value; }
         private static bool attached;
         public static bool Walking => Attached && walk.sqrMagnitude > 1e-4f;
@@ -386,6 +386,8 @@ namespace ShipbreakerVR
         private const float HeelDownBy = 0.4f;
         private static bool standKnown;
         private static float crouch;
+        // The eyes' height over the soles standing straight (a guess until the legs are found), in the world.
+        internal static float StandHeight => standHeight;
         private static float standHeight = 1.75f;
         private static bool heightKnown;
         private static float legLength = 0.8f;
@@ -883,7 +885,7 @@ namespace ShipbreakerVR
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
-            // Held at the kiosk while fitting the tools (VrAdjust): the boots stay as they were.
+            // Held on its platform while fitting the tools (VrAdjust): the boots stay as they were.
             if (VrAdjust.On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;

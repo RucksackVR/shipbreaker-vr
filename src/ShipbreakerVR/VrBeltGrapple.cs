@@ -52,6 +52,17 @@ namespace ShipbreakerVR
         // as the grapple's body on the other side) and 55 cm below the neck. Then 7 cm further forward still (Raik).
         internal static readonly Vector3 DetonatorAt = new Vector3(-0.26f, -0.72f, 0.07f);
 
+        // Where a demo charge shows on the back (Raik, 2026-12-27: until then nothing did, so one could not see where they
+        // are): behind the lower back, in the middle of the width of the space they are drawn from (VrToolBelt.LowerBack),
+        // in its axes. The suit's back lies about 10 cm behind the neck there (Anzug-Koerper.suit at 0.9 to 1.1 m), the
+        // charge flat on it, its own back to the suit.
+        internal static readonly Vector3 ChargeAt = new Vector3(0f, -0.62f, -0.15f);
+        internal static readonly Quaternion ChargeTurn = new Quaternion(0f, 1f, 0f, 0f);
+        internal static bool ChargeHanging => chargeShown != null && chargeShown.activeSelf;
+        private static GameObject chargeShown;
+        private static Vector3 chargeMiddle;
+        private static float nextCharge;
+
         // For VrToolPlace: the grapple hangs on its rest point at the hip, the detonator's copy shows there.
         internal static bool GrappleHanging { get; private set; }
         internal static bool DetonatorHanging => detonatorPlaced && detonatorShown != null && detonatorShown.activeSelf;
@@ -139,6 +150,31 @@ namespace ShipbreakerVR
                 Hang(cutterModel, cutterRest, CutterShadow(cutter), CutterShadowRest(cutter), cutterAt, cutterRotation, Vector3.zero);
 
             HangDetonator(neck, heading);
+            HangCharge(neck, heading);
+        }
+
+        // A charge on the back, a copy of the one the game has on the hand, while there are charges (while fitting also
+        // without any, to see where they go).
+        private static void HangCharge(Vector3 neck, Quaternion heading)
+        {
+            var equipment = GameRefs.Equipment;
+            var prop = VrHands.ChargeModel;
+            VrToolPlace.Charge(out var place, out var turn);
+            var at = Vector3.zero;
+            var turned = Quaternion.identity;
+            var shows = detonatorUnlocked && equipment != null && equipment.CanEquip(EquipmentController.Equipment.DemoCharge)
+                && (VrAdjust.On || VrChargeByHand.AnyLeft)
+                && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(place) - VrToolBelt.ShoulderRef), heading * VrToolPlace.Sided(turn), out at, out turned);
+            if (shows && chargeShown == null && prop != null && Time.unscaledTime >= nextCharge)
+            {
+                nextCharge = Time.unscaledTime + 2f;
+                // The copy keeps the prop's own turn, whatever the hand does with it.
+                chargeShown = CopyDetonator(prop, "ShipbreakerVR demo charge on the back", out var parts, out chargeMiddle);
+                Plugin.Log.LogInfo($"Belt grapple: a demo charge shows on the back, {parts} part(s) copied from '{prop.name}'");
+            }
+            if (chargeShown == null) return;
+            if (shows) chargeShown.transform.SetPositionAndRotation(at - turned * chargeMiddle, turned);
+            if (chargeShown.activeSelf != shows) chargeShown.SetActive(shows);
         }
 
         // The detonator's copy at the hip, while the player has the charges and the detonator is put away.
@@ -351,6 +387,7 @@ namespace ShipbreakerVR
             GrappleHanging = false;
             if (detonatorShown != null && detonatorShown.activeSelf) detonatorShown.SetActive(false);
             detonatorPlaced = false;
+            if (chargeShown != null && chargeShown.activeSelf) chargeShown.SetActive(false);
             // A tool afloat keeps its rest points where it floats (VrLooseTools); they go back once it is on the body again.
             foreach (var m in moved)
                 if (m.Point != null && !VrLooseTools.Holds(m.Point))
@@ -367,6 +404,8 @@ namespace ShipbreakerVR
             if (detonatorShown != null) Object.Destroy(detonatorShown);
             detonatorShown = null;
             detonatorOf = null;
+            if (chargeShown != null) Object.Destroy(chargeShown);
+            chargeShown = null;
             gun = null;
             cutter = null;
             model = null;

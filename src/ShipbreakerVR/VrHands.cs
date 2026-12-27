@@ -861,6 +861,8 @@ namespace ShipbreakerVR
         // back when it is no longer set, if nothing has set it since. The detonator stays on the hand.
         private const string ChargeProp = "PRF_Demo_Charge";
         private static Transform chargeProp, chargeMesh;
+        // The game's charge on the hand, found or not yet; for its copy on the back (VrBeltGrapple).
+        internal static Transform ChargeModel => chargeProp;
         private static Moved chargeMoved;
         private static bool chargeSet;
 

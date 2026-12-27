@@ -3492,17 +3492,33 @@ profile, every change (3 %) of grip wrap, grip force, trigger, buttons, stick an
 hand) and each grab/let go with its values. Flushed each second, closed when switched off or at unload, stops at 20 MB;
 a write error switches it off. Called from VrFrame right after VrInput.
 
-## Fitting at the kiosk, before a mirror (0.35.1, 2026-12-27)
+## Fitting on a platform of its own, before a mirror (0.35.1, 2026-12-27)
 
 Raik: no more switching *Adjust tool grip* / *Place tools on the body* on, going into the game and switching them off
 again. The rows are actions now (`VrAdjust.Start`, modes ToolGrip and ToolPlace; the bools Justierung/WerkzeugeJustieren
 and WerkzeugPositionAnpassen are gone, `VrToolFit.On` / `VrToolPlace.On` ask `VrAdjust.Is`). First built with the game
-standing still (timeScale 0) and the mirror ahead wherever the player was; Raik then asked for the kiosk instead.
+standing still (timeScale 0) and the mirror ahead wherever the player was; Raik then asked for the kiosk's
+platform, and after trying that for a platform of its own up in the sun.
 - Leaving: `UnifiedOptionsScreen.TryGoBack` (as the B button), then `PauseMenuController.HidePauseMenu`; once the state is
-  Gameplay the player is put on the kiosk's platform. Coming back: `VrMenuInput.PauseRequested` holds the menu button
+  Gameplay the player is put on the platform. Coming back: `VrMenuInput.PauseRequested` holds the menu button
   (pressed[7]) for four ticks, the game opens its pause menu, then `VrOptionsMenu.Open(menu)` runs the VR entry's click;
   a VR menu opens on the tab it was left on. Pausing during the mode (right stick) puts the player back and ends it.
-- To the kiosk as the game's own out-of-bounds teleport (`PlayableAreaUIController.TeleportPlayer`): the player
+- The platform (`VrAdjustDeck`): the kiosk's is one mesh with the MasterJack's tower ('SO_MasterJax_Antenna1', drawn
+  from a combined mesh, not readable at run time), so it is built in code to the original's measures (read from the
+  game's files: deck's corners, 26 cm thick, handrail 50 cm up), railed on all six sides, with the original's loaded
+  material 'M_MasterJax_01' and its places in the picture. No colliders. 35 m over the start (`RespawnLocation`), 40 or
+  30 where that is blocked or in shadow (log: 'Adjust: platform over the start'); the playable area's nodes reach up
+  to 64 m there. Its wide side and the player face the station (the way in to the Hab). The sun shines from the bay
+  towards the station, 36 degrees high, so from behind: two shadowless lamps at the mirror, each 35 % of the sun's lux
+  on the player, light the front.
+- The eyes are put at `VrMagBoots.StandHeight` over the deck once the rig is there, wherever in the room the head is.
+- The helmet in the mirror: `VrSuitLocal.MirrorHelmet` draws helmet and visor once more on `VrUi.PassLayer`, which the
+  headset's camera leaves out and the mirror's draws. Not by switching the player's own helmet around the mirror's
+  drawing: HDRP culls all cameras first. Only with the suit; the game's own body has no helmet.
+- A demo charge on the back (`VrBeltGrapple.HangCharge`, a copy of the one on the game's hand, while any are left):
+  its place is SprengsatzPlatz in `[Justierung]` (empty: `ChargeAt`), and the space the charges are drawn from
+  (`VrToolBelt.LowerBack`) moves along with it.
+- There as the game's own out-of-bounds teleport (`PlayableAreaUIController.TeleportPlayer`): the player
   entity's `RespawnLocation`, `ForceReleaseEvent` (hands and grapple), the body kinematic and moved there. It stays
   kinematic all through the mode (`VrAdjust.On`: also `VrClimb.Usable`, `VrControls.Flying` off, `VrMagBoots.Update`
   skipped). Back: moved to where it was, kinematic for two more frames, then at rest with its old interpolation and
@@ -3520,9 +3536,8 @@ standing still (timeScale 0) and the mirror ahead wherever the player was; Raik 
   released while the mode is on, so no tool fires.
 - Mirror `VrAdjustMirror` (the local test mirror's technique: own camera at the head's mirror image, off-centre frustum,
   HDRP/Unlit copy made opaque; not from a glow material and with its emissive colour
-  black, a copy of 'M_FX_Glow_Red_01' shone red over the picture), 1.5 × 2.5 m, where the local mirror stands: 1.2 m beside 'PRF_Kiosk_MasterJack' seen
-  from the player, 30 cm towards them, its middle 0.45 m below the eyes, facing the player (without a kiosk 2.5 m
-  ahead). Placed 0.3 s after the teleport, once the rig is there. Panel above it: a world-space canvas in the options'
+  black, a copy of 'M_FX_Glow_Red_01' shone red over the picture), 1.5 × 2.5 m, standing on the deck 3 m from the eyes,
+  placed 0.35 s after the teleport. Panel above it: a world-space canvas in the options'
   font and text colour (taken from the open options screen), the game's yellow as accent; the laser (pointer pose of
   either hand) shows only while it meets the panel.
 - Undo/reset: each change of the mode's `[Justierung]` entries (`VrToolFit.Entries`, `VrToolPlace.Entries`) is one step;
