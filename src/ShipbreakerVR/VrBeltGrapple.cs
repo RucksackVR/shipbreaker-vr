@@ -101,6 +101,8 @@ namespace ShipbreakerVR
 
         private static GunController gun;
         private static CuttingToolController cutter;
+        private static Transform dressedCutter;
+        private static float nextDress;
         private static Transform model;
         private static Transform grip;
         private static Transform body;
@@ -152,6 +154,15 @@ namespace ShipbreakerVR
             VrToolPlace.Cutter(out var cutterPlace, out var cutterTurn);
             CutterOnBody = cutterModel != null && cutterRest != null && cutterModel.parent == cutterRest
                 && !VrLooseTools.IsLoose(EquipmentController.Equipment.CuttingTool) ? cutterModel : null;
+            // The new cutter's model also before a hand first draws it (Raik, 2026-12-27: until then the game's old one hung
+            // there); the shadow's twin with it. Looked at now and then, as it goes through the tool's parts.
+            if (CutterOnBody != null && (cutterModel != dressedCutter || Time.unscaledTime >= nextDress))
+            {
+                dressedCutter = cutterModel;
+                nextDress = Time.unscaledTime + 0.5f;
+                VrToolMirror.Apply(cutterModel);
+                VrToolMirror.Apply(CutterShadow(cutter));
+            }
             if (cutterModel != null && cutterRest != null && !VrLooseTools.IsLoose(EquipmentController.Equipment.CuttingTool)
                 && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(cutterPlace) - VrToolBelt.ShoulderRef), heading * VrToolPlace.Sided(cutterTurn), out var cutterAt, out var cutterRotation))
                 Hang(cutterModel, cutterRest, CutterShadow(cutter), CutterShadowRest(cutter), cutterAt, cutterRotation, Vector3.zero);
