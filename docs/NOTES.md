@@ -2714,6 +2714,22 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## View jump while the grapple holds a heavy part (0.35.1, 2026-12-27)
+
+Found by the body traces of 2026-12-08 (`VrBodyTrace`, 'Body stall:'): twice, holding 19.5 t and 30 t with the grapple,
+the physics left the body on one of VrBody's targets for five calls and five physics steps, with no write to it from
+anywhere. VrBody kept the last eight targets; once the one the body sat on dropped out, the body counted as turned by
+something else (death, respawn), VrBody took the playspace over from it with the head as it was, and the view jumped
+21.6 and 31.7 degrees. Now `BodyTargets` keeps every target of the last two seconds (512 places, newest looked at
+first). A body the game really turns (respawn, death) is at none of them and is taken over as before; a stall of more
+than two seconds still is.
+
+## Campaign locks and the hands (0.35.1, 2026-12-27)
+
+Raik: where a campaign mission locks the suit (`ActionBlockerService`: thrusters, roll, tools, e.g. at the card reader
+at the end), holding on, climbing and pushing off with the hands stays (`VrClimb` asks no lock): the arms move all the
+same. The thrust from the controllers does keep to the locks (`VrControls`). 0.35.0 had this as a known issue.
+
 ## Controllers: Valve Index, Steam Frame, PlayStation VR2 (0.35.1, 2026-12-27)
 
 Raik: build the controllers for Index, Steam Frame and PSVR2, after the makers' documentation and other projects. The
