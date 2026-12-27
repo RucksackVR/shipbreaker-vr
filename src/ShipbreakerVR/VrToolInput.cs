@@ -700,7 +700,7 @@ namespace ShipbreakerVR
             var targets = new System.Text.StringBuilder();
             FlashlightSwitches = 0;
             var spot = false;
-            foreach (var handler in Object.FindObjectsOfType<InputHandlerGameplay>())
+            foreach (var handler in VrSceneParts.InputHandlers())
             {
                 if (HandlerAction(handler) != GameplayActions.GameplayActionSet.ToggleFlashlight) continue;
                 FlashlightSwitches++;
@@ -736,7 +736,7 @@ namespace ShipbreakerVR
             var flashlight = GameplayActions.GameplayActionSet.ToggleFlashlight;
             if (ActionBlockerService.Instance.IsActionBlocked(flashlight)) return;
             var handlers = 0;
-            foreach (var handler in Object.FindObjectsOfType<InputHandlerGameplay>())
+            foreach (var handler in VrSceneParts.InputHandlers().ToArray())
             {
                 if (HandlerAction(handler) != flashlight) continue;
                 HandlerEvent(handler)?.Invoke();

@@ -3548,3 +3548,10 @@ platform, and after trying that for a platform of its own up in the sun.
 - Undo/reset: each change of the mode's `[Justierung]` entries (`VrToolFit.Entries`, `VrToolPlace.Entries`) is one step;
   reset sets them to their defaults as one step.
 - There was no fitting of the hands against the controllers to convert (asked for "if we had it").
+
+## The lamps' scene searches (2026-12-27)
+Raik's logs of 2026-12-27 (Ryzen 7 9800X3D, 80 Hz) had a hitch of 24-26 ms every two seconds ("Hitch: ... mod: lamp shadows
+6,8 ship light 5,5"): `VrLampShadows` and `VrShipLight` each ran an `Object.FindObjectsOfType` of a script type, in the
+same frame. `VrSceneParts` now notes `HDAdditionalLightData` and `InputHandlerGameplay` as Unity starts them (postfixes on
+their `OnEnable` and `Awake`), so both only go through a short list. Not measured in the game yet: those two should no
+longer appear in the hitch lines.
