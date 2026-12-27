@@ -17,7 +17,7 @@ namespace ShipbreakerVR
     // nothing, the body stays where the other hand holds it, it is not torn off however far the controller goes, and it
     // turns about the grip. Not braced, the handle holds as a wall does (Raik, 2026-12-27: holding only the switch he
     // floated on, unbraked; a player may have been thrown against the wall by it): the body is braked, hangs on the arm
-    // and climbs on from it, and the switch stays where it is.
+    // and climbs on from it, and the switch stays where it is. Standing on the magnetic boots counts as braced.
     //
     // Measured (VrInteractSurvey, clip 'Switch_Flush_Turn_Off', 4.33 s, 2026-11-08): the handle
     // 'SM_Switch_Flush_AxCxA_Handle' turns about its own +X by 90° (0 to 1.44 s); the switch
@@ -227,13 +227,13 @@ namespace ShipbreakerVR
             if (!VrToolModels.TrackingToWorld(gripLocal, gripTurn, out var grip, out _)) return;
             // It goes heavily: only with the other hand braced on something fixed (Raik). Without, the handle is a hold like
             // a wall; braced, the hand holds free and the switch follows the controller from where it is then (Rebase).
-            var braced = VrClimb.Braced(held.Input);
+            var braced = Braced(held);
             if (braced != held.FreeNow)
             {
                 held.FreeNow = braced;
                 VrClimb.SetFree(held.Input, braced);
                 if (braced) held.Based = false;
-                if (logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand {(braced ? "braced by the other, holds free and works" : "no longer braced, holds")} '{held.Control.name}'{(braced ? "" : " as a wall")}");
+                if (logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand {(braced ? (VrMagBoots.Attached ? "braced on the magnetic boots" : "braced by the other") + ", holds free and works" : "no longer braced, holds")} '{held.Control.name}'{(braced ? "" : " as a wall")}");
             }
             if (!braced)
             {
@@ -316,6 +316,10 @@ namespace ShipbreakerVR
                 default: return VrNacelleSound.AnimationTime(3, 1f, 1f);
             }
         }
+
+        // Braced: the other hand holds on to something fixed, or the magnetic boots stand on the floor (Raik, 2026-12-27:
+        // standing on the boots the switch works as well).
+        private static bool Braced(Held held) => VrClimb.Braced(held.Input) || VrMagBoots.Attached;
 
         private static void Rebase(Held held, Vector3 grip, float angleAt)
         {
@@ -450,7 +454,7 @@ namespace ShipbreakerVR
             pose.Show();
             if (VrClimb.TryGetSurface(held.Input, out var onHandle)) held.Reach = handle.InverseTransformPoint(onHandle);
             VrClimb.Reanchor(held.Input, handle);
-            held.FreeNow = VrClimb.Braced(held.Input);
+            held.FreeNow = Braced(held);
             VrClimb.SetFree(held.Input, held.FreeNow);
             if (logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand holds '{handle.name}' of '{control.name}', step {held.Step}");
         }

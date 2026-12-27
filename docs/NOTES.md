@@ -2721,7 +2721,8 @@ player's report of being thrown against the wall may come from the same. The swi
 (`VrClimb.Braced`), but the hand held free (`VrClimb.SetFree`) all the time, so it pulled nothing. Now it holds free
 only while braced (`Held.FreeNow`, checked every frame): not braced, the handle is an ordinary hold, the body is braked,
 hangs on the arm and climbs from it, and the switch does not move; braced again, the hand holds free and the switch
-follows the controller from where it is then (`Based` reset, Rebase). The light levers (VrLever) still hold free.
+follows the controller from where it is then (`Based` reset, Rebase). Standing on the magnetic boots counts as braced
+(`VrMagBoots.Attached`, Raik). The light levers (VrLever) still hold free.
 
 ## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
 
