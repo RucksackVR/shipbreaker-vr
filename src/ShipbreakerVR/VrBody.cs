@@ -132,6 +132,20 @@ namespace ShipbreakerVR
             if (count < Room) count++;
         }
 
+        // The target set last (identity before any).
+        public Quaternion Newest => count == 0 ? Quaternion.identity : rotations[(next - 1 + Room) % Room];
+
+        // The targets set within KeepFor, newest first (for the local body trace).
+        public IEnumerable<Quaternion> Within(float now)
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                var at = (next - i + Room) % Room;
+                if (now - times[at] > KeepFor) yield break;
+                yield return rotations[at];
+            }
+        }
+
         public bool Has(Quaternion rotation, float now)
         {
             // Newest first: the body is nearly always at one of the last few.
