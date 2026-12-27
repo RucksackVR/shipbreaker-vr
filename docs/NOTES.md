@@ -2714,6 +2714,15 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Nacelle switch: held alone it holds as a wall (0.35.1, 2026-12-27)
+
+Raik: holding only the heavy fuel switch (VrNacelle), without the other hand on the hull, he floated on unbraked; a
+player's report of being thrown against the wall may come from the same. The switch already moved only braced
+(`VrClimb.Braced`), but the hand held free (`VrClimb.SetFree`) all the time, so it pulled nothing. Now it holds free
+only while braced (`Held.FreeNow`, checked every frame): not braced, the handle is an ordinary hold, the body is braked,
+hangs on the arm and climbs from it, and the switch does not move; braced again, the hand holds free and the switch
+follows the controller from where it is then (`Based` reset, Rebase). The light levers (VrLever) still hold free.
+
 ## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
 
 Raik: like the ambient light of TVs (Philips Ambilight, Hyperion), which casts the picture coarsely onto the wall; to

@@ -13,8 +13,11 @@ namespace ShipbreakerVR
     // StepPause, then catches up with the controller (Raik: coming back to the handle was too fiddly, and the switch
     // lagged too far behind the hand). It moves only while the other hand holds on to
     // something fixed (Raik: it goes heavily); without, it stays, and goes on from the controller once braced again.
-    // Let go before the end, it goes back to where it started. The hand holds free (VrClimb.SetFree): it pulls nothing,
-    // the body stays where it is, it is not torn off however far the controller goes, and it turns about the grip.
+    // Let go before the end, it goes back to where it started. Braced, the hand holds free (VrClimb.SetFree): it pulls
+    // nothing, the body stays where the other hand holds it, it is not torn off however far the controller goes, and it
+    // turns about the grip. Not braced, the handle holds as a wall does (Raik, 2026-12-27: holding only the switch he
+    // floated on, unbraked; a player may have been thrown against the wall by it): the body is braked, hangs on the arm
+    // and climbs on from it, and the switch stays where it is.
     //
     // Measured (VrInteractSurvey, clip 'Switch_Flush_Turn_Off', 4.33 s, 2026-11-08): the handle
     // 'SM_Switch_Flush_AxCxA_Handle' turns about its own +X by 90° (0 to 1.44 s); the switch
@@ -99,6 +102,8 @@ namespace ShipbreakerVR
             public Vector3 Reach;
             public float PulseAt;
             public bool BraceLogged;
+            // Whether the hand holds free now: only while the other hand is braced.
+            public bool FreeNow;
 
             public Held(VrInput.Hand input) => Input = input;
         }
@@ -220,8 +225,17 @@ namespace ShipbreakerVR
             VrNacelleSound.Follow(held.Pose.Handle, SoundAt(held));
             if (!held.Input.TryGetGripPose(out var gripLocal, out var gripTurn)) return;
             if (!VrToolModels.TrackingToWorld(gripLocal, gripTurn, out var grip, out _)) return;
-            // It goes heavily: only with the other hand braced on something fixed (Raik).
-            if (!VrClimb.Braced(held.Input))
+            // It goes heavily: only with the other hand braced on something fixed (Raik). Without, the handle is a hold like
+            // a wall; braced, the hand holds free and the switch follows the controller from where it is then (Rebase).
+            var braced = VrClimb.Braced(held.Input);
+            if (braced != held.FreeNow)
+            {
+                held.FreeNow = braced;
+                VrClimb.SetFree(held.Input, braced);
+                if (braced) held.Based = false;
+                if (logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand {(braced ? "braced by the other, holds free and works" : "no longer braced, holds")} '{held.Control.name}'{(braced ? "" : " as a wall")}");
+            }
+            if (!braced)
             {
                 if (!held.BraceLogged && logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand without the other braced, '{held.Control.name}' does not move");
                 held.BraceLogged = true;
@@ -436,7 +450,8 @@ namespace ShipbreakerVR
             pose.Show();
             if (VrClimb.TryGetSurface(held.Input, out var onHandle)) held.Reach = handle.InverseTransformPoint(onHandle);
             VrClimb.Reanchor(held.Input, handle);
-            VrClimb.SetFree(held.Input, true);
+            held.FreeNow = VrClimb.Braced(held.Input);
+            VrClimb.SetFree(held.Input, held.FreeNow);
             if (logs++ < 80) Plugin.Log.LogInfo($"Nacelle: {held.Input.Name} hand holds '{handle.name}' of '{control.name}', step {held.Step}");
         }
 
