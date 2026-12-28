@@ -3591,3 +3591,13 @@ headset. Log "Button hints: ...".
   if the beam slid off (Raik, the same day).
 - Seen in Raik's log the same day: the beams in the main and the pause menu, a button of the pause menu pressed, the cutter
   taken and stored while fitting. The rest untested in the headset.
+
+## Tool grip fitted one-handed (2026-12-28, for 0.36.0)
+- Raik: moving the tool with the other hand is fiddly; let go in front of one it already stays afloat (extended tool
+  physics), but taken again it went back into the old grip. Now, with `Justierung/EinhaendigJustieren` (on, switched over by
+  the panel's first button), the hand's new hold is the grip: `VrToolInput.Take` asks `VrLooseTools.TryGetAfloat` where the
+  tool is and `VrToolFit.Regrip` stores it for that hand. Each new hold is a step to undo.
+- `VrToolFit.OneHanded` also: tools float with extended tool physics off, without drift and without their line's pull, and are
+  taken within 10 cm of their shape, whichever way they are turned (`FitReach`, no `Across`). The other hand's drag is off
+  then for cutter and grapple; detonator and charges are still moved by the other hand.
+- Untested in the headset.

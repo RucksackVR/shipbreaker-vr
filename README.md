@@ -337,8 +337,10 @@ The ones you are most likely to need:
 - **Adjust tool grip / Place tools on the body:** if the cutter, the grapple or the detonator does not sit right in
   your hand, or the tools do not hang where you reach for them, press the row. You are put on a
   platform high up in the sun, in front of a mirror (the world goes on, your oxygen and the shift's clock stand
-  still): grab the tool with your other hand (or anywhere on it where it hangs on your body: grapple, detonator, demo
-  charge and cutter) and move it into place, letting go stores it. On the body a tool may hang anywhere, also behind
+  still): let the tool go in front of you, it stays there, and take hold of it again as it should lie in your hand;
+  that is your grip from then on. The panel's first button switches over to two-handed: grab the tool with your other
+  hand and move it into place, letting go stores it (the detonator and the demo charge always this way). On the body,
+  grab a tool anywhere on it (grapple, detonator, demo charge and cutter); it may hang anywhere, also behind
   your back, and you can take hold with both hands and change your grip on the way; it is stored once both let go. A demo charge placed by hand (*Manual*) is passed from hand to hand until
   it lies right. The panel above the mirror (point at it, pull the trigger) resets, undoes the last change or closes,
   puts you back where you were and brings you back to the VR options.

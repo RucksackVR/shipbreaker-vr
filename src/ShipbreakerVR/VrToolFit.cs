@@ -71,6 +71,35 @@ namespace ShipbreakerVR
         // Fitting the tools in the hands (VrAdjust, from the VR options).
         public static bool On => VrAdjust.Is(VrAdjust.Mode.ToolGrip);
 
+        // One-handed (Raik, 2026-12-28: moving the tool with the other hand is fiddly, also for where one looks from): a
+        // tool let go in front of one stays afloat right there (VrLooseTools), and how a hand takes hold of it anew is
+        // its grip from then on (Regrip). Switched over on the panel; the detonator and the charges are moved by the
+        // other hand either way.
+        private static ConfigEntry<bool> oneHanded;
+        public static bool PrefersOneHand => oneHanded == null || oneHanded.Value;
+        public static bool OneHanded => On && PrefersOneHand;
+
+        public static void SwitchHands()
+        {
+            if (oneHanded == null) return;
+            oneHanded.Value = !oneHanded.Value;
+            Plugin.Log.LogInfo($"Tool fit: fitted {(oneHanded.Value ? "one-handed" : "with the other hand")} now");
+        }
+
+        // From VrToolInput, as a hand takes that tool, afloat at that place in the world, while fitting one-handed.
+        public static void Regrip(VrHand hand, EquipmentController.Equipment tool, Vector3 at, Quaternion turn)
+        {
+            var fit = Find(tool, hand.IsLeft);
+            var rig = VrCamera.Instance != null ? VrCamera.Instance.transform.parent : null;
+            if (fit == null || rig == null || !hand.Input.TryGetPosition(out var grip) || !hand.Input.TryGetAimRotation(out var aim)) return;
+            VrHandFit.Against(grip + aim * VrInput.WristBehindGrip, aim, rig.InverseTransformPoint(at), Quaternion.Inverse(rig.rotation) * turn,
+                out var offset, out fit.Turn);
+            fit.Offset = offset * VrCamera.WorldScale;
+            Plugin.Log.LogInfo($"Tool fit: the {hand.Name} hand takes hold of the {tool} anew");
+            Store(fit);
+            hand.Input.Buzz(0.5f, 0.06f);
+        }
+
         // A pose in one hand's axes as the other hand has it.
         internal static void Mirror(ref Vector3 at, ref Quaternion turn)
         {
@@ -261,6 +290,8 @@ namespace ShipbreakerVR
 
         public static void Bind()
         {
+            oneHanded = VrSettings.Bind("Justierung", "EinhaendigJustieren", true,
+                "While fitting the tools: a tool let go stays where it is, and how a hand takes hold of it anew is its grip from then on. Off: the other hand's grip moves the tool in the hand. Switched over on the panel above the mirror.");
             foreach (var fit in new[] { GrappleRight, GrappleLeft, CutterRight, CutterLeft, ChargeRight })
                 fit.Entry = VrSettings.Bind("Justierung", fit.Key, fit.Default,
                     "Where the tool sits in that hand: its mount relative to the wrist in centimeters (x right, y up, z forward along the controller), then its turn in degrees (pitch, yaw, roll), as \"x y z / pitch yaw roll\".");
@@ -294,7 +325,7 @@ namespace ShipbreakerVR
         // A charge in a hand: the other hand's grip near it, or dragging it, moves it and holds nothing else.
         // While the hands are fitted (VrHandFit) both grips do only that.
         public static bool Blocks(XRNode node) => VrHandFit.On || VrToolPlace.Blocks(node) || On
-            && ((node != VrHand.GameToolHand.Node && HoldsModel() && (dragged != null || detonatorDragged || NearTool(node)))
+            && ((node != VrHand.GameToolHand.Node && (OneHanded ? VrChargeByHand.DetonatorOut : HoldsModel()) && (dragged != null || detonatorDragged || NearTool(node)))
                 || (chargeHolder != null && node != chargeHolder.Node && (chargeDragged || NearTool(node))));
 
         // Within this of the tool hand's grip, the other hand's grip takes the tool to adjust it.
@@ -321,7 +352,7 @@ namespace ShipbreakerVR
         // other hand's grip drags the tool while adjusting.
         public static void Adjust(EquipmentController.Equipment tool, bool left, Vector3 wrist, Quaternion aim)
         {
-            var fit = On ? Adjustable(tool, left) : null;
+            var fit = On && !OneHanded ? Adjustable(tool, left) : null;
             var other = left ? VrInput.Right : VrInput.Left;
             var held = fit != null && other.Grip.Down;
             var pressed = held && !gripping;

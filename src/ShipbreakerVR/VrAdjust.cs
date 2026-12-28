@@ -416,7 +416,7 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"Adjust: {step.Count} place(s) reset to the mod's");
         }
 
-        // The panel above the mirror: what to do, and the three buttons, worked by a laser from either hand.
+        // The panel above the mirror: what to do, and the buttons, worked by a laser from either hand.
         private static class Panel
         {
             public const float Width = 1.5f;
@@ -442,7 +442,10 @@ namespace ShipbreakerVR
                 Box(root.transform, "Back", new Rect(-Width * Units / 2f, -Height * Units / 2f, Width * Units, Height * Units), Back);
                 var title = mode == Mode.ToolGrip ? L("Adjust tool grip", "Werkzeuggriff justieren")
                     : mode == Mode.HandPlace ? L("Adjust hand position", "Handposition anpassen") : L("Place tools on the body", "Werkzeugposition anpassen");
-                var how = mode == Mode.ToolGrip
+                var how = mode == Mode.ToolGrip && VrToolFit.PrefersOneHand
+                    ? L("Draw a tool from your body, hold it in front of you and let go: it stays there. Take hold of it anew as it should lie in your hand: that is your grip from then on. Once it fits, put it away. Charges and detonator are moved with the other hand.",
+                        "Zieh ein Werkzeug vom Körper, halte es vor dich und lass los: Es bleibt dort. Greif es neu, wie es in der Hand liegen soll: Das ist ab dann dein Griff. Passt er, steck es weg. Sprengsatz und Zünder bewegst du mit der anderen Hand.")
+                    : mode == Mode.ToolGrip
                     ? L("Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.",
                         "Zieh ein Werkzeug vom Körper. Drück die Greiftaste der anderen Hand am Werkzeug, um es zu greifen, und bewege es, bis es richtig in der Hand sitzt: Wo du loslässt, bleibt es.")
                     : mode == Mode.HandPlace
@@ -455,11 +458,21 @@ namespace ShipbreakerVR
                 Text(root.transform, title.ToUpperInvariant(), new Rect(-w / 2f + 30f, h / 2f - 90f, w - 60f, 70f), 46f, Accent, TextAlignmentOptions.Left);
                 Text(root.transform, how + "\n" + L("Point at a button and pull the trigger.", "Zeig auf einen Knopf und drück den Trigger."),
                     new Rect(-w / 2f + 30f, -40f, w - 60f, 150f), 30f, textColor, TextAlignmentOptions.TopLeft);
-                var labels = new[] { L("Reset", "Zurücksetzen"), L("Undo last change", "Letzte Änderung rückgängig"), L("Close", "Schließen") };
-                var runs = new System.Action[] { Reset, UndoLast, Close };
+                var labels = new List<string> { L("Reset", "Zurücksetzen"), L("Undo last change", "Letzte Änderung rückgängig"), L("Close", "Schließen") };
+                var runs = new List<System.Action> { Reset, UndoLast, Close };
+                if (mode == Mode.ToolGrip)
+                {
+                    // Shows how the tools are fitted now; pressed, the other way.
+                    labels.Insert(0, VrToolFit.PrefersOneHand ? L("Adjusting: one-handed", "Justieren: einhändig") : L("Adjusting: two-handed", "Justieren: zweihändig"));
+                    runs.Insert(0, () =>
+                    {
+                        VrToolFit.SwitchHands();
+                        Build(centre, forward, up, scale);
+                    });
+                }
                 const float gap = 30f;
-                var bw = (w - 4f * gap) / 3f;
-                for (var i = 0; i < 3; i++)
+                var bw = (w - (labels.Count + 1) * gap) / labels.Count;
+                for (var i = 0; i < labels.Count; i++)
                 {
                     var area = new Rect(-w / 2f + gap + i * (bw + gap), -h / 2f + gap, bw, 100f);
                     var image = Box(root.transform, "Button", area, ButtonBack);

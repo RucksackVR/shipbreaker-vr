@@ -173,8 +173,8 @@ namespace ShipbreakerVR
 
             // Grip pressed at the belt draws that tool into the hand, or takes it over from the other hand. While the tools
             // are being fitted the other hand's grip moves the tool instead (VrToolFit).
-            if (RightHand.GripPressed && !RightHand.Trigger && RightHand.Zone != VrToolBelt.Zone.None && !VrToolFit.Blocks(RightHand.Node)) Draw(RightHand, RightHand.Zone);
-            if (LeftHand.GripPressed && !LeftHand.Trigger && LeftHand.Zone != VrToolBelt.Zone.None && !VrToolFit.Blocks(LeftHand.Node)) Draw(LeftHand, LeftHand.Zone);
+            if (RightHand.GripPressed && !RightHand.Trigger && RightHand.Zone != VrToolBelt.Zone.None && !VrToolFit.Blocks(RightHand.Node)) Take(RightHand);
+            if (LeftHand.GripPressed && !LeftHand.Trigger && LeftHand.Zone != VrToolBelt.Zone.None && !VrToolFit.Blocks(LeftHand.Node)) Take(LeftHand);
             // The charges come into a hand that closed round one (TakeCharges), once the game lets the tool change.
             if (chargesTo != null)
             {
@@ -594,6 +594,14 @@ namespace ShipbreakerVR
         }
 
         private static int blockedLogs;
+
+        // The tool of the zone the hand is in. While the tools are fitted one-handed, one taken out of the air stays in the
+        // hand as the hand took hold of it (VrToolFit.Regrip).
+        private static void Take(Hand hand)
+        {
+            var afloat = VrLooseTools.TryGetAfloat(hand.Zone, out var tool, out var at, out var turn) && VrToolFit.OneHanded;
+            if (Draw(hand, hand.Zone) && afloat) VrToolFit.Regrip(hand.Vr, tool, at, turn);
+        }
 
         private static bool Draw(Hand hand, VrToolBelt.Zone zone, bool asTool = false)
         {
