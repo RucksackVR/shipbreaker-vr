@@ -19,10 +19,11 @@ namespace ShipbreakerVR
     // out. Above the mirror a panel in the options' font and colours tells what to do, with three buttons worked by a
     // laser from either hand and its trigger: reset (the mod's places), undo (the last change) and close. Closing puts
     // the player back where they were, at rest, and opens the pause menu and the VR options again, on the tab left.
-    // Modes: the tools' grip in the hands (VrToolFit) and the tools' places on the body (VrToolPlace).
+    // Modes: the tools' grip in the hands (VrToolFit), the tools' places on the body (VrToolPlace) and the hands' place
+    // against the controllers (VrHandFit).
     internal static class VrAdjust
     {
-        public enum Mode { None, ToolGrip, ToolPlace }
+        public enum Mode { None, ToolGrip, ToolPlace, HandPlace }
 
         private enum Phase { None, Leaving, Arriving, Active, Returning }
 
@@ -128,6 +129,7 @@ namespace ShipbreakerVR
                 else if (since > 0.35f) Begin();
                 return;
             }
+            if (mode == Mode.HandPlace) VrHandFit.Update();
             Track();
             VrAdjustMirror.Update();
             Panel.Update();
@@ -290,6 +292,7 @@ namespace ShipbreakerVR
         // Back where the player was, at rest; oxygen and the clock as before.
         private static void PutBack()
         {
+            VrHandFit.End();
             VrAdjustMirror.Remove();
             Panel.Remove();
             VrAdjustDeck.Remove();
@@ -368,7 +371,7 @@ namespace ShipbreakerVR
 
         // The settings this mode changes, for undo and reset.
         private static IEnumerable<ConfigEntry<string>> Entries() =>
-            mode == Mode.ToolGrip ? VrToolFit.Entries : mode == Mode.ToolPlace ? VrToolPlace.Entries : new ConfigEntry<string>[0];
+            mode == Mode.ToolGrip ? VrToolFit.Entries : mode == Mode.ToolPlace ? VrToolPlace.Entries : mode == Mode.HandPlace ? VrHandFit.Entries : new ConfigEntry<string>[0];
 
         private static readonly Dictionary<ConfigEntry<string>, string> Known = new Dictionary<ConfigEntry<string>, string>();
         private static readonly Stack<List<KeyValuePair<ConfigEntry<string>, string>>> Undo = new Stack<List<KeyValuePair<ConfigEntry<string>, string>>>();
@@ -413,7 +416,7 @@ namespace ShipbreakerVR
             Plugin.Log.LogInfo($"Adjust: {step.Count} place(s) reset to the mod's");
         }
 
-        // The panel above the mirror: what to do, and the three buttons, worked by a laser from either hand.
+        // The panel above the mirror: what to do, and the buttons, worked by a laser from either hand.
         private static class Panel
         {
             public const float Width = 1.5f;
@@ -437,10 +440,17 @@ namespace ShipbreakerVR
                 canvas = (RectTransform)root.transform;
                 canvas.sizeDelta = new Vector2(Width * Units, Height * Units);
                 Box(root.transform, "Back", new Rect(-Width * Units / 2f, -Height * Units / 2f, Width * Units, Height * Units), Back);
-                var title = mode == Mode.ToolGrip ? L("Adjust tool grip", "Werkzeuggriff justieren") : L("Place tools on the body", "Werkzeugposition anpassen");
-                var how = mode == Mode.ToolGrip
+                var title = mode == Mode.ToolGrip ? L("Adjust tool grip", "Werkzeuggriff justieren")
+                    : mode == Mode.HandPlace ? L("Adjust hand position", "Handposition anpassen") : L("Place tools on the body", "Werkzeugposition anpassen");
+                var how = mode == Mode.ToolGrip && VrToolFit.PrefersOneHand
+                    ? L("Draw a tool from your body, hold it in front of you and let go: it stays there. Take hold of it anew as it should lie in your hand: that is your grip from then on. Once it fits, put it away. Charges and detonator are moved with the other hand.",
+                        "Zieh ein Werkzeug vom Körper, halte es vor dich und lass los: Es bleibt dort. Greif es neu, wie es in der Hand liegen soll: Das ist ab dann dein Griff. Passt er, steck es weg. Sprengsatz und Zünder bewegst du mit der anderen Hand.")
+                    : mode == Mode.ToolGrip
                     ? L("Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.",
                         "Zieh ein Werkzeug vom Körper. Drück die Greiftaste der anderen Hand am Werkzeug, um es zu greifen, und bewege es, bis es richtig in der Hand sitzt: Wo du loslässt, bleibt es.")
+                    : mode == Mode.HandPlace
+                    ? L("Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Each hand by itself.",
+                        "Halte die Greiftaste: Deine Hand im Spiel bleibt stehen, und du siehst deinen Controller. Bewege ihn, bis er so in der Hand liegt wie in deiner echten, dann lass los. Jede Hand für sich.")
                     : L("Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there.",
                         "Drück die Greiftaste irgendwo an einem Werkzeug am Körper und bewege es, wohin du willst, auch hinter den Rücken. Die andere Hand kann mit zugreifen, zum Umgreifen. Sind beide Hände offen, bleibt es dort und wird von dort gezogen.");
                 var w = Width * Units;
@@ -448,11 +458,21 @@ namespace ShipbreakerVR
                 Text(root.transform, title.ToUpperInvariant(), new Rect(-w / 2f + 30f, h / 2f - 90f, w - 60f, 70f), 46f, Accent, TextAlignmentOptions.Left);
                 Text(root.transform, how + "\n" + L("Point at a button and pull the trigger.", "Zeig auf einen Knopf und drück den Trigger."),
                     new Rect(-w / 2f + 30f, -40f, w - 60f, 150f), 30f, textColor, TextAlignmentOptions.TopLeft);
-                var labels = new[] { L("Reset", "Zurücksetzen"), L("Undo last change", "Letzte Änderung rückgängig"), L("Close", "Schließen") };
-                var runs = new System.Action[] { Reset, UndoLast, Close };
+                var labels = new List<string> { L("Reset", "Zurücksetzen"), L("Undo last change", "Letzte Änderung rückgängig"), L("Close", "Schließen") };
+                var runs = new List<System.Action> { Reset, UndoLast, Close };
+                if (mode == Mode.ToolGrip)
+                {
+                    // Shows how the tools are fitted now; pressed, the other way.
+                    labels.Insert(0, VrToolFit.PrefersOneHand ? L("Adjusting: one-handed", "Justieren: einhändig") : L("Adjusting: two-handed", "Justieren: zweihändig"));
+                    runs.Insert(0, () =>
+                    {
+                        VrToolFit.SwitchHands();
+                        Build(centre, forward, up, scale);
+                    });
+                }
                 const float gap = 30f;
-                var bw = (w - 4f * gap) / 3f;
-                for (var i = 0; i < 3; i++)
+                var bw = (w - (labels.Count + 1) * gap) / labels.Count;
+                for (var i = 0; i < labels.Count; i++)
                 {
                     var area = new Rect(-w / 2f + gap + i * (bw + gap), -h / 2f + gap, bw, 100f);
                     var image = Box(root.transform, "Button", area, ButtonBack);

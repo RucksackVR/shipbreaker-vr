@@ -117,11 +117,12 @@ whoever asks.
     the second hand on a tool), `VrToolMirror` (the cutter's right side), `VrCutterModel` and `CutterBuild` (the new cutter, built from the game's at load), `VrCutterIdle` (the cutter does not sway),
     `VrGrappleSize` (the grapple's size in the hand), `VrBeltGrapple` (grapple and detonator hang at the hips),
     `VrStingerDots` (dots where the Stinger reaches), `VrGrappleMarks` (triangles at the grapple's dot on a part it can tear off), `VrShipLight` (the helmet lamp narrower, brighter and further; darker base light inside ships),
-    `VrVideoAmbient` (ambient light round the flight video), `VrAdjust` (fitting the tools on a platform of its own before a mirror, from the VR options; VrAdjustMirror, `VrAdjustDeck`), `VrControllerTestLog` (controller test log to a file, off by default, nothing sent), `VrControllerProfiles` (own profiles: Index with grip force, Steam Frame, Touch Pro/Plus with finger sensors; VrControllerInfo names the system, e.g. PSVR2),
+    `VrVideoAmbient` (ambient light round the flight video), `VrAdjust` (fitting the tools on a platform of its own before a mirror, from the VR options; VrAdjustMirror, `VrAdjustDeck`), `VrHandFit` (where the hands sit against the controllers, applied where VrInput reads them), `VrControllerTestLog` (controller test log to a file, off by default, nothing sent), `VrControllerProfiles` (own profiles: Index with grip force, Steam Frame, Touch Pro/Plus with finger sensors; VrControllerInfo names the system, e.g. PSVR2),
     `VrMagBoots` (experimental magnetic boots: X, stand upright on a floor or wall), `VrBootSteps` (their steps' sound),
     `VrHandDisplay` (experimental: a hologram
     over the left palm opening a window of the suit's settings), `VrGrappleLoosen` (in
     `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
+    `VrButtonHints` (what A and B do with the tool in the hand, on short yellow lines from the hand),
     `VrHudMarkers` (the game's markers on the HUD placed on the visor).
   - Demo charges: `VrChargeByHand` (charges as things of their own, put on by hand or with preview and trigger; the
     limit and its warning; which side clings), `VrChargeDisarm` (taking one off a wall), `VrChargeCount` (the count on

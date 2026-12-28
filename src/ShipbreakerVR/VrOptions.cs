@@ -298,6 +298,7 @@ namespace ShipbreakerVR
                 Sub(L("Hands", "Hände")),
                 new SliderRow { Label = L("Hand tilt (°)", "Handneigung (°)"), Entry = VrSettings.HandTilt, Late = true, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Hand smoothing", "Handglättung"), Entry = VrSettings.HandSmoothing, Format = "0", Step = 5f },
+                EnumRow(L("Button hints on the hand", "Tastenhinweise an der Hand"), VrSettings.ButtonHints),
                 Sub(L("Visor and HUD", "Visier und HUD")),
                 new BoolRow { Label = L("HUD and menus in world", "HUD und Menüs im Raum"), Entry = VrSettings.UiInVr },
                 EnumRow(L("Visor steadying", "Visierberuhigung"), VrSettings.HudSteadying),
@@ -320,14 +321,20 @@ namespace ShipbreakerVR
                 new ActionRow
                 {
                     Label = L("Adjust tool grip", "Werkzeuggriff justieren"), Run = () => VrAdjust.Start(VrAdjust.Mode.ToolGrip),
-                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Draw a tool and squeeze the other hand's grip at it to move it until it sits right in your hand; where you let go, it stays. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
-                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Zieh ein Werkzeug und drück die Greiftaste der anderen Hand daran, um es zu bewegen, bis es richtig in der Hand sitzt; wo du loslässt, bleibt es. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
+                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Draw a tool, let go of it in front of you and take hold of it anew as it should lie in your hand; switched over on the panel, the other hand moves it instead. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
+                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Zieh ein Werkzeug, lass es vor dir los und greif es neu, wie es in der Hand liegen soll; auf der Tafel umgestellt, bewegt es stattdessen die andere Hand. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
                 },
                 new ActionRow
                 {
                     Label = L("Place tools on the body", "Werkzeugposition anpassen"), Run = () => VrAdjust.Start(VrAdjust.Mode.ToolPlace),
                     Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
                         "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Drück die Greiftaste irgendwo an einem Werkzeug am Körper und bewege es, wohin du willst, auch hinter den Rücken. Die andere Hand kann mit zugreifen, zum Umgreifen. Sind beide Hände offen, bleibt es dort und wird von dort gezogen. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
+                },
+                new ActionRow
+                {
+                    Label = L("Adjust hand position", "Handposition anpassen"), Run = () => VrAdjust.Start(VrAdjust.Mode.HandPlace),
+                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Tools move along with the hand. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
+                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Halte die Greiftaste: Deine Hand im Spiel bleibt stehen, und du siehst deinen Controller. Bewege ihn, bis er so in der Hand liegt wie in deiner echten, dann lass los. Werkzeuge wandern mit der Hand mit. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
                 },
                 EnumRow(L("Demo charge placing", "Sprengsatzplatzierung"), VrSettings.ChargePlacing),
                 new BoolRow { Label = L("Target display (grapple)", "Zielanzeige (Greifer)"), Entry = VrSettings.GrappleTargetDisplay },

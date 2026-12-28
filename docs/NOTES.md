@@ -3556,3 +3556,52 @@ Raik's logs of 2026-12-27 (Ryzen 7 9800X3D, 80 Hz) had a hitch of 24-26 ms every
 same frame. `VrSceneParts` now notes `HDAdditionalLightData` and `InputHandlerGameplay` as Unity starts them (postfixes on
 their `OnEnable` and `Awake`), so both only go through a short list. In the game the same evening: the
 two were in 71 of 153 hitch lines before, in none since.
+
+## Button hints on the hand (2026-12-28, for 0.36.0)
+Raik: an option under Comfort, as in VTOL VR: with a tool in the hand, short yellow lines name the buttons and their
+function in one or two words; grip and trigger need no explaining, only the extra functions. `VrButtonHints`
+(`Steuerung/Tastenhinweise`: Aus, Kurz, Immer; Kurz by default), run in VrFrame's PlacedSteps after the tool models. Words by
+`Use`, which follows `VrToolInput.Buttons`: grapple A push, B tether mode (only once the tethers are unlocked); a part
+hooked (trigger held, rope fixed) A throw, B reel in; tether mode A remove, held all, B grapple mode; a tether being placed
+B cancels; Splitsaw A turns the line, B Stinger; Stinger B Splitsaw. The demo charges and the detonator have no hints. B
+held on the cutter (tethers) is left out. Kurz: 5 s after taking the tool and after a change of mode; hooked and
+placing only the first five times of a session. Fades out from 0.6 to 0.7 m from the eyes and outside about 50 degrees of the
+view. Always drawn in front of tool and hand,
+however they are turned (`InFront`: no depth test, both for the boxes and the words). Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
+headset. Log "Button hints: ...".
+
+## Fitting tools and hands, laser pointers in every menu (2026-12-28, for 0.36.0)
+- **Adjust tool grip did nothing** (Raik): his log had the cutter taken 28 to 43 cm along it from the grip, but only 20 cm
+  round the grip counted as the fitting's; beyond that `VrToolSupport` took the hand, which steadies the tool and moves
+  nothing. The other hand now takes the cutter or the grapple anywhere within 10 cm of its shape
+  (`VrToolCollide.Distance`), and there is no second-hand hold while fitting.
+- **Adjust hand position** (`VrHandFit`, `VrAdjust.Mode.HandPlace`, `Justierung/HandpositionRechts` and `Links`): while
+  the grip is held the hand's grip pose stays still in tracking space, letting go stores it in the controller's grip pose
+  (at most 20 cm and 90 degrees). Applied in `VrInput.Hand` to grip, aim and raw pose as one rigid piece, so tools, aim
+  and climbing go along; `TryGetPointerPose` and `TryGetControllerPose` are the controller's own. The controller shown is
+  built from simple shapes, estimated from the Touch controllers, no make's own model.
+- **Laser pointers in every menu** (`VrMenuPointer`): the options keep their own way (`Under`). Every other menu on the
+  UI camera's canvas with something to press has the beams too (`Others`), and they do what the mouse does: topmost
+  graphic by the canvases' order (`Topmost`, `MenuOrder`), pointer down, up and click to its handler, so buttons to hold work.
+  Not through `EventSystem.RaycastAll`: it asks `Display.RelativeMouseAt`, which depends on the window and the monitors. A
+  trigger whose beam is on nothing still is the bumper there; the grips stay the game's triggers (cycle left and right).
+  Not the contract of a new career (a canvas in the world). Log: "Menu pointers: ... beside anything to press" names what
+  lies on top.
+- What a press would work lies on a see-through yellow, stronger while pressed, in the options too (`Light`). While the
+  trigger is pulled or A is down the beam is smoothed more (`OptionsMath.Steadiness`, 20 to 60), and a press under 0.35 s counts even
+  if the beam slid off (Raik, the same day).
+- Seen in Raik's log the same day: the beams in the main and the pause menu, a button of the pause menu pressed, the cutter
+  taken and stored while fitting. The rest untested in the headset.
+
+## Tool grip fitted one-handed (2026-12-28, for 0.36.0)
+- Raik: moving the tool with the other hand is fiddly; let go in front of one it already stays afloat (extended tool
+  physics), but taken again it went back into the old grip. Now, with `Justierung/EinhaendigJustieren` (on, switched over by
+  the panel's first button), the hand's new hold is the grip: `VrToolInput.Take` asks `VrLooseTools.TryGetAfloat` where the
+  tool is and `VrToolFit.Regrip` stores it for that hand. Each new hold is a step to undo.
+- `VrToolFit.OneHanded` also: tools float with extended tool physics off, without drift and without their line's pull, and are
+  taken within 10 cm of their shape, whichever way they are turned (`FitReach`, no `Across`). The other hand's drag is off
+  then for cutter and grapple; detonator and charges are still moved by the other hand.
+- One tool at a time (Raik): while fitting, either way, nothing is drawn as long as another tool is in a hand or afloat
+  (`VrToolInput.OtherOut`). So that a tool afloat never blocks the others from out of reach, it stays put and is taken from
+  any side in both ways of fitting.
+- Untested in the headset.

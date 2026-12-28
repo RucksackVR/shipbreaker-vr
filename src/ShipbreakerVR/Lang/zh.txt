@@ -271,7 +271,7 @@ What lies round the flight video at a new career's start. Ambient light: the vid
 Ambient light	环境光
 Controller test log (file only, nothing sent)	控制器测试日志（仅保存为文件，不会发送任何内容）
 Experimental, for testers with Valve Index, Steam Frame or PSVR2 controllers. Writes what your controllers report (grip, grip force, trigger, buttons, stick, trackpad) to a text file, one per session. Folder: Hardspace Shipbreaker\BepInEx\ShipbreakerVR-Controllertest (the game's folder, where Shipbreaker.exe is; in Steam: right-click the game, Manage, Browse local files). Nothing is sent online; the file stays on your computer until you send it yourself. Leave it off while you are not testing.	实验性功能，供使用 Valve Index、Steam Frame 或 PSVR2 控制器的测试者使用。将控制器报告的数据（握把、握力、扳机、按键、摇杆、触控板）写入文本文件，每次游戏一个。文件夹：Hardspace Shipbreaker\BepInEx\ShipbreakerVR-Controllertest（游戏文件夹，即 Shipbreaker.exe 所在位置；在 Steam 中：右键点击游戏，管理，浏览本地文件）。不会在线发送任何内容；文件保存在你的电脑上，除非你自己发送。不测试时请保持关闭。
-Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Draw a tool and squeeze the other hand's grip at it to move it until it sits right in your hand; where you let go, it stays. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.	把你放到高处阳光下平台上的镜子前，直到关闭前你都留在那里；世界照常运行，但你的氧气和班次计时会停止。取出一件工具，用另一只手的握把按住它并移动，直到它在手中的位置合适；松开的地方就是它的位置。镜子上方的面板可以重置、撤销上一次更改或关闭：你会回到原来的位置，并回到这里。
+Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Draw a tool, let go of it in front of you and take hold of it anew as it should lie in your hand; switched over on the panel, the other hand moves it instead. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.	把你放到高处阳光下平台上的镜子前，直到关闭前你都留在那里；世界照常运行，但你的氧气和班次计时会停止。取出一件工具，在面前松开，再按它应有的握法重新握住；在面板上切换后，则由另一只手移动它。镜子上方的面板可以重置、撤销上一次更改或关闭：你会回到原来的位置，并回到这里。
 Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.	把你放到高处阳光下平台上的镜子前，直到关闭前你都留在那里；世界照常运行，但你的氧气和班次计时会停止。在身上工具的任意部位按下握把，把它移到你想要的位置，也可以放到背后。另一只手也可以同时抓住它来换手。两只手都松开后，它就留在那里，以后也从那里取出。镜子上方的面板可以重置、撤销上一次更改或关闭：你会回到原来的位置，并回到这里。
 Draw a tool from your body. Squeeze the other hand's grip at the tool to take it and move it until it sits right in your hand: where you let go, it stays.	从身上取出一件工具。用另一只手的握把按住工具并移动，直到它在手中的位置合适：松开的地方就是它的位置。
 Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there.	在身上工具的任意部位按下握把，把它移到你想要的位置，也可以放到背后。另一只手也可以同时抓住它来换手。两只手都松开后，它就留在那里，以后也从那里取出。
@@ -279,3 +279,24 @@ Point at a button and pull the trigger.	指向一个按钮并扣动扳机。
 Reset	重置
 Undo last change	撤销上一次更改
 Close	关闭
+Button hints on the hand	手上的按键提示
+Short yellow lines from the hand to its buttons name what A and B (X and Y in the left hand) do with the grapple or the cutter right now, in one or two words. Grip and trigger are not explained. They fade out while you aim with your arm stretched out. Off: no hints. Briefly: for five seconds after you take the tool and after each change of its mode; while the grapple holds a part or you place a tether, only the first five times. Always: as long as you hold the tool.	从手部到按键的黄色短线用一两个词说明 A 和 B（左手为 X 和 Y）此刻在抓钩枪或切割器上的作用。握把和扳机不作说明。伸直手臂瞄准时提示会淡出。关：没有提示。短暂：拿起工具后以及每次切换模式后显示五秒；抓钩枪抓住部件时或放置系绳时，仅前五次显示。始终：只要握着工具就显示。
+Briefly	短暂
+Always	始终
+Push	推开
+Tether mode	系绳模式
+Throw	投掷
+Reel in	收回
+Remove tether	移除系绳
+hold: all	长按：全部
+Grapple mode	抓钩模式
+Cancel tether	取消系绳
+Turn the line	旋转切割线
+Stinger	精准切割
+Splitsaw	线形切割
+Adjust hand position	调整手的位置
+Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Each hand by itself.	按住握把：游戏中的手停在原处，同时显示你的手柄。移动手柄，直到它在手中的位置与你真实的手一致，然后松开。两只手分别调整。
+Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Tools move along with the hand. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.	把你放到高处阳光下平台上的镜子前，直到关闭前你都留在那里；世界照常运行，但你的氧气和班次计时会停止。按住握把：游戏中的手停在原处，同时显示你的手柄。移动手柄，直到它在手中的位置与你真实的手一致，然后松开。工具会随手一起移动。镜子上方的面板可以重置、撤销上一次更改或关闭：你会回到原来的位置，并回到这里。
+Draw a tool from your body, hold it in front of you and let go: it stays there. Take hold of it anew as it should lie in your hand: that is your grip from then on. Once it fits, put it away. Charges and detonator are moved with the other hand.	从身上取出一件工具，拿到面前松开：它会停在那里。按它在手中应有的位置重新握住：这就是你以后的握法。合适后把它收回。炸药和引爆器用另一只手移动。
+Adjusting: one-handed	调整方式：单手
+Adjusting: two-handed	调整方式：双手

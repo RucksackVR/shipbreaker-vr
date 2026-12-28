@@ -282,6 +282,9 @@ The ones you are most likely to need:
   looking up or down does not tip the turn.
 - **Head height** and **Head sideways:** move your view if you seem to sit too low or off to one side in the suit.
 - **Hand tilt:** tips the hands and tools forward or back against the controllers, if aiming feels bent.
+- **Button hints on the hand** (Comfort): short yellow lines from the hand name what **A** and **B** (**X** and **Y** in the
+  left hand) do with the grapple or the cutter right now. *Briefly* (the default) shows them for five seconds after you
+  take the tool or change its mode, *Always* as long as you hold it, *Off* never.
 - **Body tracking: arms** (Physics, off by default, needs **Body tracking**): the suit's elbows point as
   your real ones do; your hands stay on the controllers.
 - **Body tracking: lean to roll** (Physics, off by default, needs **Body tracking**): leaning sideways
@@ -328,11 +331,16 @@ The ones you are most likely to need:
 - **Walk in the station:** walk freely between shifts instead of hopping between spots (see
   [Free walking in the station](#free-walking-in-the-station)).
 - **Performance display:** shows the frame rate in the visor, to see what a setting changes.
+- **Adjust hand position:** if the hand in the game sits differently from your real one, press the row. On the same
+  platform (see the next row), hold a grip: that hand stays where it is and you see your controller. Move the
+  controller until it lies in the hand as it does in your real one and let go. Tools move along with the hand.
 - **Adjust tool grip / Place tools on the body:** if the cutter, the grapple or the detonator does not sit right in
   your hand, or the tools do not hang where you reach for them, press the row. You are put on a
   platform high up in the sun, in front of a mirror (the world goes on, your oxygen and the shift's clock stand
-  still): grab the tool with your other hand (or anywhere on it where it hangs on your body: grapple, detonator, demo
-  charge and cutter) and move it into place, letting go stores it. On the body a tool may hang anywhere, also behind
+  still): let the tool go in front of you, it stays there, and take hold of it again as it should lie in your hand;
+  that is your grip from then on. The panel's first button switches over to two-handed: grab the tool with your other
+  hand and move it into place, letting go stores it (the detonator and the demo charge always this way). On the body,
+  grab a tool anywhere on it (grapple, detonator, demo charge and cutter); it may hang anywhere, also behind
   your back, and you can take hold with both hands and change your grip on the way; it is stored once both let go. A demo charge placed by hand (*Manual*) is passed from hand to hand until
   it lies right. The panel above the mirror (point at it, pull the trigger) resets, undoes the last change or closes,
   puts you back where you were and brings you back to the VR options.
@@ -393,7 +401,7 @@ That has not been tested.
 
 ## What does not work yet
 
-- There is no laser pointer for the menus yet; you move through them with the sticks.
+- The contract of a new career is signed with the sticks and buttons; only its keyboard has laser pointers.
 - Leaning your real head into a wall goes through it, and so does flying in head first.
 - Holding something heavy with the game's own grab stops thrust, as in the flat game.
 - Walking in the station can make you feel sick, and there is no teleport yet. While walking, your head can lean

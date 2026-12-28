@@ -193,6 +193,9 @@ namespace ShipbreakerVR
             return Active && menuMode && texture != null && ((Vector3)screenMatrix.GetColumn(0)).sqrMagnitude > 1e-6f;
         }
 
+        // Whether that camera draws the canvas's picture.
+        public bool Draws(Camera camera) => camera == uiCamera;
+
         public string Describe(Transform head)
         {
             if (!Active) return "UI canvas off";

@@ -152,9 +152,11 @@ namespace ShipbreakerVR
                     // The triggers type on the desk's keyboard while it is shown (VrDeskKeyboard).
                     if (VrDeskKeyboard.Active) pressed[4] = pressed[5] = false;
                     // In the options they press what the laser pointers are on (VrMenuPointer), A too while the right
-                    // one is on something; the grips switch the tabs instead.
-                    if (VrMenuPointer.TakesTriggers) pressed[4] = pressed[5] = false;
-                    if (VrMenuPointer.Active)
+                    // one is on something; the grips switch the tabs instead. In the other menus only a trigger whose
+                    // beam is on something presses it, else it switches the tabs as ever.
+                    if (VrMenuPointer.TakesTrigger(true)) pressed[4] = false;
+                    if (VrMenuPointer.TakesTrigger(false)) pressed[5] = false;
+                    if (VrMenuPointer.InOptions)
                     {
                         pressed[4] = left.Grip.Down;
                         pressed[5] = right.Grip.Down;
