@@ -40,7 +40,8 @@ mkdir -p "$STAGE/BepInEx/core" "$PLUGIN/AssetBundles" "$PLUGIN/licenses" \
 
 cp "$BEPINEX_DIR/winhttp.dll" "$BEPINEX_DIR/doorstop_config.ini" "$BEPINEX_DIR/.doorstop_version" "$STAGE/"
 cp "$BEPINEX_DIR"/BepInEx/core/* "$STAGE/BepInEx/core/"
-cp "$DEPLOY_DIR"/native/UnityOpenXR.dll "$DEPLOY_DIR"/native/openxr_loader.dll "$STAGE/Shipbreaker_Data/Plugins/x86_64/"
+# Not UnityOpenXR.dll: Unity's license for it is unsettled, so players get it from Unity (INSTALL.md, step 3).
+cp "$DEPLOY_DIR"/native/openxr_loader.dll "$STAGE/Shipbreaker_Data/Plugins/x86_64/"
 cp "$DEPLOY_DIR/subsys/UnitySubsystemsManifest.json" "$STAGE/Shipbreaker_Data/UnitySubsystems/UnityOpenXR/"
 find "$DEPLOY_DIR/plugin" -name 'Unity.*.dll' -exec cp {} "$PLUGIN/" \;
 cp "$DEPLOY_DIR/bundles/xrmanager" "$DEPLOY_DIR/bundles/xrmanager.manifest" "$PLUGIN/AssetBundles/"

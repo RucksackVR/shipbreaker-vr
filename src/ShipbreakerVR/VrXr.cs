@@ -61,6 +61,13 @@ namespace ShipbreakerVR
                 Plugin.Log.LogWarning($"VR cannot start: {unavailable}");
                 return;
             }
+            // Not part of the release (Unity's license, 2026-12-28): the launcher or the player puts it there.
+            var native = Path.Combine(Path.Combine(Path.Combine(Application.dataPath, "Plugins"), "x86_64"), "UnityOpenXR.dll");
+            if (!File.Exists(native))
+            {
+                Plugin.Log.LogError($"VR cannot start: UnityOpenXR.dll is missing. It comes from Unity, not with the mod: see step 3 in INSTALL.md. It belongs in {Path.GetDirectoryName(native)}");
+                return;
+            }
             if (!settingsLoaded)
             {
                 try { LoadSettings(); }

@@ -13,7 +13,20 @@ By installing you accept the [disclaimer](../DISCLAIMER.md). Back up your save g
 
 1. In Steam: right-click Hardspace: Shipbreaker → Manage → Browse local files.
 2. Extract the whole release ZIP into that folder (where `Shipbreaker.exe` is). Merge folders, overwrite files.
-3. Start the game. The first start takes a bit longer while BepInEx sets itself up.
+3. Only if `Shipbreaker_Data\Plugins\x86_64\UnityOpenXR.dll` is not there yet: get it from Unity, see below. If you had
+   ShipbreakerVR 0.35.0 or older installed, you have it already; extracting the ZIP leaves it in place.
+4. Start the game. The first start takes a bit longer while BepInEx sets itself up.
+
+### UnityOpenXR.dll
+This file belongs to Unity, so from 0.35.1 on it is not in the ZIP. Without it the game runs, but VR does not start.
+1. Download Unity's OpenXR package **1.2.8** (exactly this version) from Unity:
+   https://download.packages.unity.com/com.unity.xr.openxr/-/com.unity.xr.openxr-1.2.8.tgz
+   Unity's own terms apply to it.
+2. Unpack it (Windows 11 opens `.tgz` files itself, else 7-Zip) and search the folder for `UnityOpenXR.dll`. There may be
+   several: take the one for Windows x64.
+3. Copy that one file into `Shipbreaker_Data\Plugins\x86_64` in the game folder.
+
+If VR does not start, `BepInEx\LogOutput.log` tells whether the file is missing.
 
 ## Use
 - Connect the headset and start the game; VR starts right away. **F3** toggles VR.
@@ -202,7 +215,7 @@ All license texts are in `BepInEx\plugins\ShipbreakerVR\licenses\`; `THIRD-PARTY
 | BepInEx 5.4.23.3 | `BepInEx\core\BepInEx*.dll` | MIT |
 | HarmonyX, MonoMod, Mono.Cecil (shipped with BepInEx) | `BepInEx\core\0Harmony*.dll`, `MonoMod.*.dll`, `Mono.Cecil*.dll` | MIT |
 | Unity Doorstop 4.4.0 (BepInEx loader) | `winhttp.dll` | LGPL-2.1 |
-| Unity OpenXR 1.2.8, XR Management 4.2.1, Input System 1.0.2 | `Unity.XR.*.dll`, `Unity.InputSystem.dll`, `UnityOpenXR.dll` | Unity Companion License |
+| Unity OpenXR 1.2.8, XR Management 4.2.1, Input System 1.0.2 | `Unity.XR.*.dll`, `Unity.InputSystem.dll` (`UnityOpenXR.dll` is not included) | Unity Companion License |
 | Khronos OpenXR loader | `openxr_loader.dll` | Apache-2.0 |
 | XR settings derived from ShipbreakerVR by Raicuparta | AssetBundle | MIT |
 
