@@ -283,7 +283,9 @@ namespace ShipbreakerVR
         private const float Straight = 0.985f;
 
         public static bool On { get; private set; }
-        public static bool Attached { get; private set; }
+        // Not while the player is on the platform to fit the tools (VrAdjust): they hold again once back.
+        public static bool Attached { get => attached && !VrAdjust.On; private set => attached = value; }
+        private static bool attached;
         public static bool Walking => Attached && walk.sqrMagnitude > 1e-4f;
         // From VrTorso: how far the model's hips moved by bending (the body's lean), in the world; the feet stay below
         // where the hips were before.
@@ -384,6 +386,8 @@ namespace ShipbreakerVR
         private const float HeelDownBy = 0.4f;
         private static bool standKnown;
         private static float crouch;
+        // The eyes' height over the soles standing straight (a guess until the legs are found), in the world.
+        internal static float StandHeight => standHeight;
         private static float standHeight = 1.75f;
         private static bool heightKnown;
         private static float legLength = 0.8f;
@@ -881,6 +885,8 @@ namespace ShipbreakerVR
         // From VrFrame, each frame: X switches; where the tracked head is from the body and how far it is down.
         public static void Update()
         {
+            // Held on its platform while fitting the tools (VrAdjust): the boots stay as they were.
+            if (VrAdjust.On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
             if (player != null && vr != null)
@@ -985,7 +991,7 @@ namespace ShipbreakerVR
 
         private static void Detach(string why)
         {
-            if (!Attached) return;
+            if (!attached) return;
             Attached = false;
             lostSince = -1f;
             surface = null;
@@ -1005,7 +1011,7 @@ namespace ShipbreakerVR
         // From VrFrame, each physics step.
         public static void FixedUpdate()
         {
-            if (!On) return;
+            if (!On || VrAdjust.On) return;
             var player = VrToolCollide.Player();
             var vr = VrCamera.Instance;
             if (player == null || vr == null || !eyeKnown) return;

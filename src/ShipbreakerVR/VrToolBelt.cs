@@ -101,7 +101,7 @@ namespace ShipbreakerVR
         public static Zone Update(VrInput.Hand hand, bool quiet)
         {
             var zone = Find(hand, out var local, out var onBody);
-            // Placing the grapple or the detonator on the body (VrToolPlace): the hand takes the tool, draws nothing.
+            // Placing the tools on the body (VrToolPlace): the hand takes the tool, draws nothing.
             if (VrToolPlace.Handle(hand, zone)) zone = Zone.None;
             // Raik (2026-11-26): reaching towards the tools with a wall near, the wall comes first, so climbing along it
             // does not keep drawing a tool; to draw one, turn a little away from the wall.
@@ -144,8 +144,9 @@ namespace ShipbreakerVR
             var body = ZoneOf(controller, local);
             var zone = VrLooseTools.Zone(controller, body);
             onBody = zone == body;
-            // The flashlight's hand is the one on its side of the helmet.
-            return zone == Zone.Flashlight && controller.IsLeft == LeftHanded ? Zone.None : zone;
+            // The flashlight at its side of the helmet, reached with either hand (Raik, 2026-12-27: also with the right;
+            // until then only the hand on its side).
+            return zone;
         }
 
         // Where the controller is relative to the head, in meters along the head's heading (x right, y up, z forward), as
@@ -236,6 +237,11 @@ namespace ShipbreakerVR
         // The zone of a hand: the helmet's from the head, the hips' and the shoulder's against the body.
         private static Zone ZoneOf(VrInput.Hand controller, Vector3 head)
         {
+            // The cutter placed away from the shoulder comes before what else is there (VrToolPlace), but not before the
+            // grapple where that one's grip is nearer.
+            if (VrToolPlace.CutterAway(out var grip, out _) && ShoulderLocal(controller, out var at) && (at - grip).magnitude < CutterReach
+                && !(HipLocal(controller, out var near) && (near - GripAt).magnitude < Mathf.Min(GripReach, (at - grip).magnitude)))
+                return Zone.Cutter;
             var zone = ZoneAt(head);
             if (zone == Zone.Scanner || zone == Zone.Flashlight) return zone;
             if (HipLocal(controller, out var hip) && ZoneAt(hip) == Zone.Grapple) return Zone.Grapple;
@@ -253,9 +259,13 @@ namespace ShipbreakerVR
         private const float BackDeep = -0.7f;
         private const float BackSide = 0.28f;
 
-        private static bool LowerBack(Vector3 local, float wider) =>
-            local.y < BackTop + wider && local.y > BackBottom - wider && local.z < BackFront + wider && local.z > BackDeep - wider
-            && Mathf.Abs(local.x) < BackSide + wider;
+        private static bool LowerBack(Vector3 local, float wider)
+        {
+            // Moved with the charge where it is placed in the headset (VrToolPlace).
+            local -= VrToolPlace.ChargeShift;
+            return local.y < BackTop + wider && local.y > BackBottom - wider && local.z < BackFront + wider && local.z > BackDeep - wider
+                && Mathf.Abs(local.x) < BackSide + wider;
+        }
 
         private static bool OverRightShoulderOfBody(VrInput.Hand controller) =>
             ShoulderLocal(controller, out var shoulder) && OverRightShoulder(shoulder, CutterBehindBody);
@@ -265,7 +275,26 @@ namespace ShipbreakerVR
         internal static bool OverLeftShoulder(Vector3 local) => local.y > ShoulderAbove && local.z < ShoulderBehind && local.x < 0f;
 
         // Over the right shoulder, where the cutter is drawn from: from behind (z, forward) on.
-        private static bool OverRightShoulder(Vector3 local, float behind) => local.y > CutterAbove && local.z < behind && local.x > CutterInside;
+        // Moved with the cutter where it is placed near there; none there where it is placed elsewhere (VrToolPlace).
+        private static bool OverRightShoulder(Vector3 local, float behind)
+        {
+            if (VrToolPlace.CutterAway(out _, out var shift)) return false;
+            local -= shift;
+            return local.y > CutterAbove && local.z < behind && local.x > CutterInside;
+        }
+
+        // Placed elsewhere the cutter is drawn within this of its grip, and goes back within a little more; large, as it
+        // may hang where the hand finds it unseen.
+        private const float CutterReach = 0.2f;
+
+        // Where the cutter goes back, against the body: the wider space over the shoulder, or around its grip elsewhere.
+        private static bool CutterStows(Vector3 local, float within)
+        {
+            if (VrToolPlace.CutterAway(out var grip, out var shift)) return (local - grip).magnitude < CutterReach * CutterStowWider;
+            local -= shift;
+            return local.y > CutterAbove - CutterStowLower && local.z < CutterBehindBody + CutterStowForward && local.x > CutterInside - CutterStowInside
+                && local.sqrMagnitude < within * within;
+        }
 
         // The detonator's box at the left hip (the demo charges' until 2026-11-18), that much wider all round.
         private static bool ChargeBox(Vector3 local, float wider)
@@ -312,6 +341,7 @@ namespace ShipbreakerVR
         private const float CutterStowLower = 0.10f;
         private const float CutterStowInside = 0.08f;
         private const float CutterStowWithin = 0.55f;
+        private const float CutterStowWider = 1.4f;
 
         // Where a hand is as the demo charges' place behind the back is measured, for the log.
         internal static string ChargePlace(VrInput.Hand controller) =>
@@ -325,8 +355,7 @@ namespace ShipbreakerVR
             if (zone == Zone.DemoCharge) return ShoulderLocal(controller, out var back) && LowerBack(back, BackStowWider);
             if (zone == Zone.Cutter)
                 return (HeadLocal(controller, out var from) && ZoneAt(from) == Zone.Cutter) || OverRightShoulderOfBody(controller)
-                    || (ShoulderLocal(controller, out var wide) && wide.y > CutterAbove - CutterStowLower
-                        && wide.z < CutterBehindBody + CutterStowForward && wide.x > CutterInside - CutterStowInside);
+                    || (ShoulderLocal(controller, out var wide) && CutterStows(wide, float.MaxValue));
             return HeadLocal(controller, out var head) && Stows(zone, head);
         }
 
@@ -344,9 +373,7 @@ namespace ShipbreakerVR
             // The cutter's place is open upwards, backwards and to the side, which suits a hand that reaches over the
             // shoulder; a part of a tool half a metre long gets into it far from the shoulder too (held at arm's length
             // to the side at head height), so for those it ends CutterStowWithin from the eyes (review, 2026-11-23).
-            var wide = Sided(fromNeck + ShoulderRef);
-            return wide.y > CutterAbove - CutterStowLower && wide.z < CutterBehindBody + CutterStowForward && wide.x > CutterInside - CutterStowInside
-                && wide.sqrMagnitude < CutterStowWithin * CutterStowWithin;
+            return CutterStows(Sided(fromNeck + ShoulderRef), CutterStowWithin);
         }
 
         public static void Reset() => announced[0] = announced[1] = Zone.None;

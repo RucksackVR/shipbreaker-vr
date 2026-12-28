@@ -74,6 +74,22 @@ namespace ShipbreakerVR
             return null;
         }
 
+        // Each entry's copy and what its click does, to open a menu of the mod's without a click (VrAdjust).
+        private static readonly System.Collections.Generic.Dictionary<GameObject, (int Menu, UnityAction Open)> Opens =
+            new System.Collections.Generic.Dictionary<GameObject, (int, UnityAction)>();
+
+        // Opens that menu of the mod's from the menu showing now; false if its entry is not there.
+        public static bool Open(int menu)
+        {
+            foreach (var each in Opens)
+            {
+                if (each.Key == null || !each.Key.activeInHierarchy || each.Value.Menu != System.Math.Max(menu, 0)) continue;
+                each.Value.Open();
+                return true;
+            }
+            return false;
+        }
+
         private static string NameOf(int menu) => menu == 0 ? Name : $"{Name} {menu}";
 
         private static bool HasCopy(Transform button, string name) =>
@@ -91,6 +107,7 @@ namespace ShipbreakerVR
                 if (doozy != null) doozy.ExecuteClick();
                 else if (plain != null) plain.onClick.Invoke();
             };
+            Opens[copy] = (menu, open);
             foreach (var b in copy.GetComponentsInChildren<UIButton>(true))
             {
                 var action = b.OnClick.OnTrigger;

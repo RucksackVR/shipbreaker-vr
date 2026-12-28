@@ -177,8 +177,8 @@ namespace ShipbreakerVR
         }
 
         // Raik, 2026-11-18: letting tools go afloat belongs to the extended tool physics (VR options); without it a tool
-        // let go is back at its place on the body, as before.
-        public static bool On { get { Bind(); return enabled != null && enabled.Value && !closing && VrSettings.ToolPhysics != null && VrSettings.ToolPhysics.Value; } }
+        // let go is back at its place on the body, as before. Also while the tools are fitted one-handed (VrToolFit).
+        public static bool On { get { Bind(); return enabled != null && enabled.Value && !closing && ((VrSettings.ToolPhysics != null && VrSettings.ToolPhysics.Value) || VrToolFit.OneHanded); } }
         public static bool Exact { get { Bind(); return exact != null && exact.Value; } }
         public static bool LineInHand { get { Bind(); return lineInHand == null || lineInHand.Value; } }
         // Steuerung in the VR options, Gameplay: the line's length (VrSettings.ToolLineLength, 1 to 5 m).
@@ -818,7 +818,8 @@ namespace ShipbreakerVR
             var velocity = player.velocity;
             var spin = Vector3.zero;
             var moved = Vector3.zero;
-            if (VrClimb.LetGoMotion(holder.Input, Drift * scale, TurnDrift, out var handSpeed, out var handSpin) && holder.Input.TryGetPosition(out var handLocal))
+            // While the tools are fitted it stays right where the hand left it.
+            if (!VrToolFit.On && VrClimb.LetGoMotion(holder.Input, Drift * scale, TurnDrift, out var handSpeed, out var handSpin) && holder.Input.TryGetPosition(out var handLocal))
             {
                 // The tool's middle goes as a point of the hand there would, no faster than an arm can throw it.
                 var lever = body.TransformPoint(tool.Middle) - rig.TransformPoint(handLocal);
@@ -1269,6 +1270,13 @@ namespace ShipbreakerVR
             foreach (var tool in Tools)
             {
                 if (!tool.Loose || tool.Handing || tool.Rigid == null || !tool.HipKnown || !tool.Body.activeInHierarchy) continue;
+                if (VrToolFit.On)
+                {
+                    // Afloat to be taken anew: neither its line nor anything it touches moves it.
+                    tool.Rigid.velocity = tool.Rigid.angularVelocity = Vector3.zero;
+                    tool.Taut = tool.Pulled = false;
+                    continue;
+                }
                 tool.SpeedBefore = tool.Rigid.velocity - player.velocity;
                 var held = VrHand.Left.State == HandState.Holding || VrHand.Right.State == HandState.Holding;
                 var bodyShare = player.isKinematic || held ? 0f : 1f / VrClimb.BodyWeight;
@@ -1397,9 +1405,26 @@ namespace ShipbreakerVR
                 {
                     if (tool.Body == null || !tool.Body.activeInHierarchy) continue;
                     grip = tool.Body.transform.TransformPoint(tool.Grip);
+                    // While the tools are fitted: taken anywhere on it and whichever way it is turned.
+                    if (VrToolFit.On && !tool.Prop)
+                    {
+                        var by = FromShape(tool, hand);
+                        if (by < Mathf.Min(FitReach * scale, nearest))
+                        {
+                            nearest = by;
+                            found = tool.Zone;
+                            foundLoose = true;
+                        }
+                        else if (by < missedBy)
+                        {
+                            missedBy = by;
+                            missed = tool;
+                        }
+                        continue;
+                    }
                     // Only as it lies in the hand's way: turned across the hand it is no grip to take, the hand holds
                     // it by its housing instead (VrClimb) until it is turned or the other hand takes the grip.
-                    if (Across(tool, controller, rig, out var turned))
+                    if (Across(tool, controller, rig, out var turned) && !VrToolFit.On)
                     {
                         if (controller.Grip.Pressed && (hand - grip).magnitude < reach && acrossLogs++ < 60)
                             Plugin.Log.LogInfo($"Loose tools: {controller.Name} grip pressed at the grip of the {tool.Name} afloat, which is turned {turned:0}° from how that hand holds it ({ToolGripFit.Cone:0}° or more: taken as an object, not by its grip)");
@@ -1427,6 +1452,43 @@ namespace ShipbreakerVR
             if (zone == VrToolBelt.Zone.None && missed != null && controller.Grip.Pressed && missedBy < MissWithin * scale && missLogs++ < 60)
                 Plugin.Log.LogInfo($"Loose tools: {controller.Name} grip pressed {missedBy / scale:0.00} m from the grip of the {missed.Name} {(missed.Loose ? "afloat" : "at the belt")}, outside its {(!missed.Loose && missed.Prop ? DetonatorGripBall : GripBall):0.00} m");
             return LineFirst(controller, rig, zone);
+        }
+
+        // Whether the tool of that zone is afloat.
+        public static bool Afloat(VrToolBelt.Zone zone)
+        {
+            foreach (var tool in Tools)
+                if (tool.Loose && tool.Zone == zone) return true;
+            return false;
+        }
+
+        // A hand this near a tool's shape takes it while the tools are fitted, in meters at world scale 1.
+        private const float FitReach = 0.1f;
+
+        private static float FromShape(Tool tool, Vector3 point)
+        {
+            var nearest = float.MaxValue;
+            foreach (var piece in tool.Pieces)
+                if (piece.Collider != null && piece.Collider.enabled)
+                    nearest = Mathf.Min(nearest, (piece.Collider.ClosestPoint(point) - point).magnitude);
+            return nearest;
+        }
+
+        // The cutter or the grapple afloat that a hand in that zone draws: which it is and where its model is.
+        public static bool TryGetAfloat(VrToolBelt.Zone zone, out EquipmentController.Equipment kind, out Vector3 at, out Quaternion turn)
+        {
+            kind = EquipmentController.Equipment.None;
+            at = Vector3.zero;
+            turn = Quaternion.identity;
+            foreach (var tool in Tools)
+            {
+                if (!tool.Loose || tool.Prop || tool.Zone != zone || tool.Body == null) continue;
+                kind = tool.Kind;
+                at = tool.Body.transform.position;
+                turn = tool.Body.transform.rotation;
+                return true;
+            }
+            return false;
         }
 
         // A tool's line running past another tool's place (Raik, 2026-12-13: "wanting to pull the line in, one usually

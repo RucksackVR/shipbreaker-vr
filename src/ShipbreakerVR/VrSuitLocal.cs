@@ -75,6 +75,10 @@ namespace ShipbreakerVR
         private static SkinnedMeshRenderer body;
         private static SkinnedMeshRenderer helmet;
         private static SkinnedMeshRenderer visor;
+        // The same helmet and visor once more for the mirror of the fitting (VrAdjust), on the mod's pass layer: the
+        // headset's camera leaves that layer out, the mirror's draws it. HDRP culls all cameras before it draws any, so
+        // switching the player's own helmet around the mirror's drawing would not be sure to stay out of the view.
+        private static readonly List<SkinnedMeshRenderer> forMirror = new List<SkinnedMeshRenderer>();
         private static float nextSearch;
         // geo_suit's bones and the arm bones it lacks (Build)
         private static Transform[] suitBones;
@@ -165,6 +169,32 @@ namespace ShipbreakerVR
             original = found;
             if (capsMesh != null) ShowPlainCaps(found);
             Plugin.Log.LogInfo($"Local suit: dressed '{VrUtil.Path(found.transform)}' (enabled {found.enabled}, layer {found.gameObject.layer})");
+        }
+
+        // The helmet in the fitting's mirror, on or off; false without the suit's helmet (the game's body has none).
+        internal static bool MirrorHelmet(bool on)
+        {
+            if (!on)
+            {
+                foreach (var part in forMirror) if (part != null) Object.Destroy(part.gameObject);
+                forMirror.Clear();
+                return false;
+            }
+            forMirror.RemoveAll(part => part == null);
+            if (forMirror.Count > 0) return true;
+            if (original == null || helmet == null) return false;
+            void Add(SkinnedMeshRenderer source, Mesh mesh)
+            {
+                if (source == null || mesh == null) return;
+                var part = Part(original, source.name + " (mirror)", mesh, source.sharedMaterial);
+                part.gameObject.layer = VrUi.PassLayer;
+                part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                part.enabled = true;
+                forMirror.Add(part);
+            }
+            Add(helmet, helmetMesh);
+            Add(visor, visorMesh);
+            return forMirror.Count > 0;
         }
 
         private static SkinnedMeshRenderer Part(SkinnedMeshRenderer found, string name, Mesh mesh, Material look)

@@ -16,7 +16,8 @@ namespace ShipbreakerVR
     // further; from Enough on the thing tilts off the wall by up to Tilt degrees, and pulled that hard for Hold seconds (a poster PosterHold) it
     // comes loose and flies into the hand over Fly seconds, a quick move, not a jump. There it is a loose part like any
     // other: held, thrown, let go, and let go over the left shoulder it is used as with A (VrShoulderStow).
-    // It comes off only while the other hand holds on to the ship's wall (Raik, 2026-11-11): then the hand on it holds free
+    // It comes off only while the other hand holds on to the ship's wall (Raik, 2026-11-11), or the magnetic boots stand on
+    // the floor (2026-12-27): then the hand on it holds free
     // (VrClimb.SetFree) and pulls neither the body nor the ship. Without that it is a hold like the wall, to climb along.
     // Let go before it came off, the thing goes back to where it was.
     // Also a thing to collect the game gives no control (a damaged fuel can, 'SM_Collectible_..._Damaged', Raik 2026-11-11):
@@ -550,6 +551,8 @@ namespace ShipbreakerVR
         // body the thing is on counted, and the other hand on the wall next to a first aid kit never did (Raik, 2026-11-11).
         private static bool OnWall(Pull pull)
         {
+            // Standing on the magnetic boots, no hand is needed on the wall (Raik, 2026-12-27).
+            if (VrMagBoots.Attached) return true;
             var other = pull.Input == VrInput.Left ? VrInput.Right : VrInput.Left;
             var held = VrClimb.HeldCollider(other);
             // On a piece cut loose (OnPiece): the other hand holds that piece, not the thing (Raik, 2026-12-06).

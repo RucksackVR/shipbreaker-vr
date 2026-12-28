@@ -13,7 +13,6 @@ namespace ShipbreakerVR
     internal static class VrBody
     {
         private const float ReorientSpeed = 2f;
-        private const int RecentCount = 8;
 
         // Rotation of the game camera relative to the body, measured at sync.
         private static Quaternion cameraOffset = Quaternion.identity;
@@ -21,11 +20,24 @@ namespace ShipbreakerVR
         private static bool offsetLogged;
         private static bool levelNext;
 
-        // Recently set targets; MoveRotation only applies on the next physics step, so the body is at one of these.
-        private static readonly Quaternion[] recent = new Quaternion[RecentCount];
-        private static int recentNext;
+        // Targets set in the last two seconds; MoveRotation only applies on the next physics step, so the body is at one of
+        // these. Two seconds, not eight calls (until 0.35.0): holding a heavy part with the grapple the physics left the
+        // body where it was for several calls (log 2026-12-08, 'Body stall:'), the last target it sat on dropped out of
+        // eight, and the body counted as turned by something else: the view took it over and jumped 20 to 30 degrees.
+        private static readonly BodyTargets recent = new BodyTargets();
 
         public static void Resync() => synced = false;
+
+        // The playspace set by the mod (VrAdjust's way to its platform and back): the body follows it, however it stands
+        // now; it is not taken for turned by something else.
+        public static void Place(Quaternion playspace)
+        {
+            if (VrCamera.Instance == null) return;
+            VrCamera.Instance.Playspace = playspace;
+            placed = true;
+        }
+
+        private static bool placed;
 
         // The game starts a shift looking up at the ship, which feels off with a real neck: the shift starts level instead,
         // in the same heading.
@@ -43,12 +55,30 @@ namespace ShipbreakerVR
                 return;
             }
 
+            // Held on the fitting's platform (VrAdjust): the body is kinematic there and does not take MoveRotation, so after two seconds
+            // it counted as turned by something else and the view jumped back to it (Raik, 2026-12-27; up to 65 degrees in
+            // the log). There the view leads: always level, the right stick turns it around the world's up, the head is
+            // free, and the body is turned at once.
+            if (VrAdjust.On)
+            {
+                VrClimb.TakeSpin(Time.deltaTime);
+                vr.Playspace = VrCamera.Yaw(VrControls.TakeTurn() * vr.Playspace);
+                body.rotation = vr.Playspace * vr.HeadRotation * Quaternion.Inverse(cameraOffset);
+                return;
+            }
+
             // A level start asked for while the shift was still loading: synced again once its gameplay runs, so it applies.
             if (levelNext && synced && GameSession.CurrentGameState == GameSession.GameState.Gameplay) synced = false;
 
             var current = body.rotation;
             var mouse = Quaternion.Inverse(current) * gameTarget;
             var head = vr.HeadRotation;
+            if (placed)
+            {
+                placed = false;
+                recent.Clear();
+                recent.Add(current, Time.time);
+            }
 
             if (!synced || !IsRecent(current))
             {
@@ -72,8 +102,8 @@ namespace ShipbreakerVR
                         vr.Playspace = Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(look, Vector3.up));
                     Plugin.Log.LogInfo("Body: the shift starts level");
                 }
-                System.Array.Clear(recent, 0, RecentCount);
-                Remember(current);
+                recent.Clear();
+                recent.Add(current, Time.time);
                 synced = true;
             }
 
@@ -100,20 +130,60 @@ namespace ShipbreakerVR
 
             vr.Playspace = playspace;
             var target = playspace * headAsBody;
-            Remember(target);
+            recent.Add(target, Time.time);
             body.MoveRotation(target);
         }
 
-        private static void Remember(Quaternion rotation)
+        private static bool IsRecent(Quaternion rotation) => recent.Has(rotation, Time.time);
+    }
+
+    // The body's targets VrBody set, each with its time; a rotation is one of them if it was set within KeepFor.
+    internal class BodyTargets
+    {
+        public const float KeepFor = 2f;
+        // Room for two seconds at up to 256 calls a second; older ones are overwritten first.
+        private const int Room = 512;
+        private readonly Quaternion[] rotations = new Quaternion[Room];
+        private readonly float[] times = new float[Room];
+        private int next, count;
+
+        public void Clear()
         {
-            recent[recentNext] = rotation;
-            recentNext = (recentNext + 1) % RecentCount;
+            next = 0;
+            count = 0;
         }
 
-        private static bool IsRecent(Quaternion rotation)
+        public void Add(Quaternion rotation, float time)
         {
-            foreach (var r in recent)
-                if (Mathf.Abs(Quaternion.Dot(r, rotation)) > 0.999999f) return true;
+            rotations[next] = rotation;
+            times[next] = time;
+            next = (next + 1) % Room;
+            if (count < Room) count++;
+        }
+
+        // The target set last (identity before any).
+        public Quaternion Newest => count == 0 ? Quaternion.identity : rotations[(next - 1 + Room) % Room];
+
+        // The targets set within KeepFor, newest first (for the local body trace).
+        public IEnumerable<Quaternion> Within(float now)
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                var at = (next - i + Room) % Room;
+                if (now - times[at] > KeepFor) yield break;
+                yield return rotations[at];
+            }
+        }
+
+        public bool Has(Quaternion rotation, float now)
+        {
+            // Newest first: the body is nearly always at one of the last few.
+            for (var i = 1; i <= count; i++)
+            {
+                var at = (next - i + Room) % Room;
+                if (now - times[at] > KeepFor) return false;
+                if (Mathf.Abs(Quaternion.Dot(rotations[at], rotation)) > 0.999999f) return true;
+            }
             return false;
         }
     }

@@ -298,6 +298,7 @@ namespace ShipbreakerVR
                 Sub(L("Hands", "Hände")),
                 new SliderRow { Label = L("Hand tilt (°)", "Handneigung (°)"), Entry = VrSettings.HandTilt, Late = true, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Hand smoothing", "Handglättung"), Entry = VrSettings.HandSmoothing, Format = "0", Step = 5f },
+                EnumRow(L("Button hints on the hand", "Tastenhinweise an der Hand"), VrSettings.ButtonHints),
                 Sub(L("Visor and HUD", "Visier und HUD")),
                 new BoolRow { Label = L("HUD and menus in world", "HUD und Menüs im Raum"), Entry = VrSettings.UiInVr },
                 EnumRow(L("Visor steadying", "Visierberuhigung"), VrSettings.HudSteadying),
@@ -309,6 +310,7 @@ namespace ShipbreakerVR
                 new SliderRow { Label = L("Menu distance (m)", "Menüabstand (m)"), Entry = VrSettings.MenuDistance, Late = true, Format = "0.0" },
                 new SliderRow { Label = L("Menu width (m)", "Menübreite (m)"), Entry = VrSettings.MenuWidth, Late = true, Format = "0.0" },
                 EnumRow(L("Immersive computer screens", "Immersive Computerscreens"), VrSettings.ImmersiveScreens),
+                EnumRow(L("Round the flight video", "Um das Flugvideo"), VrSettings.VideoSurround),
                 Header(L("Gameplay", "Gameplay")),
                 PresetOf(GameplayPreset()),
                 Sub(L("Tools", "Werkzeuge")),
@@ -316,8 +318,24 @@ namespace ShipbreakerVR
                 new BoolRow { Label = L("Two tools at once", "Zwei Werkzeuge gleichzeitig"), Entry = VrSettings.TwoTools },
                 new SliderRow { Label = L("Tool line length (m)", "Leinenlänge (m)"), Entry = VrSettings.ToolLineLength, Format = "0.0", Step = 0.5f },
                 new BoolRow { Label = L("Stow over the shoulder", "Über die Schulter einpacken"), Entry = VrSettings.ShoulderStow },
-                new BoolRow { Label = L("Adjust tool grip", "Werkzeuggriff justieren"), Entry = VrToolFit.Adjusting },
-                new BoolRow { Label = L("Place tools on the body", "Werkzeugposition anpassen"), Entry = VrToolPlace.Positioning },
+                new ActionRow
+                {
+                    Label = L("Adjust tool grip", "Werkzeuggriff justieren"), Run = () => VrAdjust.Start(VrAdjust.Mode.ToolGrip),
+                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Draw a tool, let go of it in front of you and take hold of it anew as it should lie in your hand; switched over on the panel, the other hand moves it instead. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
+                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Zieh ein Werkzeug, lass es vor dir los und greif es neu, wie es in der Hand liegen soll; auf der Tafel umgestellt, bewegt es stattdessen die andere Hand. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
+                },
+                new ActionRow
+                {
+                    Label = L("Place tools on the body", "Werkzeugposition anpassen"), Run = () => VrAdjust.Start(VrAdjust.Mode.ToolPlace),
+                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Squeeze the grip anywhere on a tool on your body and move it where you want it, also behind your back. The other hand can take hold too, to change your grip. Once both let go, it stays there and is drawn from there. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
+                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Drück die Greiftaste irgendwo an einem Werkzeug am Körper und bewege es, wohin du willst, auch hinter den Rücken. Die andere Hand kann mit zugreifen, zum Umgreifen. Sind beide Hände offen, bleibt es dort und wird von dort gezogen. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
+                },
+                new ActionRow
+                {
+                    Label = L("Adjust hand position", "Handposition anpassen"), Run = () => VrAdjust.Start(VrAdjust.Mode.HandPlace),
+                    Explained = () => L("Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Tools move along with the hand. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.",
+                        "Setzt dich auf eine Plattform hoch oben in der Sonne vor einen Spiegel, dort bleibst du bis zum Schließen; die Welt läuft weiter, aber Sauerstoff und Schichtuhr stehen still. Halte die Greiftaste: Deine Hand im Spiel bleibt stehen, und du siehst deinen Controller. Bewege ihn, bis er so in der Hand liegt wie in deiner echten, dann lass los. Werkzeuge wandern mit der Hand mit. Die Tafel über dem Spiegel setzt zurück, macht die letzte Änderung rückgängig oder schließt: Du kommst an deine vorherige Stelle zurück und hierher in die Optionen."),
+                },
                 EnumRow(L("Demo charge placing", "Sprengsatzplatzierung"), VrSettings.ChargePlacing),
                 new BoolRow { Label = L("Target display (grapple)", "Zielanzeige (Greifer)"), Entry = VrSettings.GrappleTargetDisplay },
                 Sub(L("Climbing and hands", "Hangeln und Hände")),
@@ -325,6 +343,7 @@ namespace ShipbreakerVR
                 SomeOf(L("Climbing", "Hangeln"), VrSettings.ClimbTurning, VrClimb.Turning.Einfach, VrClimb.Turning.Realistisch),
                 new SliderRow { Label = L("Climbing turn dead zone (cm)", "Dead Zone für Hangelrotation (cm)"), Entry = VrSettings.ClimbTurnDeadzone, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Throw aid (%)", "Wurf-Zielhilfe (%)"), Entry = VrSettings.ThrowAim, Format = "0", Step = 10f },
+                With(new SliderRow { Label = L("Grip force to hold (Index)", "Griffkraft zum Festhalten (Index)"), Entry = VrSettings.IndexGripForce, Format = "0.00", Step = 0.05f }, () => VrInput.ForceGrip),
                 Sub(L("Flying", "Fliegen")),
                 SomeOf(L("Thrust complexity", "Schubkomplexität"), VrSettings.ThrustMode, VrFlightComfort.Thrust.Standard, VrFlightComfort.Thrust.Realistisch),
                 EnumRow(L("Thrust control type", "Art der Schubsteuerung"), VrSettings.ControlScheme),
@@ -344,6 +363,9 @@ namespace ShipbreakerVR
                 Sub(L("Experimental", "Experimentell")),
                 new BoolRow { Label = L("HUD markers", "HUD-Marker"), Entry = VrSettings.HudMarkers },
                 new BoolRow { Label = L("Hand gestures", "Handgesten"), Entry = VrSettings.HandGestures },
+                new BoolRow { Label = L("Finger sensors (Touch Pro/Plus, restart)", "Fingersensoren (Touch Pro/Plus, Neustart)"), Entry = VrSettings.FingerSensors },
+                new BoolRow { Label = L("Own controller profiles (Index, Steam Frame, restart)", "Eigene Controller-Profile (Index, Steam Frame, Neustart)"), Entry = VrSettings.OwnProfiles },
+                new BoolRow { Label = L("Controller test log (file only, nothing sent)", "Controller-Testprotokoll (nur Datei, nichts wird versendet)"), Entry = VrSettings.ControllerTestLog },
                 Header(L("Physics", "Physik")),
                 PresetOf(PhysicsPreset()),
                 Sub(L("Extended physics", "Erweiterte Physik")),
@@ -382,12 +404,35 @@ namespace ShipbreakerVR
             };
         }
 
-        // Texts follow the game's language: German, otherwise English.
-        public static string L(string english, string german) => German ? german : english;
+        // Texts follow the game's language: German as written here, French, Italian, Spanish, Simplified Chinese and Portuguese from
+        // the mod's language files (Lang), otherwise English.
+        public static string L(string english, string german)
+        {
+            var code = Code;
+            if (code == "de") return german;
+            if (code == "en" || code.Length == 0) return english;
+            return Lang.Of(english, code) ?? english;
+        }
 
-        public static string[] L(string[] english, string[] german) => German ? german : english;
+        public static string[] L(string[] english, string[] german)
+        {
+            var code = Code;
+            if (code == "de") return german;
+            if (code == "en" || code.Length == 0 || english == null) return english;
+            var shown = new string[english.Length];
+            for (var i = 0; i < english.Length; i++) shown[i] = Lang.Of(english[i], code) ?? english[i];
+            return shown;
+        }
 
-        private static bool German => (LynxGameUserOptions.Language ?? "").StartsWith("de", StringComparison.OrdinalIgnoreCase);
+        // The game's language as its two letters ("de", "fr", "zh"; Traditional Chinese is "tw").
+        public static string Code
+        {
+            get
+            {
+                var language = LynxGameUserOptions.Language ?? "";
+                return language.Length >= 2 ? language.Substring(0, 2).ToLowerInvariant() : "";
+            }
+        }
 
         public static string HintFor(OptionEntry entry) => entry != null && Rows.TryGetValue(entry, out var row) ? row.Hint : null;
 

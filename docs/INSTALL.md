@@ -1,7 +1,7 @@
 # Installing ShipbreakerVR (test build)
 
 > **Built with AI.** This mod was developed with the help of AI: most of its code and documentation were written by
-> an AI assistant (Claude by Anthropic), directed, reviewed and tested in the headset by a human. See the
+> an AI assistant, directed, reviewed and tested in the headset by a human. See the
 > [disclaimer](../DISCLAIMER.md).
 
 ## Requirements
@@ -13,7 +13,20 @@ By installing you accept the [disclaimer](../DISCLAIMER.md). Back up your save g
 
 1. In Steam: right-click Hardspace: Shipbreaker → Manage → Browse local files.
 2. Extract the whole release ZIP into that folder (where `Shipbreaker.exe` is). Merge folders, overwrite files.
-3. Start the game. The first start takes a bit longer while BepInEx sets itself up.
+3. Only if `Shipbreaker_Data\Plugins\x86_64\UnityOpenXR.dll` is not there yet: get it from Unity, see below. If you had
+   ShipbreakerVR 0.35.0 or older installed, you have it already; extracting the ZIP leaves it in place.
+4. Start the game. The first start takes a bit longer while BepInEx sets itself up.
+
+### UnityOpenXR.dll
+This file belongs to Unity, so from 0.35.1 on it is not in the ZIP. Without it the game runs, but VR does not start.
+1. Download Unity's OpenXR package **1.2.8** (exactly this version) from Unity:
+   https://download.packages.unity.com/com.unity.xr.openxr/-/com.unity.xr.openxr-1.2.8.tgz
+   Unity's own terms apply to it.
+2. Unpack it (Windows 11 opens `.tgz` files itself, else 7-Zip) and search the folder for `UnityOpenXR.dll`. There may be
+   several: take the one for Windows x64.
+3. Copy that one file into `Shipbreaker_Data\Plugins\x86_64` in the game folder.
+
+If VR does not start, `BepInEx\LogOutput.log` tells whether the file is missing.
 
 ## Use
 - Connect the headset and start the game; VR starts right away. **F3** toggles VR.
@@ -98,12 +111,16 @@ flat game.
   options (the default), the mod builds a cutter with the left side's detail on both sides, its own paint on the right
   and a grip that leans forward. With it off, the mod copies the detailed left side onto the right, mirrored (small
   print there reads backwards); `CutterSpiegeln = false` under `[Bild]` in the config file switches that off too.
-- If the cutter, the grapple or the detonator does not sit right in your hand, switch on "Adjust tool grip" in the
-  VR options. While one hand holds the tool, squeeze the grip of the other hand at the tool to grab it, then move and
-  turn it into place; letting go stores it, separately for each tool and hand (the detonator once, mirrored for the
+- If the cutter, the grapple or the detonator does not sit right in your hand, press "Adjust tool grip" in the
+  VR options: you are put on a platform high up in the sun in front of a mirror with a panel above it; you stay there, the world
+  goes on, but your oxygen and the shift's clock stand still.
+  Let the tool go in front of you, it stays there, and take hold of it again as it should lie in your hand. Or switch
+  over with the panel's first button: while one hand holds the tool, squeeze the grip of the other hand at the tool to
+  grab it, then move and turn it into place. Either way letting go stores it, separately for each tool and hand (the detonator once, mirrored for the
   other hand). A demo charge placed by hand is passed from hand to hand until it lies right; when the other hand lets
-  go, that hold is stored. Switch the row off again when you are done (while it is on,
-  the other hand does not take tools from the body). The values are in `BepInEx\config\de.marczahn.shipbreakervr.cfg`
+  go, that hold is stored. Point at the panel and pull the trigger to reset, to undo the last change or to close:
+  you are put back where you were and come back to the VR options. "Place tools on the body" works the same way for where the grapple and the
+  detonator hang. The values are in `BepInEx\config\de.marczahn.shipbreakervr.cfg`
   under `[Justierung]`; delete one to get its default back.
 
 ### Cutter and demo charges
@@ -170,6 +187,8 @@ controller. The row "Stow over the shoulder" in the VR options switches this off
 ### Menus with the controllers
 ![Menus and keyboard](images/menus.svg)
 
+Point a controller at any menu and pull the trigger to press what the laser points at, as with the mouse.
+
 In menus both controllers act as one Xbox gamepad, each button where its counterpart sits, so the game shows gamepad
 button prompts:
 - sticks = sticks (left: navigate, right: scroll), right stick pressed = R3 in menus
@@ -199,7 +218,7 @@ All license texts are in `BepInEx\plugins\ShipbreakerVR\licenses\`; `THIRD-PARTY
 | BepInEx 5.4.23.3 | `BepInEx\core\BepInEx*.dll` | MIT |
 | HarmonyX, MonoMod, Mono.Cecil (shipped with BepInEx) | `BepInEx\core\0Harmony*.dll`, `MonoMod.*.dll`, `Mono.Cecil*.dll` | MIT |
 | Unity Doorstop 4.4.0 (BepInEx loader) | `winhttp.dll` | LGPL-2.1 |
-| Unity OpenXR 1.2.8, XR Management 4.2.1, Input System 1.0.2 | `Unity.XR.*.dll`, `Unity.InputSystem.dll`, `UnityOpenXR.dll` | Unity Companion License |
+| Unity OpenXR 1.2.8, XR Management 4.2.1, Input System 1.0.2 | `Unity.XR.*.dll`, `Unity.InputSystem.dll` (`UnityOpenXR.dll` is not included) | Unity Companion License |
 | Khronos OpenXR loader | `openxr_loader.dll` | Apache-2.0 |
 | XR settings derived from ShipbreakerVR by Raicuparta | AssetBundle | MIT |
 

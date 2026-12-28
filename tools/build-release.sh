@@ -40,7 +40,8 @@ mkdir -p "$STAGE/BepInEx/core" "$PLUGIN/AssetBundles" "$PLUGIN/licenses" \
 
 cp "$BEPINEX_DIR/winhttp.dll" "$BEPINEX_DIR/doorstop_config.ini" "$BEPINEX_DIR/.doorstop_version" "$STAGE/"
 cp "$BEPINEX_DIR"/BepInEx/core/* "$STAGE/BepInEx/core/"
-cp "$DEPLOY_DIR"/native/UnityOpenXR.dll "$DEPLOY_DIR"/native/openxr_loader.dll "$STAGE/Shipbreaker_Data/Plugins/x86_64/"
+# Not UnityOpenXR.dll: Unity's license for it is unsettled, so players get it from Unity (INSTALL.md, step 3).
+cp "$DEPLOY_DIR"/native/openxr_loader.dll "$STAGE/Shipbreaker_Data/Plugins/x86_64/"
 cp "$DEPLOY_DIR/subsys/UnitySubsystemsManifest.json" "$STAGE/Shipbreaker_Data/UnitySubsystems/UnityOpenXR/"
 find "$DEPLOY_DIR/plugin" -name 'Unity.*.dll' -exec cp {} "$PLUGIN/" \;
 cp "$DEPLOY_DIR/bundles/xrmanager" "$DEPLOY_DIR/bundles/xrmanager.manifest" "$PLUGIN/AssetBundles/"
@@ -52,6 +53,10 @@ cp "$ROOT"/licenses/* "$PLUGIN/licenses/"
 cp "$ROOT/LICENSE" "$ROOT/DISCLAIMER.md" "$PLUGIN/licenses/"
 cp "$ROOT/docs/INSTALL.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$ROOT/DISCLAIMER.md" "$STAGE/"
 mkdir -p "$STAGE/images" && cp "$ROOT"/docs/images/* "$STAGE/images/"  # INSTALL.md links its images relative to itself
+
+# The files players get do not name the AI assistant's product (Raik, 2026-12-28); the project's README does.
+NAMED="$(grep -rliE 'claude|anthropic' "$STAGE" || true)"
+[ -z "$NAMED" ] || { echo "Release names Claude/Anthropic, refusing to build the ZIP:" >&2; echo "$NAMED" >&2; exit 1; }
 
 # No game files in the release (copyright, see CLAUDE.md "No game files"): stop if any staged file is byte-identical
 # to a file of the game's Shipbreaker_Data folder. Only files of the same size are hashed, so this stays fast.

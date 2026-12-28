@@ -2714,6 +2714,126 @@ way out of placing: `TetherController.HandlePlacing` clears the tether when `Gam
 the mod's own line from the start point (`VrTetherMode.End`) and buzzes; that press of B does not switch the mode when
 it ends (`BCancels`), also if the trigger is let go first. Untested in the headset.
 
+## Nacelle switch: held alone it holds as a wall (0.35.1, 2026-12-27)
+
+Raik: holding only the heavy fuel switch (VrNacelle), without the other hand on the hull, he floated on unbraked; a
+player's report of being thrown against the wall may come from the same. The switch already moved only braced
+(`VrClimb.Braced`), but the hand held free (`VrClimb.SetFree`) all the time, so it pulled nothing. Now it holds free
+only while braced (`Held.FreeNow`, checked every frame): not braced, the handle is an ordinary hold, the body is braked,
+hangs on the arm and climbs from it, and the switch does not move; braced again, the hand holds free and the switch
+follows the controller from where it is then (`Based` reset, Rebase). Standing on the magnetic boots counts as braced
+(`VrMagBoots.Attached`, Raik). The light levers (VrLever) still hold free.
+Raik then: everywhere the other hand on something fixed is needed, standing on the boots does as well. That is
+`VrClimb.Braced(input)` (VrNacelle, VrPullOff), `VrPullOff.OnWall` (also with the other hand on nothing) and the
+heavy-part push (`VrClimb.Pushes` without the other hand, and `Braced(hand)`, so the body does not give way). On the
+boots both hands may push the same part (Raik: more force to set it moving): each pushes it with its own force.
+The hand on the switch is laid on its grip by VrHands as when held free (`VrNacelle.HeldBy`: turned round the grip
+with the controller, `SwitchHandShift` off it) also while it holds as a wall: without, the handle lay inside the palm
+(Raik's snapshot 20261227-160413).
+Still inside on the next snapshot (161843): the grip is thick, and its middle line lies just over the palm
+(`VrClimb.PalmAhead`, right for thin bars). On the switch the hand is drawn `SwitchGripOut` (3 cm) off it, along the palm.
+Pushing braced (boots or a hand on the wall), a part that cannot be braked in time no longer drags the hold out of
+reach while still held: past 15 cm (the push is full at 10 cm, so it still brakes with all it has) the hold slides over
+the part towards the hand (`VrClimb.PushSlide`, `MoveHold`, the normal taken from the surface found); it lets go over an
+edge (the nearest surface off the slid way by more than 4 cm + 30 % of the step) or once the part is 30 cm off,
+moving straight away. Log "Climbing push: ... slides".
+
+## Helmet lamp with either hand (0.35.1, 2026-12-27)
+
+Raik: the lamp has to switch with the right hand too. Its zone stays at the left of the helmet (`VrToolBelt.ZoneAt`);
+`VrToolBelt.Find` no longer leaves it to the hand on that side, so the right hand reaches across for it.
+
+## Ambient light round the flight video (0.35.1, 2026-12-27, experiment)
+
+Raik: like the ambient light of TVs (Philips Ambilight, Hyperion), which casts the picture coarsely onto the wall; to
+90 degrees to every side; if it looks good it stays. A star sky behind the video is the next variant to try.
+`VrVideoAmbient`, `Anzeige/FlugvideoUmgebung` (Aus / Umgebungslicht, default Umgebungslicht):
+- The picture: the largest active RawImage under `PRF_CinematicIntroCanvas`, else the whole UI texture (log line
+  "Video ambient light: takes its colours from ..."). Once a frame it is halved again and again (`cmd.Blit` into
+  half-size textures, so each texel averages its part) down to 16x9, then eased into a second 16x9 texture
+  (UI/Default with alpha 1 - e^(-6 dt), an exponential average as Hyperion smooths its LEDs).
+- A half sphere round the eyes (where they were when the video was placed, the video's facing), 1.4 times as far as the
+  video, 48x48 cells over ±90 degrees each way. Each point samples the eased picture at the video's edge nearest to it
+  (its direction projected onto the video's plane and clamped to the video), so it takes the colour of that edge strip
+  as Ambilight does. The light fades over 70 degrees past the edge (smoothstep, squared), the room under it darkens up
+  to 75 percent, and both fade out towards the rim (z under 0.35), so no edge shows at 90 degrees.
+- Drawn in VrUi.Draw before the video, without depth test, only while `VrContractDesk.FlightShown`.
+
+## View jump while the grapple holds a heavy part (0.35.1, 2026-12-27)
+
+Found by the body traces of 2026-12-08 (`VrBodyTrace`, 'Body stall:'): twice, holding 19.5 t and 30 t with the grapple,
+the physics left the body on one of VrBody's targets for five calls and five physics steps, with no write to it from
+anywhere. VrBody kept the last eight targets; once the one the body sat on dropped out, the body counted as turned by
+something else (death, respawn), VrBody took the playspace over from it with the head as it was, and the view jumped
+21.6 and 31.7 degrees. Now `BodyTargets` keeps every target of the last two seconds (512 places, newest looked at
+first). A body the game really turns (respawn, death) is at none of them and is taken over as before; a stall of more
+than two seconds still is.
+
+## Campaign locks and the hands (0.35.1, 2026-12-27)
+
+Raik: where a campaign mission locks the suit (`ActionBlockerService`: thrusters, roll, tools, e.g. at the card reader
+at the end), holding on, climbing and pushing off with the hands stays (`VrClimb` asks no lock): the arms move all the
+same. The thrust from the controllers does keep to the locks (`VrControls`). 0.35.0 had this as a known issue.
+
+## Controllers: Valve Index, Steam Frame, PlayStation VR2 (0.35.1, 2026-12-27)
+
+Raik: build the controllers for Index, Steam Frame and PSVR2, after the makers' documentation and other projects. The
+occasion: a player with a Bigscreen Beyond and Index controllers grabbed walls now and then while working switches,
+with damage to the suit.
+- Brought over first: `VrControllerProfiles` from feature/handgesten-sensoren (Touch Pro/Plus/Touch with the thumb rest
+  behind Experimente/FingerSensoren). The profiles now share `VrOwnProfile` (actions with Unity's usage names, offered
+  only if the runtime has the extension).
+- **Index** (`VrIndexProfile`, core profile): everything Unity's ValveIndexControllerProfile has, plus `GripForce` on
+  `/input/squeeze/force`, and GripButton bound to the force. Unity's own binds GripButton to `squeeze/value`, and over
+  SteamVR's Touch translation the grip is that value too: the fingers' wrap round the handle, high with a hand only
+  resting on it (Blender T93509, an Unreal forum thread and other projects report the same). Holding now goes as
+  SteamVR's grab mode reads it (xrizer's account): one scale, the wrap 0 to 1 and above it 1 + force; it takes hold at
+  `Steuerung/IndexGriffkraft` (0.25, from 0.05 to 0.7) and lets go below 0.05 or half the setting (`VrInput.IndexHolds`).
+  Comparable values: NomaiVR force 0.3/0.1, KHARVOX 0.7/0.55, hello_xr 0.9. The force counts from the start
+  (`VrInput.ForceSensor`, 2026-12-28; before, only once a hand had told a force, so until the first squeeze of a session a
+  resting hand still held); the wrap counts only for a sensor that is plainly dead: closed five times within 10 s, no force. The plugin's own Index profile is switched off.
+- **Steam Frame** (`VrSteamFrameProfile`, `XR_VALVE_frame_controller_interaction`,
+  `/interaction_profiles/valve/frame_controller_valve`): Valve's own extension, not in the Khronos registry; documented
+  on partner.steamgames.com (steamframe/input) and in Valve's Unity package (com.valvesoftware.openxr.utils, BSD-3, needs
+  plugin 1.16; only the paths are taken). Right hand a/b/x/y and menu, left hand a d-pad and view; no grip force, the grip
+  holds by its value. The buttons as SteamVR lays Touch onto the Frame: primary = a and dpad_down, secondary = b, x, y and
+  the other three d-pad buttons. The shoulder button is left out: Valve renamed `bumper` to `shoulder` (package 1.0.9),
+  and one path a runtime does not know turns down the whole profile (xrSuggestInteractionProfileBindings).
+- **PlayStation VR2 Sense**: no OpenXR profile exists; SteamVR offers it as Oculus Touch (compatibility mode, L1/R1 the
+  grip, the left menu button on the right Options). Nothing to bind. `VrControllerInfo` reads the system's name
+  (xrGetSystemProperties: 'SteamVR/OpenXR : playstation_vr2', lighthouse, oculus, cv for the Frame) and the profile each
+  hand got (GetCurrentInteractionProfile) for the log ("Input: the left controller is ... through ... on ...").
+- `Steuerung/EigeneControllerProfile` (on) switches Index and Frame profiles off again (SteamVR's Touch translation),
+  replacing Experimente/IndexProfil. Untested on all three: Raik has only a Quest; the Quest's profiles are unchanged.
+
+## Languages: French, Italian, Spanish, Simplified Chinese, Portuguese (0.35.1, 2026-12-21)
+
+Raik (by way of the launcher's session): the mod's texts also in French, Italian and Simplified Chinese, then Spanish;
+the language by the game's own setting; Russian not for now. The launcher does the same on its side. Then Portuguese
+(Raik has Portuguese friends): the game's `pt` is Brazilian (você, tela, Controles), so the mod's is too; the game's
+terms from its LocDB (Gancho, Cortador, Cargas Demo, Fornalha, Escâner, F3-RR4O for the Stinger, Serralhaço).
+- Checked by a back-translation of every text to English (Google Translate's free web endpoint): nothing left out; fixed
+  fr "Pas de rotation" (reads as "no turning"), es "rayo" (also "lightning") → "haz", pt "travar" (also "crash") →
+  "engasgar". Zh "面罩" for the visor kept (usual for a helmet visor).
+
+- The texts stay in the code as English and German (`VrOptions.L`, the settings' hints, the list names). For the other
+  languages `Lang` reads `Lang/<code>.txt` from the DLL: per line the English text, a tab, the translation (`\n` for line
+  breaks). The code is the first two letters of `LynxGameUserOptions.Language` (the game's LocDB folders: de, en, es,
+  fr, it, pt, ru, tw, zh). No file or no line: English. Texts with values (`{0}`) are matched as patterns. The mails:
+  `Mails/<name>-<code>.txt` beside the German and English ones.
+- 260 texts. `tools/lang-texts.py <code>` lists what a file lacks; a new language is a file and its code in
+  `Lang.Codes`. Tested: every file has every text with the same placeholders.
+- The game's terms from its LocDB (Grapple: Grappin, Morsa, Gancho, 抓钩枪; Stinger: Scalpel, AK-UL30, Cercenador, 精切器;
+  Cutter: Découpeur, Incisore, Cortador, 切割器; ...); "mod" as the launcher has it (le mod, la mod, el mod, 模组).
+- The hints of list settings show only the part of the choice set (`OptionHint`): a choice is found by its name and a
+  colon, now also with a space before it (French) or a full-width one (Chinese), after any mark that is no letter.
+- The fonts: the game does not change fonts per language (`LocalizedTextMeshProUGUI` only sets the text); its fonts
+  carry fallbacks for Chinese, and the rows are copies of the game's with its fonts, the mod's own texts take the same
+  font. Not yet seen in the game with Chinese.
+- Changed the game's language while the options screen has been built: the mod's rows keep the old language until the
+  next scene (the rows are built once per options screen).
+- Machine-made; to be read through by native speakers.
+
 ## Code review of 0.35.0 (2026-12-19)
 
 The session "Technische Prüfung" read 33287a2 against 0.34.0 and found four things, all fixed:
@@ -3344,3 +3464,144 @@ have that available too." The fixed 1.35 times the game's (`Brighter`) is gone: 
 "Station"), `ShipLight.LampShare`. A change shows at once on the lamps known (checked every frame), not only at the
 next look for lamps. With the cone 8° narrower and the lamp's reflector on, 100 % is already brighter in the middle
 than the game's. Untested in the headset.
+
+## Controller profiles with finger sensors (VrControllerProfiles, 2026-12-10)
+Handover of 2026-12-10 (hand gestures): the index finger stepless over its curl, a soft lift over "finger near", the
+thumb hovering over its rest. The game's OpenXR plugin 1.2.8 has no Touch Plus or Touch Pro profile and cannot be
+updated; both are interaction features of our own (`VrMetaSensorProfile`): Unity's Touch actions with the same usages,
+plus TriggerCurl, TriggerSlide, TriggerProximity, ThumbProximity, ThumbrestTouch (Unity's Touch profile never bound the
+thumb rest, so VrInput's ThumbrestTouch was always missing) and, on Touch Pro, ThumbrestForce. Paths: Touch Pro
+`/interaction_profiles/facebook/touch_controller_pro` with `_fb` paths (XR_FB_touch_controller_pro), Touch Plus
+`/interaction_profiles/meta/touch_controller_plus` with `_meta` paths (XR_META_touch_controller_plus). Each asks for its
+extension and adds its action map only if the runtime enabled it. Experimente/FingerSensoren (off) and
+Experimente/IndexProfil (off; switches the plugin's own Valve Index profile on, untested) take effect at VR's start.
+The log tells the runtime, which hand extensions it offers ("OpenXR runtime ..."), and each hand's device and usages
+("Input: the left controller is '...'"). Step 3 (VrInput and VrHands using curl and proximity) waits for the log.
+
+Raik's first test (2026-12-10): VDXR 1.1.0 offers neither XR_FB_touch_controller_pro nor XR_META_touch_controller_plus
+nor XR_FB_touch_controller_proximity (it does offer XR_EXT_hand_tracking and XR_FB_body_tracking), so both stayed on
+Oculus Touch; and a thumb on the free space beside the buttons showed a thumbs up: the thumb rest, which Unity's Touch
+profile never binds. With FingerSensoren on, Unity's Touch profile is switched off and `VrTouchRestProfile` (the same
+actions plus /input/thumbrest/touch, core spec, no extension) takes the Touch profile.
+
+## Controller test log (0.35.1, 2026-12-27)
+
+Raik: an Index test log for testers, switchable under Gameplay → Experimental, off by default, and plainly saying that
+nothing is sent online. `VrControllerTestLog` (Experimente/ControllerTestprotokoll, false): while on and VR runs, one
+text file a session in `BepInEx\ShipbreakerVR-Controllertest` with the runtime, each hand's device and interaction
+profile, every change (3 %) of grip wrap, grip force, trigger, buttons, stick and trackpad (at most 20 lines a second a
+hand) and each grab/let go with its values. Flushed each second, closed when switched off or at unload, stops at 20 MB;
+a write error switches it off. Called from VrFrame right after VrInput.
+
+## Fitting on a platform of its own, before a mirror (0.35.1, 2026-12-27)
+
+Raik: no more switching *Adjust tool grip* / *Place tools on the body* on, going into the game and switching them off
+again. The rows are actions now (`VrAdjust.Start`, modes ToolGrip and ToolPlace; the bools Justierung/WerkzeugeJustieren
+and WerkzeugPositionAnpassen are gone, `VrToolFit.On` / `VrToolPlace.On` ask `VrAdjust.Is`). First built with the game
+standing still (timeScale 0) and the mirror ahead wherever the player was; Raik then asked for the kiosk's
+platform, and after trying that for a platform of its own up in the sun.
+- Leaving: `UnifiedOptionsScreen.TryGoBack` (as the B button), then `PauseMenuController.HidePauseMenu`; once the state is
+  Gameplay the player is put on the platform. Coming back: `VrMenuInput.PauseRequested` holds the menu button
+  (pressed[7]) for four ticks, the game opens its pause menu, then `VrOptionsMenu.Open(menu)` runs the VR entry's click;
+  a VR menu opens on the tab it was left on. Pausing during the mode (right stick) puts the player back and ends it.
+- The platform (`VrAdjustDeck`): the kiosk's is one mesh with the MasterJack's tower ('SO_MasterJax_Antenna1', drawn
+  from a combined mesh, not readable at run time), so it is built in code to the original's measures (read from the
+  game's files: deck's corners, 26 cm thick, handrail 50 cm up), railed on all six sides, with the original's loaded
+  material 'M_MasterJax_01' and its places in the picture. No colliders. 35 m over the start (`RespawnLocation`), 40 or
+  30 where that is blocked or in shadow (log: 'Adjust: platform over the start'); the playable area's nodes reach up
+  to 64 m there. Its wide side and the player face the station (the way in to the Hab). The sun shines from the bay
+  towards the station, 36 degrees high, so from behind: two shadowless lamps at the mirror, each 35 % of the sun's lux
+  on the player, light the front.
+- The eyes are put at `VrMagBoots.StandHeight` over the deck once the rig is there, wherever in the room the head is.
+- The helmet in the mirror: `VrSuitLocal.MirrorHelmet` draws helmet and visor once more on `VrUi.PassLayer`, which the
+  headset's camera leaves out and the mirror's draws. Not by switching the player's own helmet around the mirror's
+  drawing: HDRP culls all cameras first. Only with the suit; the game's own body has no helmet.
+- A demo charge on the back (`VrBeltGrapple.HangCharge`, a copy of the one on the game's hand, while any are left):
+  its place is SprengsatzPlatz in `[Justierung]` (empty: `ChargeAt`), and the space the charges are drawn from
+  (`VrToolBelt.LowerBack`) moves along with it. Without the meshes under '... Cut Preview' (the frames of its cut).
+- Placing with both hands (`VrToolPlace.Hands`): a tool on the body is taken anywhere within 10 cm of its parts' boxes,
+  else by its zone. The hand that took hold last leads, letting go hands the lead to the other, and only with both open
+  it is stored. A hand without tracking keeps the tool where it was. The cutter has its place too (CutterPlatz, empty:
+  over the shoulder): up to 25 cm from there its large space moves along, farther away it is drawn within 20 cm of its
+  grip (`VrToolPlace.CutterAway`), before the other places there, and the space over the shoulder is off.
+- There as the game's own out-of-bounds teleport (`PlayableAreaUIController.TeleportPlayer`): the player
+  entity's `RespawnLocation`, `ForceReleaseEvent` (hands and grapple), the body kinematic and moved there. It stays
+  kinematic all through the mode (`VrAdjust.On`: also `VrClimb.Usable`, `VrControls.Flying` off, `VrMagBoots.Update`
+  skipped). Back: moved to where it was, kinematic for two more frames, then at rest with its old interpolation and
+  collision mode.
+- The view there (Raik's first test, 2026-12-27: it kept jumping back): the kinematic body does not take
+  `MoveRotation`, after the two seconds `BodyTargets` keeps it counted as turned by something else and VrBody took its
+  orientation over (log: 'Body stall:', 'View jump:' up to 65 degrees). While `VrAdjust.On` VrBody leads with the
+  playspace: always level, turned only around the world's up (right stick), the body set to it at once. On arrival
+  `VrBody.Place` faces the mirror whichever way the head is turned; back, the playspace from before is set again.
+  `VrMagBoots.Attached` tells false meanwhile, or the boots' surface tilted the view.
+- Oxygen: the game's `InvulnerableOxygen` on the player (OxygenSystem leaves such entities out). The shift's clock: the
+  game's `TimerPausedByTrigger` on the session entity (as `TriggerableStopShiftTimer`). Each only added if not there,
+  and only then taken off again.
+- The trigger: `VrInput.Hand.AdjustTriggerPressed` is a trigger of its own for the panel; `Trigger`/`TriggerValue` stay
+  released while the mode is on, so no tool fires.
+- Mirror `VrAdjustMirror` (the local test mirror's technique: own camera at the head's mirror image, off-centre frustum,
+  HDRP/Unlit copy made opaque; not from a glow material and with its emissive colour
+  black, a copy of 'M_FX_Glow_Red_01' shone red over the picture), 1.5 × 2.5 m, standing on the deck 3 m from the eyes,
+  placed 0.35 s after the teleport. Panel above it: a world-space canvas in the options'
+  font and text colour (taken from the open options screen), the game's yellow as accent; the laser (pointer pose of
+  either hand) shows only while it meets the panel.
+- Undo/reset: each change of the mode's `[Justierung]` entries (`VrToolFit.Entries`, `VrToolPlace.Entries`) is one step;
+  reset sets them to their defaults as one step.
+- There was no fitting of the hands against the controllers to convert (asked for "if we had it").
+
+## The lamps' scene searches (2026-12-27)
+Raik's logs of 2026-12-27 (Ryzen 7 9800X3D, 80 Hz) had a hitch of 24-26 ms every two seconds ("Hitch: ... mod: lamp shadows
+6,8 ship light 5,5"): `VrLampShadows` and `VrShipLight` each ran an `Object.FindObjectsOfType` of a script type, in the
+same frame. `VrSceneParts` now notes `HDAdditionalLightData` and `InputHandlerGameplay` as Unity starts them (postfixes on
+their `OnEnable` and `Awake`), so both only go through a short list. In the game the same evening: the
+two were in 71 of 153 hitch lines before, in none since.
+
+## Button hints on the hand (2026-12-28, for 0.36.0)
+Raik: an option under Comfort, as in VTOL VR: with a tool in the hand, short yellow lines name the buttons and their
+function in one or two words; grip and trigger need no explaining, only the extra functions. `VrButtonHints`
+(`Steuerung/Tastenhinweise`: Aus, Kurz, Immer; Kurz by default), run in VrFrame's PlacedSteps after the tool models. Words by
+`Use`, which follows `VrToolInput.Buttons`: grapple A push, B tether mode (only once the tethers are unlocked); a part
+hooked (trigger held, rope fixed) A throw, B reel in; tether mode A remove, held all, B grapple mode; a tether being placed
+B cancels; Splitsaw A turns the line, B Stinger; Stinger B Splitsaw. The demo charges and the detonator have no hints. B
+held on the cutter (tethers) is left out. Kurz: 5 s after taking the tool and after a change of mode; hooked and
+placing only the first five times of a session. Fades out from 0.6 to 0.7 m from the eyes and outside about 50 degrees of the
+view. Always drawn in front of tool and hand,
+however they are turned (`InFront`: no depth test, both for the boxes and the words). Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
+headset. Log "Button hints: ...".
+
+## Fitting tools and hands, laser pointers in every menu (2026-12-28, for 0.36.0)
+- **Adjust tool grip did nothing** (Raik): his log had the cutter taken 28 to 43 cm along it from the grip, but only 20 cm
+  round the grip counted as the fitting's; beyond that `VrToolSupport` took the hand, which steadies the tool and moves
+  nothing. The other hand now takes the cutter or the grapple anywhere within 10 cm of its shape
+  (`VrToolCollide.Distance`), and there is no second-hand hold while fitting.
+- **Adjust hand position** (`VrHandFit`, `VrAdjust.Mode.HandPlace`, `Justierung/HandpositionRechts` and `Links`): while
+  the grip is held the hand's grip pose stays still in tracking space, letting go stores it in the controller's grip pose
+  (at most 20 cm and 90 degrees). Applied in `VrInput.Hand` to grip, aim and raw pose as one rigid piece, so tools, aim
+  and climbing go along; `TryGetPointerPose` and `TryGetControllerPose` are the controller's own. The controller shown is
+  built from simple shapes, estimated from the Touch controllers, no make's own model.
+- **Laser pointers in every menu** (`VrMenuPointer`): the options keep their own way (`Under`). Every other menu on the
+  UI camera's canvas with something to press has the beams too (`Others`), and they do what the mouse does: topmost
+  graphic by the canvases' order (`Topmost`, `MenuOrder`), pointer down, up and click to its handler, so buttons to hold work.
+  Not through `EventSystem.RaycastAll`: it asks `Display.RelativeMouseAt`, which depends on the window and the monitors. A
+  trigger whose beam is on nothing still is the bumper there; the grips stay the game's triggers (cycle left and right).
+  Not the contract of a new career (a canvas in the world). Log: "Menu pointers: ... beside anything to press" names what
+  lies on top.
+- What a press would work lies on a see-through yellow, stronger while pressed, in the options too (`Light`). While the
+  trigger is pulled or A is down the beam is smoothed more (`OptionsMath.Steadiness`, 20 to 60), and a press under 0.35 s counts even
+  if the beam slid off (Raik, the same day).
+- Seen in Raik's log the same day: the beams in the main and the pause menu, a button of the pause menu pressed, the cutter
+  taken and stored while fitting. The rest untested in the headset.
+
+## Tool grip fitted one-handed (2026-12-28, for 0.36.0)
+- Raik: moving the tool with the other hand is fiddly; let go in front of one it already stays afloat (extended tool
+  physics), but taken again it went back into the old grip. Now, with `Justierung/EinhaendigJustieren` (on, switched over by
+  the panel's first button), the hand's new hold is the grip: `VrToolInput.Take` asks `VrLooseTools.TryGetAfloat` where the
+  tool is and `VrToolFit.Regrip` stores it for that hand. Each new hold is a step to undo.
+- `VrToolFit.OneHanded` also: tools float with extended tool physics off, without drift and without their line's pull, and are
+  taken within 10 cm of their shape, whichever way they are turned (`FitReach`, no `Across`). The other hand's drag is off
+  then for cutter and grapple; detonator and charges are still moved by the other hand.
+- One tool at a time (Raik): while fitting, either way, nothing is drawn as long as another tool is in a hand or afloat
+  (`VrToolInput.OtherOut`). So that a tool afloat never blocks the others from out of reach, it stays put and is taken from
+  any side in both ways of fitting.
+- Untested in the headset.

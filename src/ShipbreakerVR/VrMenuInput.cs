@@ -44,6 +44,9 @@ namespace ShipbreakerVR
 
         // Set when the right stick was pressed in the Hab; HabPausePatch opens the station's pause menu and clears it.
         public static bool HabPauseRequested { get; set; }
+        // The mod opens the pause menu (VrAdjust, back to the options): the menu button held for a few ticks.
+        public static bool PauseRequested { set { if (value) pauseTicks = 4; } }
+        private static int pauseTicks;
 
         private VrMenuInput() : base("ShipbreakerVR controllers")
         {
@@ -119,7 +122,8 @@ namespace ShipbreakerVR
                     && right.StickClick.Down;
                 if (gameplay)
                 {
-                    pressed[7] = menu;
+                    pressed[7] = menu || pauseTicks > 0;
+                    if (pauseTicks > 0) pauseTicks--;
                 }
                 else
                 {
@@ -148,9 +152,11 @@ namespace ShipbreakerVR
                     // The triggers type on the desk's keyboard while it is shown (VrDeskKeyboard).
                     if (VrDeskKeyboard.Active) pressed[4] = pressed[5] = false;
                     // In the options they press what the laser pointers are on (VrMenuPointer), A too while the right
-                    // one is on something; the grips switch the tabs instead.
-                    if (VrMenuPointer.TakesTriggers) pressed[4] = pressed[5] = false;
-                    if (VrMenuPointer.Active)
+                    // one is on something; the grips switch the tabs instead. In the other menus only a trigger whose
+                    // beam is on something presses it, else it switches the tabs as ever.
+                    if (VrMenuPointer.TakesTrigger(true)) pressed[4] = false;
+                    if (VrMenuPointer.TakesTrigger(false)) pressed[5] = false;
+                    if (VrMenuPointer.InOptions)
                     {
                         pressed[4] = left.Grip.Down;
                         pressed[5] = right.Grip.Down;

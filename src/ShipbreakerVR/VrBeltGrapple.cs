@@ -38,8 +38,10 @@ namespace ShipbreakerVR
         internal const float MuzzleForward = 25f;
         // Where the cutter's grip hangs on the back, in the same axes, within the zone over the right shoulder it is drawn
         // from (VrToolBelt: above -0.12 m, behind -0.05 m), and how far its muzzle points towards the left, in degrees.
-        private static readonly Vector3 CutterGripAt = new Vector3(0.15f, -0.08f, -0.22f);
+        internal static readonly Vector3 CutterAt = new Vector3(0.15f, -0.08f, -0.22f);
         private const float CutterSlant = 20f;
+        // Its muzzle down, its top away from the back; for right-handers (VrToolPlace.Sided).
+        internal static Quaternion CutterTurn => Quaternion.Euler(0f, 0f, -CutterSlant) * Quaternion.LookRotation(Vector3.down, Vector3.back);
 
         // Where the detonator's middle hangs, in the axes its zone is measured in (VrToolBelt.ChargeRef; mirrored with
         // the tools for the left-handed). Raik, 2026-11-18: "into the middle of the grip's field, or at least a little
@@ -52,9 +54,22 @@ namespace ShipbreakerVR
         // as the grapple's body on the other side) and 55 cm below the neck. Then 7 cm further forward still (Raik).
         internal static readonly Vector3 DetonatorAt = new Vector3(-0.26f, -0.72f, 0.07f);
 
+        // Where a demo charge shows on the back (Raik, 2026-12-27: until then nothing did, so one could not see where they
+        // are): behind the lower back, in the middle of the width of the space they are drawn from (VrToolBelt.LowerBack),
+        // in its axes. The suit's back lies about 10 cm behind the neck there (Anzug-Koerper.suit at 0.9 to 1.1 m), the
+        // charge flat on it, its own back to the suit.
+        internal static readonly Vector3 ChargeAt = new Vector3(0f, -0.62f, -0.15f);
+        internal static readonly Quaternion ChargeTurn = new Quaternion(0f, 1f, 0f, 0f);
+        private static GameObject chargeShown;
+        private static Vector3 chargeMiddle;
+        private static float nextCharge;
+
         // For VrToolPlace: the grapple hangs on its rest point at the hip, the detonator's copy shows there.
-        internal static bool GrappleHanging { get; private set; }
-        internal static bool DetonatorHanging => detonatorPlaced && detonatorShown != null && detonatorShown.activeSelf;
+        // Their models while they hang on the body, else null.
+        internal static Transform GrappleOnBody { get; private set; }
+        internal static Transform CutterOnBody { get; private set; }
+        internal static Transform DetonatorOnBody => detonatorPlaced && detonatorShown != null && detonatorShown.activeSelf ? detonatorShown.transform : null;
+        internal static Transform ChargeOnBody => chargeShown != null && chargeShown.activeSelf ? chargeShown.transform : null;
         private static GameObject detonatorShown;
         // The middle of its parts, in its own axes; the prop's size, which the copy's own frame does not have.
         private static Vector3 detonatorMiddle;
@@ -86,6 +101,8 @@ namespace ShipbreakerVR
 
         private static GunController gun;
         private static CuttingToolController cutter;
+        private static Transform dressedCutter;
+        private static float nextDress;
         private static Transform model;
         private static Transform grip;
         private static Transform body;
@@ -119,7 +136,7 @@ namespace ShipbreakerVR
             // Where it hangs may be set in the headset (VrToolPlace); the mod's place is BodyAt, muzzle MuzzleForward.
             VrToolPlace.Grapple(out var bodyAt, out var bodyTurn);
             var hanging = heading * VrToolPlace.Sided(bodyTurn);
-            GrappleHanging = gunModel != null && rest != null && gunModel.parent == rest && !VrLooseTools.IsLoose(EquipmentController.Equipment.GrappleHook);
+            GrappleOnBody = gunModel != null && rest != null && gunModel.parent == rest && !VrLooseTools.IsLoose(EquipmentController.Equipment.GrappleHook) ? gunModel : null;
             if (gunModel != null && rest != null && !VrLooseTools.IsLoose(EquipmentController.Equipment.GrappleHook)
                 && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(bodyAt) - VrToolBelt.HipRef), hanging, out var at, out var rotation))
             {
@@ -133,12 +150,49 @@ namespace ShipbreakerVR
             // muzzle down towards the left hip, its top away from the back. Hung by its pivot, where the hand holds it.
             var cutterModel = cutter != null ? Cutter(cutter) : null;
             var cutterRest = cutter != null ? CutterRest(cutter) : null;
-            var onBack = heading * Quaternion.Euler(0f, 0f, VrToolBelt.LeftHanded ? CutterSlant : -CutterSlant) * Quaternion.LookRotation(Vector3.down, Vector3.back);
+            // Where it hangs may be set in the headset too (VrToolPlace, Raik 2026-12-27).
+            VrToolPlace.Cutter(out var cutterPlace, out var cutterTurn);
+            CutterOnBody = cutterModel != null && cutterRest != null && cutterModel.parent == cutterRest
+                && !VrLooseTools.IsLoose(EquipmentController.Equipment.CuttingTool) ? cutterModel : null;
+            // The new cutter's model also before a hand first draws it (Raik, 2026-12-27: until then the game's old one hung
+            // there); the shadow's twin with it. Looked at now and then, as it goes through the tool's parts.
+            if (CutterOnBody != null && (cutterModel != dressedCutter || Time.unscaledTime >= nextDress))
+            {
+                dressedCutter = cutterModel;
+                nextDress = Time.unscaledTime + 0.5f;
+                VrToolMirror.Apply(cutterModel);
+                VrToolMirror.Apply(CutterShadow(cutter));
+            }
             if (cutterModel != null && cutterRest != null && !VrLooseTools.IsLoose(EquipmentController.Equipment.CuttingTool)
-                && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(CutterGripAt) - VrToolBelt.ShoulderRef), onBack, out var cutterAt, out var cutterRotation))
+                && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(cutterPlace) - VrToolBelt.ShoulderRef), heading * VrToolPlace.Sided(cutterTurn), out var cutterAt, out var cutterRotation))
                 Hang(cutterModel, cutterRest, CutterShadow(cutter), CutterShadowRest(cutter), cutterAt, cutterRotation, Vector3.zero);
 
             HangDetonator(neck, heading);
+            HangCharge(neck, heading);
+        }
+
+        // A charge on the back, a copy of the one the game has on the hand, while there are charges (while fitting also
+        // without any, to see where they go).
+        private static void HangCharge(Vector3 neck, Quaternion heading)
+        {
+            var equipment = GameRefs.Equipment;
+            var prop = VrHands.ChargeModel;
+            VrToolPlace.Charge(out var place, out var turn);
+            var at = Vector3.zero;
+            var turned = Quaternion.identity;
+            var shows = detonatorUnlocked && equipment != null && equipment.CanEquip(EquipmentController.Equipment.DemoCharge)
+                && (VrAdjust.On || VrChargeByHand.AnyLeft)
+                && VrToolModels.TrackingToWorld(neck + heading * (VrToolBelt.Sided(place) - VrToolBelt.ShoulderRef), heading * VrToolPlace.Sided(turn), out at, out turned);
+            if (shows && chargeShown == null && prop != null && Time.unscaledTime >= nextCharge)
+            {
+                nextCharge = Time.unscaledTime + 2f;
+                // The copy keeps the prop's own turn, whatever the hand does with it.
+                chargeShown = CopyDetonator(prop, "ShipbreakerVR demo charge on the back", out var parts, out chargeMiddle);
+                Plugin.Log.LogInfo($"Belt grapple: a demo charge shows on the back, {parts} part(s) copied from '{prop.name}'");
+            }
+            if (chargeShown == null) return;
+            if (shows) chargeShown.transform.SetPositionAndRotation(at - turned * chargeMiddle, turned);
+            if (chargeShown.activeSelf != shows) chargeShown.SetActive(shows);
         }
 
         // The detonator's copy at the hip, while the player has the charges and the detonator is put away.
@@ -223,7 +277,7 @@ namespace ShipbreakerVR
             foreach (var filter in prop.GetComponentsInChildren<MeshFilter>(true))
             {
                 var source = filter.GetComponent<MeshRenderer>();
-                if (source == null || filter.sharedMesh == null) continue;
+                if (source == null || filter.sharedMesh == null || InPreview(filter.transform, prop)) continue;
                 var copy = new GameObject(filter.name) { layer = filter.gameObject.layer };
                 copy.transform.SetParent(root.transform, false);
                 copy.transform.SetPositionAndRotation(filter.transform.position, filter.transform.rotation);
@@ -245,6 +299,15 @@ namespace ShipbreakerVR
             middle = root.transform.InverseTransformPoint(sum / parts);
             root.SetActive(false);
             return root;
+        }
+
+        // The game's charge has the frames of its cut on it, inactive until it is placed ('Deployed Cut Preview', 'Detonating
+        // Cut Preview'): copied they stood around the player as an orange frame (Raik, 2026-12-27).
+        private static bool InPreview(Transform piece, Transform prop)
+        {
+            for (var t = piece; t != null && t != prop; t = t.parent)
+                if (t.name.IndexOf("Cut Preview", System.StringComparison.Ordinal) >= 0) return true;
+            return false;
         }
 
         // Moves a tool's rest points so that the tool, once it lies on them, has its anchor (in its own axes) at the point
@@ -276,7 +339,7 @@ namespace ShipbreakerVR
         private static void Settle(Transform tool, Transform rest)
         {
             if (tool == null || rest == null || tool.parent != rest) return;
-            var t = 1f - Mathf.Exp(-Glide * Time.unscaledDeltaTime);
+            var t = VrToolPlace.Dragging ? 1f : 1f - Mathf.Exp(-Glide * Time.unscaledDeltaTime);
             tool.localPosition = Vector3.Lerp(tool.localPosition, Vector3.zero, t);
             tool.localRotation = Quaternion.Slerp(tool.localRotation, Quaternion.identity, t);
         }
@@ -348,9 +411,10 @@ namespace ShipbreakerVR
         // longer runs.
         public static void Hide()
         {
-            GrappleHanging = false;
+            GrappleOnBody = CutterOnBody = null;
             if (detonatorShown != null && detonatorShown.activeSelf) detonatorShown.SetActive(false);
             detonatorPlaced = false;
+            if (chargeShown != null && chargeShown.activeSelf) chargeShown.SetActive(false);
             // A tool afloat keeps its rest points where it floats (VrLooseTools); they go back once it is on the body again.
             foreach (var m in moved)
                 if (m.Point != null && !VrLooseTools.Holds(m.Point))
@@ -367,6 +431,8 @@ namespace ShipbreakerVR
             if (detonatorShown != null) Object.Destroy(detonatorShown);
             detonatorShown = null;
             detonatorOf = null;
+            if (chargeShown != null) Object.Destroy(chargeShown);
+            chargeShown = null;
             gun = null;
             cutter = null;
             model = null;

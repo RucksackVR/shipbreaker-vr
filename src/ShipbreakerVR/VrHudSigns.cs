@@ -26,10 +26,12 @@ namespace ShipbreakerVR
     // each, drawn by tools/draw-boots.py and tools/draw-lamp.py (Icons/boots.png, boots_field.png, lamp.png,
     // lamp_beam.png), tinted here.
     //
+    // Swapped (Raik, 2026-12-27: "I find it more pleasant with the boots left and the lamp right"): the boots beside health
+    // and suit on the left, the lamp beside fuel and oxygen on the right, mirrored so it shines outwards.
     // Where (Raik, 2026-12-15, with a screenshot: right behind the labels the lamp's picture sat in the flight globe,
     // and the boots' had pushed the warning "NIEDRIG" away from its bar): the option Steuerung/PiktogrammPosition.
     // "Unterer Rand": in the bars' rows, beyond the labels and the warnings where the game has them, and beyond the
-    // flight globe where that is in the way, so the lamp is left of the globe and the boot right of fuel's and
+    // flight globe where that is in the way, so the boot is left of the globe and the lamp right of fuel's and
     // oxygen's warnings. "Mitte": both side by side in the HUD's middle, right above the bars. The warnings are not
     // moved any more.
     internal sealed class VrHudSign : MonoBehaviour
@@ -41,6 +43,8 @@ namespace ShipbreakerVR
             public string Name, Upper, Lower, Picture, Extra;
             // 1: right of its bars, -1: left of them.
             public float Side;
+            // Drawn mirrored: the lamp's picture shines to the left, on the right it shines outwards.
+            public bool Mirror;
             public Color Lit;
             public Func<bool> There, On;
             public VrHudSign Sign;
@@ -51,14 +55,14 @@ namespace ShipbreakerVR
         {
             new Kind
             {
-                Name = "boots", Upper = "PRF_HUD_Fuel_Container", Lower = "PRF_HUD_O2Bar_Container", Picture = "boots", Extra = "boots_field", Side = 1f,
+                Name = "boots", Upper = "PRF_HUD_Health_Container", Lower = "PRF_HUD_SuitIntegrity_Container", Picture = "boots", Extra = "boots_field", Side = -1f,
                 // The grapple's beam by eye: its reticle is yellow, white and red, its beam an effect.
                 Lit = new Color(0.35f, 0.8f, 1f, 0.9f),
                 There = () => VrSettings.MagBoots.Value, On = () => VrMagBoots.On,
             },
             new Kind
             {
-                Name = "lamp", Upper = "PRF_HUD_Health_Container", Lower = "PRF_HUD_SuitIntegrity_Container", Picture = "lamp", Extra = "lamp_beam", Side = -1f,
+                Name = "lamp", Upper = "PRF_HUD_Fuel_Container", Lower = "PRF_HUD_O2Bar_Container", Picture = "lamp", Extra = "lamp_beam", Side = 1f, Mirror = true,
                 // The HUD's yellow (its bars, the grapple's reticle in range: 1, 0.764, 0).
                 Lit = new Color(1f, 0.764f, 0f, 0.9f),
                 There = () => true, On = () => VrShipLight.LampOn,
@@ -252,6 +256,7 @@ namespace ShipbreakerVR
                 spot = HudSigns.Spot(reach * side, bottom, top, Gap, side);
             }
             place.sizeDelta = new Vector2(spot.z, spot.z);
+            place.localScale = new Vector3(kind.Mirror ? -1f : 1f, 1f, 1f);
             place.localPosition = new Vector3(spot.x, spot.y, 0f);
             if (logged == (int)where) return;
             logged = (int)where;

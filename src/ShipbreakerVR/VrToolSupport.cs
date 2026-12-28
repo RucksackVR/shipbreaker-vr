@@ -53,7 +53,8 @@ namespace ShipbreakerVR
         public static void Update()
         {
             // Only with extended tool physics (VR options, Physik), like the tool's weight and collision.
-            running = VrXr.IsRunning;
+            // Not while the tools are fitted: the second hand moves the tool then, it does not steady it (VrToolFit).
+            running = VrXr.IsRunning && !VrToolFit.On;
             physics = running && VrSettings.ToolPhysics != null && VrSettings.ToolPhysics.Value;
             // Which hands are near enough to take hold, for Claims this frame (worked out here: the hand tests call Claims
             // without the game, where no engine call may run).
@@ -61,7 +62,7 @@ namespace ShipbreakerVR
             claimRight = running && supporting == null && Near(VrHand.Right);
             if (supporting != null)
             {
-                var why = !running ? "VR or tool physics off"
+                var why = !running ? "VR off or fitting the tools"
                     : !supporting.Input.Grip.Down ? "let go"
                     : !Works(toolHand) || toolHand.Tool != tool ? "the tool left the other hand"
                     : supporting.State != HandState.Empty ? "the hand took something else"
@@ -72,7 +73,6 @@ namespace ShipbreakerVR
             if (!running) return;
             foreach (var hand in VrHand.Both)
             {
-                // While the tools are fitted, a grip near the tool moves it instead (VrToolFit).
                 if (!hand.Input.Grip.Pressed || !Near(hand) || VrToolFit.Blocks(hand.Node)) continue;
                 var other = hand.Other;
                 if (!ToolFrame(other, out var grip, out var aim) || !hand.Input.TryGetPosition(out var at) || !hand.Input.TryGetAimRotation(out var pointing)) continue;

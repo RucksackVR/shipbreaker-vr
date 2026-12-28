@@ -60,7 +60,8 @@ your motion controllers.
 - **A PC VR headset**, for example:
   - Meta Quest 2, 3 or Pro connected through Virtual Desktop (this is what the mod is tested with), Quest Link or
     Air Link
-  - Valve Index, HTC Vive and other SteamVR headsets (not tested yet, but should work)
+  - Valve Index, Steam Frame, PlayStation VR2, HTC Vive and other SteamVR headsets (not tested yet, but should work;
+    Index and Steam Frame controllers have profiles of their own)
 - **VR controllers** to fly and use the menus. Without them you can still play with mouse and keyboard or a gamepad
   and only use the headset to look around.
 - **Good VR legs.** You float in zero gravity and turn in every direction. If VR easily makes you feel sick, start
@@ -241,6 +242,9 @@ message in the station's inbox after the tutorial shift.
 
 ## Settings
 
+The VR options follow the game's language: English, German, French, Italian, Spanish, Simplified Chinese and Brazilian
+Portuguese (the last five machine-translated; corrections welcome). Other languages show English.
+
 Choose **VR options** in the main menu or the pause menu, right above **Options**. The settings are in four tabs,
 **Comfort**, **Gameplay**, **Physics** and **Graphics**, and every row explains itself when you select it. Changes apply
 right away. In VR you point at the options with either controller: the **trigger** (or **A** with the right hand) presses
@@ -252,8 +256,9 @@ The ones you are most likely to need:
 
 - **Center view:** puts the view and the menus in front of you again.
 - **Render resolution:** how sharp the picture is. Lower it if the game stutters.
-- **Alternate eyes:** draws only one eye per picture, the left and the right in turn, which makes the bay run much
-  smoother on most processors. Switch it off (or press F11) if fast movements flicker too much for you.
+- **Alternate eyes:** off by default. Draws only one eye per picture, the left and the right in turn, which makes the
+  bay run much smoother on a slow processor, but fast movements can flicker a little. Switch it on (or press F11) if the bay
+  stutters.
 - **Station resolution:** the same for the station between shifts, which is harder on the graphics card.
 - **Turning:** *Smooth* or *Snap* (in steps, easier on the stomach); the row below it sets the speed in degrees per
   second or the step in degrees.
@@ -277,6 +282,9 @@ The ones you are most likely to need:
   looking up or down does not tip the turn.
 - **Head height** and **Head sideways:** move your view if you seem to sit too low or off to one side in the suit.
 - **Hand tilt:** tips the hands and tools forward or back against the controllers, if aiming feels bent.
+- **Button hints on the hand** (Comfort): short yellow lines from the hand name what **A** and **B** (**X** and **Y** in the
+  left hand) do with the grapple or the cutter right now. *Briefly* (the default) shows them for five seconds after you
+  take the tool or change its mode, *Always* as long as you hold it, *Off* never.
 - **Body tracking: arms** (Physics, off by default, needs **Body tracking**): the suit's elbows point as
   your real ones do; your hands stay on the controllers.
 - **Body tracking: lean to roll** (Physics, off by default, needs **Body tracking**): leaning sideways
@@ -323,10 +331,19 @@ The ones you are most likely to need:
 - **Walk in the station:** walk freely between shifts instead of hopping between spots (see
   [Free walking in the station](#free-walking-in-the-station)).
 - **Performance display:** shows the frame rate in the visor, to see what a setting changes.
-- **Adjust tool grip:** if the cutter, the grapple or the detonator does not sit right in your hand, switch this
-  on, grab the tool with your other hand and move it into place. Letting go stores it. A demo charge placed by hand
-  (*Manual*) is passed from hand to hand until it lies right; when the other hand lets go, that hold is stored and
-  charges come into your hand like that. Switch it off again when you are done.
+- **Adjust hand position:** if the hand in the game sits differently from your real one, press the row. On the same
+  platform (see the next row), hold a grip: that hand stays where it is and you see your controller. Move the
+  controller until it lies in the hand as it does in your real one and let go. Tools move along with the hand.
+- **Adjust tool grip / Place tools on the body:** if the cutter, the grapple or the detonator does not sit right in
+  your hand, or the tools do not hang where you reach for them, press the row. You are put on a
+  platform high up in the sun, in front of a mirror (the world goes on, your oxygen and the shift's clock stand
+  still): let the tool go in front of you, it stays there, and take hold of it again as it should lie in your hand;
+  that is your grip from then on. The panel's first button switches over to two-handed: grab the tool with your other
+  hand and move it into place, letting go stores it (the detonator and the demo charge always this way). On the body,
+  grab a tool anywhere on it (grapple, detonator, demo charge and cutter); it may hang anywhere, also behind
+  your back, and you can take hold with both hands and change your grip on the way; it is stored once both let go. A demo charge placed by hand (*Manual*) is passed from hand to hand until
+  it lies right. The panel above the mirror (point at it, pull the trigger) resets, undoes the last change or closes,
+  puts you back where you were and brings you back to the VR options.
 
 ## Something is wrong
 
@@ -335,7 +352,7 @@ The render resolution is probably set too high and the graphics card runs out of
 in the VR options back to 1.0.
 
 ### The game stutters or the picture smears when I move
-Leave **Alternate eyes** and **Share work between eyes** on in the VR options. In the bay the processor is usually the
+Leave **Share work between eyes** on in the VR options, and try **Alternate eyes** on. In the bay the processor is usually the
 limit, not the graphics card; there a lower refresh rate for the headset in your VR app (72 or 80 Hz instead of 90)
 helps more than a lower resolution. Otherwise lower **Render resolution** in the VR options, and leave **Ambient
 occlusion** on Low or switch it off. In the game's own graphics settings, a lower quality level helps too.
@@ -384,7 +401,7 @@ That has not been tested.
 
 ## What does not work yet
 
-- There is no laser pointer for the menus yet; you move through them with the sticks.
+- The contract of a new career is signed with the sticks and buttons; only its keyboard has laser pointers.
 - Leaning your real head into a wall goes through it, and so does flying in head first.
 - Holding something heavy with the game's own grab stops thrust, as in the flat game.
 - Walking in the station can make you feel sick, and there is no teleport yet. While walking, your head can lean

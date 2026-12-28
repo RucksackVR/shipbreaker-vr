@@ -861,6 +861,8 @@ namespace ShipbreakerVR
         // back when it is no longer set, if nothing has set it since. The detonator stays on the hand.
         private const string ChargeProp = "PRF_Demo_Charge";
         private static Transform chargeProp, chargeMesh;
+        // The game's charge on the hand, found or not yet; for its copy on the back (VrBeltGrapple).
+        internal static Transform ChargeModel => chargeProp;
         private static Moved chargeMoved;
         private static bool chargeSet;
 
@@ -2511,11 +2513,17 @@ namespace ShipbreakerVR
                 return;
             }
             // Held free (a nacelle switch, VrClimb.HeldFree), the hand stays on its hold but turns with the controller.
-            var free = arm.Gripping && VrClimb.HeldFree(arm.Input);
+            // On a nacelle switch also while it holds as a wall, not braced (Raik, 2026-12-27: without the shift off the
+            // grip the handle lay inside the palm instead of under it, between the fingers).
+            var free = arm.Gripping && (VrClimb.HeldFree(arm.Input) || VrNacelle.HeldBy(arm.Input));
             var turn = free ? AroundBar(arm, false) * frame : arm.GripAnchor.rotation * arm.GripTurn;
             arm.GripWorld = turn;
             var placed = arm.GripAnchor.TransformPoint(arm.GripPoint) + turn * arm.GripOffset;
             if (free) placed += SwitchHandShift(placed);
+            // The nacelle switch's grip is thick: the hand off it along the palm, so the grip lies under the palm and
+            // between the fingers, not inside the palm (Raik, 2026-12-27, snapshots 160413 and 161843).
+            if (free && VrNacelle.HeldBy(arm.Input))
+                placed -= turn * new Vector3(arm == LeftArm ? 1f : -1f, 0f, 0f) * (SwitchGripOut * VrCamera.WorldScale);
             if (arm.GripFlat) placed = HeldOut(arm, OutOfSurface(arm, placed, turn), turn);
             wrist = Vector3.Lerp(wrist, placed, arm.GripBlend);
             frame = Quaternion.Slerp(frame, turn, arm.GripBlend);
@@ -2598,6 +2606,8 @@ namespace ShipbreakerVR
         // it): drawn SwitchHandUp higher and SwitchHandBack level towards the head, in the body's upright.
         private const float SwitchHandUp = 0.01f;
         private const float SwitchHandBack = 0.01f;
+        // How far the hand on the nacelle switch's thick grip is drawn off it, away from the palm, in m at world scale 1.
+        private const float SwitchGripOut = 0.03f;
 
         private static Vector3 SwitchHandShift(Vector3 placed)
         {

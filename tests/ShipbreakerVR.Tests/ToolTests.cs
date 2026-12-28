@@ -46,6 +46,29 @@ namespace ShipbreakerVR.Tests
         }
     }
 
+    public class ToolPlaceHandsTests
+    {
+        [Fact]
+        public void TheHandThatTookHoldLastLeadsAndTheOtherGoesOn()
+        {
+            var hands = new VrToolPlace.Hands();
+            Assert.False(hands.Any);
+            hands.Take(false);
+            Assert.True(hands.Leads(false));
+            hands.Take(true);
+            Assert.True(hands.Leads(true) && !hands.Leads(false) && hands.Has(false));
+            // The one that leads lets go: the other leads.
+            Assert.True(hands.LetGo(true));
+            Assert.True(hands.Leads(false) && !hands.Has(true));
+            // Around once more, now the one that does not lead lets go: nothing changes.
+            hands.Take(true);
+            Assert.False(hands.LetGo(false));
+            Assert.True(hands.Leads(true));
+            Assert.False(hands.LetGo(true));
+            Assert.False(hands.Any);
+        }
+    }
+
     public class ToolBeltTests : System.IDisposable
     {
         // The zones around the mod's own places of the tools: Raik's places, the standard since 2026-11-27, are left

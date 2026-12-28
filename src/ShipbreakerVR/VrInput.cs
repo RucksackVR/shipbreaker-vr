@@ -25,6 +25,57 @@ namespace ShipbreakerVR
         // The thumb rest's touch sensor, where a controller and the plugin have it (the buttons' and the stick's are
         // CommonUsages).
         public static readonly InputFeatureUsage<bool> ThumbrestTouch = new InputFeatureUsage<bool>("ThumbrestTouch");
+        // The grip's force sensor of the Valve Index (VrIndexProfile); its GripValue is the fingers' wrap round the handle.
+        public static readonly InputFeatureUsage<float> GripForceUsage = new InputFeatureUsage<float>("GripForce");
+        // With a force sensor the grip lets go below this force (or with the fingers opening, see IndexHolds).
+        private const float ForceLetGo = 0.05f;
+
+        // Whether a hand holds by its grip's force (Index controllers through our profile), not by its value.
+        public static bool ForceGrip => Left.ForceSensed || Right.ForceSensed;
+
+        // The Index's grip, as SteamVR's grab mode reads it (xrizer's account of it): one scale, the wrap from 0 to 1 and
+        // above that 1 plus the force, so a hand only resting on the handle (a high wrap, no force) never holds. It takes
+        // hold at the force set (VrSettings.IndexGripForce) and lets go below ForceLetGo, or once the fingers open.
+        internal static bool IndexHolds(float wrap, float force, bool held, float holdAt)
+        {
+            var scale = force > 0f ? 1f + force : wrap;
+            return scale >= (held ? 1f + Mathf.Min(ForceLetGo, holdAt * 0.5f) : 1f + holdAt);
+        }
+
+        // Whether that hand's force sensor counts. From the start, so that before the first squeeze a hand lying on the
+        // handle does not hold either (Raik, 2026-12-28). Only where the sensor plainly tells nothing, the grip holds by
+        // the wrap as on other controllers: GripTries times the open fingers closed all the way within GripTryTime
+        // seconds, as one does who tries to hold and cannot, without any force ever. The first force told ends that.
+        internal sealed class ForceSensor
+        {
+            private const float Open = 0.3f, Closed = 0.9f;
+            private const int GripTries = 5;
+            private const float GripTryTime = 10f;
+            private readonly float[] tries = new float[GripTries];
+            private int count;
+            private bool opened;
+            public bool Told { get; private set; }
+            public bool Silent { get; private set; }
+
+            public bool Counts(float wrap, float force, float now)
+            {
+                if (force > 0f)
+                {
+                    Told = true;
+                    Silent = false;
+                }
+                if (Told) return true;
+                if (wrap <= Open) opened = true;
+                else if (opened && wrap >= Closed)
+                {
+                    opened = false;
+                    tries[count++ % GripTries] = now;
+                    // The oldest of the last GripTries - 1 before this one.
+                    if (count >= GripTries && now - tries[count % GripTries] <= GripTryTime) Silent = true;
+                }
+                return !Silent;
+            }
+        }
         // A stick moved this far has a thumb on it, whatever its sensor tells.
         private const float ThumbOnStick = 0.2f;
         // A trigger pulled this far has a finger on it, whatever its sensor tells; and a finger is off only after this
@@ -137,6 +188,12 @@ namespace ShipbreakerVR
             private bool thumbDead;
             public bool ThumbOff => Valid && ThumbSensed && Time.unscaledTime - thumbTouchedAt > ThumbOffAfter;
             public float GripValue;
+            // The grip's force (Index), and whether this hand has told of one: a sensor that never gives more than 0 is
+            // not trusted, the grip holds by its value then as on every other controller.
+            public float GripForce;
+            public bool ForceSensed;
+            private readonly ForceSensor forceSensor = new ForceSensor();
+            private bool forceTold, forceSilent;
             public Vector2 Stick;
             public Button Trigger;
             public Button Grip;
@@ -144,6 +201,10 @@ namespace ShipbreakerVR
             public Button Primary;
             public Button Secondary;
             public Button StickClick;
+            // While fitting (VrAdjust): the trigger as the panel's laser sees it; Trigger itself stays released then, so no
+            // tool fires.
+            public bool AdjustTriggerPressed;
+            private Button adjustTrigger;
 
             public Hand(XRNode node, string name)
             {
@@ -158,9 +219,20 @@ namespace ShipbreakerVR
             // The device, looked up again while it is missing (switched off, not yet connected).
             public bool Get()
             {
-                if (!Device.isValid) Device = InputDevices.GetDeviceAtXRNode(Node);
+                if (!Device.isValid)
+                {
+                    Device = InputDevices.GetDeviceAtXRNode(Node);
+                    // Which profile the hand came through (VrControllerProfiles), once for each new one.
+                    if (Device.isValid && Device.name != loggedDevice)
+                    {
+                        loggedDevice = Device.name;
+                        VrControllerProfiles.LogDevice(Name, Device);
+                    }
+                }
                 return Device.isValid;
             }
+
+            private string loggedDevice;
 
             // The grip pose's position in tracking space, read now.
             public bool TryGetPosition(out Vector3 position)
@@ -168,11 +240,28 @@ namespace ShipbreakerVR
                 position = Vector3.zero;
                 if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
                 Steady(ref position);
+                var none = Quaternion.identity;
+                Fit(ref position, ref none);
                 return true;
             }
 
-            // The grip pose in tracking space, read now.
+            // The grip pose of the hand in tracking space, read now: the controller's, moved as fitted (VrHandFit).
             public bool TryGetGripPose(out Vector3 position, out Quaternion rotation)
+            {
+                if (!TryGetControllerPose(out position, out rotation)) return false;
+                Fit(ref position, ref rotation);
+                return true;
+            }
+
+            // The hand's place against the controller (VrHandFit) on a pose of the controller's.
+            private void Fit(ref Vector3 position, ref Quaternion rotation)
+            {
+                if (TryGetControllerPose(out var grip, out var gripTurn) && VrHandFit.Offset(this, grip, gripTurn, out var at, out var turn))
+                    VrHandFit.Carry(grip, gripTurn, at, turn, ref position, ref rotation);
+            }
+
+            // The controller's own grip pose in tracking space, wherever the hand sits against it.
+            public bool TryGetControllerPose(out Vector3 position, out Quaternion rotation)
             {
                 rotation = Quaternion.identity;
                 position = Vector3.zero;
@@ -186,11 +275,12 @@ namespace ShipbreakerVR
             public bool TryGetAimPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
                 if (!TryGetPointerPose(out position, out rotation, out pointer)) return false;
+                Fit(ref position, ref rotation);
                 rotation *= Tilt;
                 return true;
             }
 
-            // The same without the hands' own tilt (Steuerung/HandNeigung): for laser pointers on a menu, which go the way
+            // The same without the hands' own tilt (Steuerung/HandNeigung) and place (VrHandFit): for laser pointers on a menu, which go the way
             // the controller itself points, along its buttons' face, whatever tilt the hands and tools are set to.
             public bool TryGetPointerPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
@@ -201,7 +291,7 @@ namespace ShipbreakerVR
                 if (Device.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) && !tracked) return false;
                 pointer = Device.TryGetFeatureValue(PointerPosition, out position) && Device.TryGetFeatureValue(PointerRotation, out rotation);
                 if (pointer) Steady(ref position, ref rotation);
-                else if (!TryGetGripPose(out position, out rotation)) return false;
+                else if (!TryGetControllerPose(out position, out rotation)) return false;
                 return true;
             }
 
@@ -212,7 +302,9 @@ namespace ShipbreakerVR
                 position = Vector3.zero;
                 rotation = Quaternion.identity;
                 if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
-                return Device.TryGetFeatureValue(PointerRotation, out rotation) || Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation);
+                if (!Device.TryGetFeatureValue(PointerRotation, out rotation) && !Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation)) return false;
+                Fit(ref position, ref rotation);
+                return true;
             }
 
             // Where the controller points: the aim pose's rotation, or the grip pose's without one.
@@ -224,7 +316,9 @@ namespace ShipbreakerVR
                     var unused = Vector3.zero;
                     Steady(ref unused, ref rotation, false);
                 }
-                else if (!TryGetGripPose(out _, out rotation)) return false;
+                else if (!TryGetControllerPose(out _, out rotation)) return false;
+                var place = Vector3.zero;
+                Fit(ref place, ref rotation);
                 rotation *= Tilt;
                 return true;
             }
@@ -352,7 +446,7 @@ namespace ShipbreakerVR
                 Valid = VrXr.IsRunning && Get();
                 Tracked = Valid && (!Device.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) || tracked)
                     && Device.TryGetFeatureValue(CommonUsages.devicePosition, out _);
-                TriggerValue = GripValue = 0f;
+                TriggerValue = GripValue = GripForce = 0f;
                 Stick = Vector2.zero;
                 bool primary = false, secondary = false, stickClick = false;
                 if (Valid)
@@ -421,6 +515,16 @@ namespace ShipbreakerVR
                     if (touched || TriggerValue > FingerOnTrigger) indexTouchedAt = Time.unscaledTime;
                     if (TriggerValue > FingerOnTrigger) pulledAt = Time.unscaledTime;
                     Device.TryGetFeatureValue(CommonUsages.grip, out GripValue);
+                    // Only our Index profile has the usage; every other controller holds by the grip's value.
+                    ForceSensed = Device.TryGetFeatureValue(GripForceUsage, out GripForce) && forceSensor.Counts(GripValue, GripForce, Time.unscaledTime);
+                    if (forceSensor.Told != forceTold || forceSensor.Silent != forceSilent)
+                    {
+                        forceTold = forceSensor.Told;
+                        forceSilent = forceSensor.Silent;
+                        Plugin.Log?.LogInfo(forceSilent
+                            ? $"Input: the {Name} controller's grip was closed several times without telling any force: its sensor does not count, it holds by the fingers' wrap until it does"
+                            : $"Input: the {Name} controller's grip tells its force (Index): it holds by a squeeze of {VrSettings.IndexGripForce?.Value ?? 0.25f:0.00}, not by the fingers lying on it");
+                    }
                     Device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Stick);
                     Device.TryGetFeatureValue(CommonUsages.primaryButton, out primary);
                     Device.TryGetFeatureValue(CommonUsages.secondaryButton, out secondary);
@@ -428,10 +532,18 @@ namespace ShipbreakerVR
                     ReadThumb(primary || secondary || stickClick, Stick.magnitude > ThumbOnStick);
                 }
                 Trigger.Set(TriggerValue >= (Trigger.Down ? ReleaseAt : PressAt));
-                Grip.Set(GripValue >= (Grip.Down ? ReleaseAt : PressAt));
+                Grip.Set(ForceSensed ? IndexHolds(GripValue, GripForce, Grip.Down, VrSettings.IndexGripForce?.Value ?? 0.25f)
+                    : GripValue >= (Grip.Down ? ReleaseAt : PressAt));
                 Primary.Set(primary);
                 Secondary.Set(secondary);
                 StickClick.Set(stickClick);
+                adjustTrigger.Set(TriggerValue >= (adjustTrigger.Down ? ReleaseAt : PressAt));
+                AdjustTriggerPressed = adjustTrigger.Pressed;
+                if (VrAdjust.On)
+                {
+                    Trigger = default;
+                    TriggerValue = 0f;
+                }
             }
         }
 

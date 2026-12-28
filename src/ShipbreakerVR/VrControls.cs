@@ -229,7 +229,8 @@ namespace ShipbreakerVR
                 if (VrSuitPower.Off) VrFlightComfort.StopAligning("the suit is shut down");
                 // Standing on magnetic boots (VrMagBoots, Raik 2026-12-09): upright on the surface, the right stick only
                 // turns around its up, the left stick walks; no pitching, rolling or levelling to the horizon.
-                else if (VrMagBoots.Attached)
+                // The same held on its platform while fitting the tools (VrAdjust).
+                else if (VrMagBoots.Attached || VrAdjust.On)
                 {
                     if (VrInput.Right.Valid) TurnOnBoots(VrInput.Right.Stick, playspace);
                 }
@@ -499,7 +500,7 @@ namespace ShipbreakerVR
             else deadzone.Value = Mathf.Max(full.Value - MinThrustRange, 0f);
         }
 
-        public static bool Flying => Active != Scheme.Aus && GameSession.CurrentGameState == GameSession.GameState.Gameplay;
+        public static bool Flying => Active != Scheme.Aus && GameSession.CurrentGameState == GameSession.GameState.Gameplay && !VrAdjust.On;
 
         // Holding the thrust: the trigger with VTOL, the left stick pushed with Shooter.
         public static bool Holding => held || stickThrust;

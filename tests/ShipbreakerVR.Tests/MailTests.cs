@@ -9,6 +9,16 @@ namespace ShipbreakerVR.Tests
         [InlineData("KiKnoten-Abmahnung-English.txt")]
         [InlineData("Moral-Mitteilung-Deutsch.txt")]
         [InlineData("Moral-Mitteilung-English.txt")]
+        [InlineData("KiKnoten-Abmahnung-fr.txt")]
+        [InlineData("KiKnoten-Abmahnung-it.txt")]
+        [InlineData("KiKnoten-Abmahnung-es.txt")]
+        [InlineData("KiKnoten-Abmahnung-zh.txt")]
+        [InlineData("KiKnoten-Abmahnung-pt.txt")]
+        [InlineData("Moral-Mitteilung-fr.txt")]
+        [InlineData("Moral-Mitteilung-it.txt")]
+        [InlineData("Moral-Mitteilung-es.txt")]
+        [InlineData("Moral-Mitteilung-zh.txt")]
+        [InlineData("Moral-Mitteilung-pt.txt")]
         public void EveryMailTextIsInTheDllWithSenderSubjectAndBody(string file)
         {
             using (var stream = typeof(VrModMail).Assembly.GetManifestResourceStream("Mails/" + file))
@@ -16,7 +26,7 @@ namespace ShipbreakerVR.Tests
                 Assert.NotNull(stream);
                 var text = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8).ReadToEnd();
                 var (sender, subject, body) = VrModMail.Parse(text);
-                Assert.StartsWith("LYNX", sender);
+                Assert.Contains("LYNX", sender);
                 Assert.NotEmpty(subject);
                 Assert.True(body.Length > 200);
             }

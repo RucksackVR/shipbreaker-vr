@@ -22,7 +22,7 @@ namespace ShipbreakerVR
     // is an impact to the game (PlayerMotion.OnCollisionEnter: sound, sparks, shake and damage). So a sweep along the
     // velocity stops the body just short of anything ahead (KeepClear), and what still touches the thing held at low
     // speed is no impact (Soft, ImpactPatch). The colliders stay on, so the body does not go through it.
-    // Steuerung/SchwereTeileSchieben: with one hand braced on something fixed, the other works a heavy part with a limited
+    // Steuerung/SchwereTeileSchieben: with one hand braced on something fixed (or standing on the magnetic boots), the other works a heavy part with a limited
     // force (Pushes, BracedPush), less the heavier it is: it gathers speed slowly, keeps it, and is out of reach when the
     // hold tears off. With both hands on two heavy parts they push each other apart, the body between them, shared by the
     // masses.
@@ -1036,11 +1036,14 @@ namespace ShipbreakerVR
             rigPlaced = false;
         }
 
+        // The player's body, for VrAdjust to hold it still.
+        internal static Rigidbody HeldStillBody => player;
+
         // VR in gameplay with the option on, and the player's body found.
         private static bool Usable()
         {
             var vr = VrCamera.Instance;
-            if (!VrXr.IsRunning || !VrSettings.Climbing.Value || vr == null || vr.FollowsHab
+            if (!VrXr.IsRunning || !VrSettings.Climbing.Value || vr == null || vr.FollowsHab || VrAdjust.On
                 || GameSession.CurrentGameState != GameSession.GameState.Gameplay) return false;
             if ((grab == null || player == null) && Time.unscaledTime >= nextSearch)
             {
@@ -1358,6 +1361,14 @@ namespace ShipbreakerVR
                 if (hand.Free || hand.Stretch)
                 {
                     holding++;
+                    continue;
+                }
+                // A heavy part pushed with the body braced (on the magnetic boots or a hand on the wall) that the hands
+                // cannot brake in time: the hand slides over it instead of stretching after it (PushSlide), and lets go
+                // past an edge or once the part is out of reach.
+                if (Pushes(hand) && Braced(hand) && !PushSlide(hand, out var why))
+                {
+                    LetGo(hand, false, why);
                     continue;
                 }
                 var error = Hold(hand) - (Pushes(hand) ? HandWorld(hand) : PullPoint(hand));
@@ -2552,12 +2563,60 @@ namespace ShipbreakerVR
             }
         }
 
+        // Raik (2026-12-27): standing on the magnetic boots and moving a heavy part (an asteroid piece) with both hands,
+        // the part comes to where it cannot be braked in time; the arms stretch, and the hold went on further than the
+        // hand, still held. Now past PushSlideFrom (beyond the 10 cm at which the push is full, so it still brakes with all
+        // it has) the hold slides over the part towards the hand, the arm as stretched as it is; where the part stops,
+        // that is the new hold. Over an edge (the surface no longer under the hand's way) or with the part past
+        // PushOutOfReach (moving straight away), the hand lets go. In m at world scale 1.
+        private const float PushSlideFrom = 0.15f;
+        private const float PushOutOfReach = 0.3f;
+        private static int pushSlideLogs;
+
+        // False, with why, when the hand can no longer hold the part it pushes.
+        private static bool PushSlide(Hand hand, out string why)
+        {
+            why = null;
+            var scale = VrCamera.WorldScale;
+            var at = HandWorld(hand);
+            var off = (Hold(hand) - at).magnitude - PushSlideFrom * scale;
+            if (off <= 0f || hand.Anchor == null || hand.Collider == null) return true;
+            var surface = hand.Anchor.TransformPoint(hand.Surface);
+            var normal = hand.Anchor.TransformDirection(hand.Normal).normalized;
+            var along = Vector3.ProjectOnPlane(at - surface, normal);
+            if (along.magnitude > 1e-4f)
+            {
+                var step = Mathf.Min(off, along.magnitude);
+                var next = surface + along.normalized * step;
+                var probe = next + normal * (0.05f * scale);
+                var on = Closest(hand.Collider, probe, Reach * scale);
+                // Past an edge the nearest surface lies round the corner, far off the way the hand slid.
+                if ((on - next).magnitude > (0.04f * scale + 0.3f * step))
+                {
+                    why = $"slid over an edge of '{hand.Collider.name}' it pushed";
+                    return false;
+                }
+                var turned = probe - on;
+                MoveHold(hand, surface, on, turned.sqrMagnitude > 1e-6f ? turned.normalized : normal, hand.Collider);
+                if (pushSlideLogs++ < 30)
+                    Plugin.Log.LogInfo($"Climbing push: {hand.Name} hand slides {step * 100f:0} cm over '{hand.Collider.name}', which it could not brake in time");
+            }
+            if ((Hold(hand) - at).magnitude > PushOutOfReach * scale)
+            {
+                why = $"'{hand.Collider.name}' moved out of reach";
+                return false;
+            }
+            return true;
+        }
+
         // That hand works a heavy part while the other is braced on something that does not move.
         // With the other hand on a second part too heavy to grab instead, the two push each other apart through the body
         // (Braced false): what one hand gives its part, the body takes back, so the masses share it.
         private static bool Pushes(Hand hand)
         {
             if (!Pushable(hand)) return false;
+            // Standing on the magnetic boots the body is braced by them (Raik, 2026-12-27), as by a hand on the wall.
+            if (VrMagBoots.Attached && (!hand.Movable || hand.Heavy)) return true;
             var other = Other(hand);
             if (!other.Holding || other.Body == hand.Body) return false;
             // Two parts the game lets one grab and move keep sharing the pull as before (Pull).
@@ -2575,7 +2634,7 @@ namespace ShipbreakerVR
         private static bool Fixed(Hand hand) =>
             hand.Body == null || hand.Body.isKinematic || hand.Body.gameObject.layer == StaticLayer || hand.Body.mass > BracedPush.MaxMass;
 
-        private static bool Braced(Hand hand) => Fixed(Other(hand));
+        private static bool Braced(Hand hand) => VrMagBoots.Attached || Fixed(Other(hand));
 
         private static Hand Other(Hand hand) => hand == LeftHand ? RightHand : LeftHand;
 
@@ -2879,9 +2938,11 @@ namespace ShipbreakerVR
             return false;
         }
 
-        // Whether the other hand than that controller's holds on to something fixed (a counter hold, VrNacelle).
+        // Whether the body is braced for that controller's hand (a counter hold, VrNacelle, VrPullOff): the other hand
+        // holds on to something fixed, or the magnetic boots stand on the floor (Raik, 2026-12-27).
         public static bool Braced(VrInput.Hand input)
         {
+            if (VrMagBoots.Attached) return true;
             foreach (var hand in Hands)
                 if (hand.Input != input && hand.Holding && !hand.Movable && !hand.Free && hand.Anchor != null) return true;
             return false;

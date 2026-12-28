@@ -56,10 +56,16 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> VisorGlassOn;
         public static ConfigEntry<bool> HudMarkers;
         public static ConfigEntry<bool> HandDisplay;
+        public static ConfigEntry<VrButtonHints.Mode> ButtonHints;
         public static ConfigEntry<float> ThrowAim;
         public static ConfigEntry<bool> MagBoots;
         public static ConfigEntry<float> WalkSpeed;
         public static ConfigEntry<float> BodyHeight;
+        public static ConfigEntry<bool> FingerSensors;
+        public static ConfigEntry<bool> OwnProfiles;
+        public static ConfigEntry<bool> ControllerTestLog;
+        public static ConfigEntry<VrVideoAmbient.Surround> VideoSurround;
+        public static ConfigEntry<float> IndexGripForce;
         public static ConfigEntry<float> VisorGlass;
         public static ConfigEntry<VrVisorGlass.Cracks> GlassCracks;
         public static ConfigEntry<float> GlassDistance;
@@ -168,10 +174,11 @@ namespace ShipbreakerVR
                 ("Works out what is in view and draws the shadows once for both eyes instead of once per eye. Saves processor time, most in the bay. Switch it off if objects appear late or are missing at the edge of one eye, or if shadows flicker or differ between the eyes.",
                     "Ermittelt einmal für beide Augen, was im Blickfeld ist, und zeichnet die Schatten nur einmal statt für jedes Auge. Spart Prozessorzeit, am meisten im Dock. Ausschalten, wenn am Rand eines Auges Objekte zu spät erscheinen oder fehlen, oder wenn Schatten flackern oder zwischen den Augen verschieden aussehen."),
                 "Tasten/AugenTeilen (F10) switches it while the game runs.");
-            AlternateEyes = Bind("Rendering", "AugenAbwechselnd", true,
+            // Off by default since 0.35.1 (Raik, 2026-12-21): its flicker on fast things costs more than it saves for most.
+            AlternateEyes = Bind("Rendering", "AugenAbwechselnd", false,
                 ("Draws only one eye per frame, the left and the right in turn; the other eye shows its last image, turned to where you look now. Saves about half of the rendering work on the processor. Fast-moving things (tools, hands, flying parts) can flicker slightly, because the eyes see them at different moments.",
                     "Zeichnet pro Bild nur ein Auge, abwechselnd links und rechts; das andere Auge zeigt sein letztes Bild, gedreht auf die aktuelle Blickrichtung. Spart etwa die Hälfte der Render-Arbeit des Prozessors. Schnell bewegte Dinge (Werkzeug, Hände, fliegende Teile) können leicht flimmern, weil die Augen sie zu verschiedenen Zeitpunkten sehen."),
-                "Switch it off if the flicker bothers you or one eye looks wrong. Tasten/AugenAbwechselnd (F11) switches it while the game runs.");
+                "Off by default. Switch it on if the bay runs too slowly on your processor; off again if the flicker bothers you or one eye looks wrong. Tasten/AugenAbwechselnd (F11) switches it while the game runs.");
             NoVrUnfitEffects = Bind("Bild", "VrUnpassendeEffekteAus", true,
                 "Switch off effects that are wrong in a headset: motion blur, depth of field, lens distortion, chromatic aberration and Panini projection.");
 
@@ -194,8 +201,8 @@ namespace ShipbreakerVR
                 range: Between(20f, 150f));
             // Raik (2026-12-15): where the pictograms of lamp and boots go (VrHudSign).
             SignPlace = Bind("Steuerung", "PiktogrammPosition", HudSigns.Place.Unten,
-                ("Where the pictograms of the helmet lamp and the magnetic boots are in the HUD. Bottom edge: in the row of the bars, the lamp left of the flight globe, the boot right of the fuel and oxygen warnings. Middle: both side by side in the middle, right above the bars.",
-                    "Wo die Piktogramme von Helmlampe und Magnetstiefeln im HUD sitzen. Unterer Rand: in der Reihe der Balken, die Lampe links von der Schubkugel, der Stiefel rechts von den Warnungen für Treibstoff und O2. Mitte: beide nebeneinander in der Mitte, direkt über den Balken."),
+                ("Where the pictograms of the helmet lamp and the magnetic boots are in the HUD. Bottom edge: in the row of the bars, the boot left of the flight globe, the lamp right of the fuel and oxygen warnings. Middle: both side by side in the middle, right above the bars.",
+                    "Wo die Piktogramme von Helmlampe und Magnetstiefeln im HUD sitzen. Unterer Rand: in der Reihe der Balken, der Stiefel links von der Schubkugel, die Lampe rechts von den Warnungen für Treibstoff und O2. Mitte: beide nebeneinander in der Mitte, direkt über den Balken."),
                 (new[] { "Bottom edge", "Middle" }, new[] { "Unterer Rand", "Mitte" }));
             AmbientOcclusion = Bind("Bild", "Umgebungsverdeckung", VrPerformance.Occlusion.Niedrig,
                 ("Shading in corners and creases. Low looks nearly the same and saves a lot of performance; the game default can stutter on the station. Off for the most performance.",
@@ -314,6 +321,7 @@ namespace ShipbreakerVR
                 "Copy the detailed left side of the cutter's model onto its plain right side, which the flat game never showed.");
             VrToolFit.Bind();
             VrToolPlace.Bind();
+            VrHandFit.Bind();
 
             UiInVr = Bind("Anzeige", "UiImRaum", true,
                 ("Shows the HUD and the menus on a surface in the room instead of flat over the image. Leave it on; off is only for troubleshooting.",
@@ -453,6 +461,11 @@ namespace ShipbreakerVR
                 "Walk through the station instead of hopping between its spots. Replaces the spots: sitting on the bed A stands up, the left stick walks, the right stick turns in steps, the triggers change the poster you look at, and A uses the screen or door you stand at. Walking with a stick can make you feel sick.");
             MonitorLook = Bind("Anzeige", "MonitorEffekt", true,
                 "Screen look for the menus on the station's monitors: a little dimmer, fine scan lines, darker edges, a faint reflection on the glass and light on the frame. Tasten/MonitorEffektUmschalten (F7) switches it on and off.");
+            // Raik (2026-12-27), an experiment: light round the flight video at a new career's start (VrVideoAmbient).
+            VideoSurround = Bind("Anzeige", "FlugvideoUmgebung", VrVideoAmbient.Surround.Umgebungslicht,
+                ("What lies round the flight video at a new career's start. Ambient light: the video's colours light up the space round it, as the ambient light of a TV does on the wall behind it.",
+                    "Was beim Start einer neuen Karriere um das Flugvideo liegt. Umgebungslicht: die Farben des Videos beleuchten den Raum um es herum, wie das Umgebungslicht eines Fernsehers die Wand dahinter."),
+                (new[] { "Off", "Ambient light" }, new[] { "Aus", "Umgebungslicht" }));
             ImmersiveScreens = Bind("Anzeige", "ImmersiveComputerscreens", VrHab.Screens.Ein,
                 ("On: the station's computer screens show on their monitors in the room. Large screens: each screen shows as large as the menus, in front of you where the monitor is, so every detail is easy to read with any headset or glasses.",
                     "Ein: die Computerscreens der Station erscheinen auf ihren Monitoren im Raum. Große Screens: jeder Screen erscheint so groß wie die Menüs vor dir, dort wo der Monitor ist, damit man alle Details mit jedem Headset und jeder Brille gut lesen kann."),
@@ -481,6 +494,11 @@ namespace ShipbreakerVR
             HandDisplay = Bind("Experimente", "HandDisplay", false,
                 ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
                     "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
+            // Raik (2026-12-28): the extra buttons named on the hand, as in VTOL VR (VrButtonHints).
+            ButtonHints = Bind("Steuerung", "Tastenhinweise", VrButtonHints.Mode.Kurz,
+                ("Short yellow lines from the hand to its buttons name what A and B (X and Y in the left hand) do with the grapple or the cutter right now, in one or two words. Grip and trigger are not explained. They fade out while you aim with your arm stretched out. Off: no hints. Briefly: for five seconds after you take the tool and after each change of its mode; while the grapple holds a part or you place a tether, only the first five times. Always: as long as you hold the tool.",
+                    "Kurze gelbe Linien von der Hand zu ihren Tasten nennen in ein, zwei Worten, was A und B (in der linken Hand X und Y) mit Greifer oder Cutter gerade tun. Griff und Trigger werden nicht erklärt. Beim Zielen mit ausgestrecktem Arm blenden sie sich aus. Aus: keine Hinweise. Kurz: fünf Sekunden lang nach dem Nehmen des Werkzeugs und nach jedem Wechsel seines Modus; während ein Teil am Greifer hängt oder du ein Seil setzt, nur die ersten fünf Male. Immer: solange du das Werkzeug hältst."),
+                (new[] { "Off", "Briefly", "Always" }, new[] { "Aus", "Kurz", "Immer" }));
             // Raik (2026-12-09, 0.35.0): a throw aid towards where you look (VrClimb.AimAssist).
             ThrowAim = Bind("Steuerung", "WurfZielhilfe", 0f,
                 ("A throw that goes within 30 degrees of where you look is turned that way by this much: 0 throws exactly as your hand does, 100 straight where you look. For parts and demo charges thrown by hand.",
@@ -500,6 +518,27 @@ namespace ShipbreakerVR
                 ("Only used if your headset does not report where the floor is. Your real height in centimeters: the suit is taller than most players; with this, crouching on the magnetic boots brings you down to the game's floor when your hands reach the real one.",
                     "Wird nur gebraucht, wenn dein Headset den Boden nicht meldet. Deine echte Körpergröße in Zentimetern: Der Anzug ist größer als die meisten Spieler; damit kommst du beim Hocken auf den Magnetstiefeln am Boden im Spiel an, wenn deine Hände den echten Boden erreichen."),
                 range: Between(140f, 210f));
+            // Handover of 2026-12-10 (hand gestures): the profiles of Touch Pro and Touch Plus with their finger sensors
+            // (VrControllerProfiles). Only at VR's start: it takes effect after a restart.
+            FingerSensors = Bind("Experimente", "FingerSensoren", false,
+                ("Experimental. Meta controllers also tell of a thumb on the thumb rest (the free space beside the buttons), so the hand's thumb stays down there. Touch Pro and Touch Plus are read through their own profiles, with the sensors for how far the index finger is bent and whether finger and thumb are near, if your runtime knows them (Virtual Desktop does not). Takes effect after restarting the game.",
+                    "Experimentell. Meta-Controller melden auch einen Daumen auf der Daumenablage (der freien Fläche neben den Knöpfen), dort bleibt der Daumen der Hand dann unten. Touch Pro und Touch Plus werden über ihre eigenen Profile gelesen, mit den Sensoren dafür, wie weit der Zeigefinger gebeugt ist und ob Finger und Daumen in der Nähe sind, wenn deine Laufzeit sie kennt (Virtual Desktop nicht). Wirkt nach einem Neustart des Spiels."));
+            // Raik (2026-12-27): profiles of our own for the Valve Index and the Steam Frame controllers (VrControllerProfiles),
+            // on by default; off, SteamVR translates both to the Oculus Touch mapping as before. Only at VR's start.
+            OwnProfiles = Bind("Steuerung", "EigeneControllerProfile", true,
+                ("Valve Index and Steam Frame controllers use profiles of their own, with all their buttons; on the Index holding on needs a squeeze, a hand only lying on the grip no longer holds. Off: SteamVR translates them to the Oculus Touch mapping. Takes effect after restarting the game.",
+                    "Valve-Index- und Steam-Frame-Controller nutzen eigene Profile mit allen ihren Tasten; beim Index braucht Festhalten einen Druck, eine nur aufliegende Hand hält nicht mehr fest. Aus: SteamVR übersetzt sie auf die Oculus-Touch-Belegung. Wirkt nach einem Neustart des Spiels."));
+            // The controller test log (VrControllerTestLog), off by default.
+            ControllerTestLog = Bind("Experimente", "ControllerTestprotokoll", false,
+                ("Experimental, for testers with Valve Index, Steam Frame or PSVR2 controllers. Writes what your controllers report (grip, grip force, trigger, buttons, stick, trackpad) to a text file, one per session. Folder: Hardspace Shipbreaker\\BepInEx\\ShipbreakerVR-Controllertest (the game's folder, where Shipbreaker.exe is; in Steam: right-click the game, Manage, Browse local files). Nothing is sent online; the file stays on your computer until you send it yourself. Leave it off while you are not testing.",
+                    "Experimentell, für Tester mit Valve-Index-, Steam-Frame- oder PSVR2-Controllern. Schreibt, was deine Controller melden (Griff, Griffkraft, Trigger, Tasten, Stick, Trackpad), in eine Textdatei, eine pro Sitzung. Ordner: Hardspace Shipbreaker\\BepInEx\\ShipbreakerVR-Controllertest (der Spielordner, in dem Shipbreaker.exe liegt; in Steam: Rechtsklick auf das Spiel, Verwalten, Lokale Dateien durchsuchen). Es wird nichts online versendet; die Datei bleibt auf deinem Rechner, bis du sie selbst verschickst. Lass es aus, solange du nicht testest."));
+            // A player with Index controllers grabbed walls while working switches (Reddit, December 2026): the grip's value
+            // is the fingers wrapped round the handle, high already with a hand resting on it. Holding on counts by the
+            // grip's force sensor instead (VrInput.IndexHolds), as other games bind the Index (SteamVR's grab mode, NomaiVR).
+            IndexGripForce = Bind("Steuerung", "IndexGriffkraft", 0.25f,
+                ("Only Valve Index controllers: how hard you squeeze the grip to hold on, 0.05 a light squeeze, 0.7 a firm one. A hand only lying on the grip never holds.",
+                    "Nur Valve-Index-Controller: wie fest du den Griff drückst, um festzuhalten, 0,05 ein leichter Druck, 0,7 ein fester. Eine nur aufliegende Hand hält nie fest."),
+                range: Between(0.05f, 0.7f));
             VisorGlass = Bind("Anzeige", "Helmglas", 0.5f,
                 ("How strong the dust and the sun's reflection on the helmet glass are. 0 switches both off; cracks still show.",
                     "Wie stark Staub und Lichtreflex der Sonne auf dem Helmglas sind. 0 schaltet beides aus; Risse bleiben sichtbar."),

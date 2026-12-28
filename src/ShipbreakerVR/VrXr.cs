@@ -61,6 +61,13 @@ namespace ShipbreakerVR
                 Plugin.Log.LogWarning($"VR cannot start: {unavailable}");
                 return;
             }
+            // Not part of the release (Unity's license, 2026-12-28): the launcher or the player puts it there.
+            var native = Path.Combine(Path.Combine(Path.Combine(Application.dataPath, "Plugins"), "x86_64"), "UnityOpenXR.dll");
+            if (!File.Exists(native))
+            {
+                Plugin.Log.LogError($"VR cannot start: UnityOpenXR.dll is missing. It comes from Unity, not with the mod: see step 3 in INSTALL.md. It belongs in {Path.GetDirectoryName(native)}");
+                return;
+            }
             if (!settingsLoaded)
             {
                 try { LoadSettings(); }
@@ -87,6 +94,7 @@ namespace ShipbreakerVR
             lostSince = -1f;
             KeepGameOnExit(manager.activeLoader);
             Plugin.Log.LogInfo($"VR started with {manager.activeLoader.name}");
+            VrControllerProfiles.LogRuntime();
         }
 
         // Whether the tracked heights are measured from the real floor (the tracking's origin mode is Floor: Raik's
@@ -204,6 +212,8 @@ namespace ShipbreakerVR
             if (openXr != null && VrSettings.MultiPass.Value) openXr.renderMode = OpenXRSettings.RenderMode.MultiPass;
             Plugin.Log.LogInfo($"XR settings loaded, OpenXR render mode: {openXr?.renderMode}");
             if (openXr != null) EnableControllerProfile(openXr);
+            // Touch Plus, Touch Pro, Index and Steam Frame, each behind its switch, and what the system is (VrControllerProfiles).
+            if (openXr != null) VrControllerProfiles.Add(openXr);
             if (openXr != null) AddAlternateEyesFeature(openXr);
             if (openXr != null && VrSettings.TestMode.Value) AddFeature<VrTestFeature>(openXr, "ShipbreakerVR Test Input");
             // Asked of the runtime only with the experiment on: nobody else's runtime is asked for anything new.
