@@ -43,9 +43,9 @@ namespace ShipbreakerVR
 
         public static void Bind()
         {
-            const string hint = "Where the suit's hand sits against the {0} controller: from the controller's grip in centimeters, in the grip's own axes (z along the handle to the thumb's end), then its turn in degrees, as \"x y z / pitch yaw roll\". Stored by 'Adjust hand position' in the VR options; all 0 for the mod's own place.";
-            Right.Hold.Entry = VrSettings.Bind("Justierung", "HandpositionRechts", "0 0 0 / 0 0 0", hint.Replace("{0}", "right"));
-            Left.Hold.Entry = VrSettings.Bind("Justierung", "HandpositionLinks", "0 0 0 / 0 0 0", hint.Replace("{0}", "left"));
+            const string hint = "Where the suit's hand of that side sits against its controller: from the controller's grip in centimeters, in the grip's own axes (z along the handle to the thumb's end), then its turn in degrees, as \"x y z / pitch yaw roll\". Stored by 'Adjust hand position' in the VR options; all 0 for the mod's own place.";
+            Right.Hold.Entry = VrSettings.Bind("Justierung", "HandpositionRechts", "0 0 0 / 0 0 0", hint);
+            Left.Hold.Entry = VrSettings.Bind("Justierung", "HandpositionLinks", "0 0 0 / 0 0 0", hint);
         }
 
         // From VrInput, with the controller's grip pose in tracking space: how the hand lies to it. False: just as it.
