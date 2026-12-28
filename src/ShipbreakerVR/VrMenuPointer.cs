@@ -29,6 +29,13 @@ namespace ShipbreakerVR
     // smallest one under that spot is it. A press on a button is the mouse's click event on it. Slider and bar are set by
     // hand, as their own dragging asks the mouse's place on the window. Pen, beam and spot are ribbons facing the head,
     // drawn over the menu in its own pass (Draw), since the menu lies over everything in the room.
+    //
+    // In every other menu on that canvas too (Raik, 2026-12-28: "not only in the options but in all menus, the pause menu,
+    // the main menu and so on, so that one can work really everything with the laser pointers as well"), as soon as it has
+    // something to press: Others. There a beam does what the mouse does in the flat game: the topmost graphic under the
+    // spot takes it (Topmost, as Unity's GraphicRaycaster picks it), button down, up and click go to its handler, so
+    // buttons to be held work as well. What is pointed at is selected, as the stick would. A trigger whose beam is on
+    // nothing keeps its place as the bumper (tabs), the grips and sticks do as before.
     internal static class VrMenuPointer
     {
         static VrMenuPointer() => VrSession.OnUnload("menu pointers", Release);
@@ -70,6 +77,14 @@ namespace ShipbreakerVR
             public bool OnMenu;
             public Vector2 Spot;
             public Selectable Target;
+            // In the other menus: what takes the click, the graphic hit, and what is held down, with its event.
+            public GameObject Thing, Hit, Down;
+            public PointerEventData Event;
+            // The graphic on top there that takes no click, for the log.
+            public string OnTop = "";
+            public bool Aimed => Target != null || Thing != null || Holds != Kind.None || Down != null;
+            // As the frame before, and whether the trigger's press is the beam's until it is let go.
+            public bool AimedBefore, AimedNow, OwnsTrigger;
             public Kind Does;
             // Left alone by the stick: no selecting until it turns away from here.
             public bool Rests;
@@ -100,59 +115,78 @@ namespace ShipbreakerVR
         // The pointers are shown and work the menu.
         public static bool Active { get; private set; }
 
+        // In the options, where every trigger is the beams' and the grips switch the tabs.
+        public static bool InOptions { get; private set; }
+
         // A slider or the bar is held.
         public static bool Dragging => Left.Holds != Kind.None || Right.Holds != Kind.None;
 
         // For VrMenuInput. A presses what the right beam is on instead of the selected row, and stays the pointer's until
         // it is let go: the press that closed the options must not confirm in the menu behind them. As it was at the
         // frame's start, whichever of the two is asked first.
-        private static bool aimedBefore, aimedNow, ownsA, ownsTriggers;
-        public static bool TakesA => ownsA || (updatedFrame == Time.frameCount ? aimedBefore : aimedNow);
-        public static bool TakesTriggers => Active || ownsTriggers;
+        private static bool ownsA;
+        public static bool TakesA => ownsA || AimedAtStart(Right);
+        public static bool TakesTrigger(bool left)
+        {
+            var pointer = left ? Left : Right;
+            return InOptions || pointer.OwnsTrigger || AimedAtStart(pointer);
+        }
+
+        private static bool AimedAtStart(Pointer pointer) => updatedFrame == Time.frameCount ? pointer.AimedBefore : pointer.AimedNow;
 
         // The row a pointer or a chapter selected last: the list must not scroll to it (see ScrollToSelectedPatch).
-        private static OptionEntry selectedRow;
+        private static GameObject selectedRow;
         private static float selectedAt = -10f;
         internal static bool JustSelected(Component row) =>
-            selectedRow != null && row != null && row.gameObject == selectedRow.gameObject && Time.unscaledTime - selectedAt < 0.5f;
+            selectedRow != null && row != null && Time.unscaledTime - selectedAt < 0.5f
+            && (row.gameObject == selectedRow || selectedRow.transform.IsChildOf(row.transform) || row.transform.IsChildOf(selectedRow.transform));
 
         // From VrFrame, once a frame.
         public static void Update()
         {
             updatedFrame = Time.frameCount;
-            aimedBefore = aimedNow;
-            aimedNow = false;
+            foreach (var pointer in Both)
+            {
+                pointer.AimedBefore = pointer.AimedNow;
+                pointer.AimedNow = false;
+                if (!pointer.Hand.Trigger.Down) pointer.OwnsTrigger = false;
+            }
             if (!VrInput.Right.Primary.Down) ownsA = false;
-            if (!VrInput.Left.Trigger.Down && !VrInput.Right.Trigger.Down) ownsTriggers = false;
 
             var screen = VrOptionsTab.Open;
             var menu = Matrix4x4.identity;
             var vr = VrCamera.Instance;
             var rig = vr != null ? vr.transform.parent : null;
-            var on = screen != null && screen.isActiveAndEnabled && rig != null && VrXr.IsRunning && VrUi.Instance != null && VrUi.Instance.Menu(out menu);
-            if (on != Active)
+            var shown = rig != null && VrXr.IsRunning && VrUi.Instance != null && VrUi.Instance.Menu(out menu);
+            var options = shown && screen != null && screen.isActiveAndEnabled;
+            var on = options || (shown && Others());
+            if (on != Active || options != InOptions)
             {
                 Active = on;
+                InOptions = options;
                 foreach (var pointer in Both)
                 {
                     Drop(pointer);
                     pointer.Placed = false;
                     pointer.Target = null;
+                    pointer.Thing = pointer.Hit = null;
                     pointer.Does = Kind.None;
                     pointer.OnMenu = false;
                     pointer.Rests = false;
                 }
-                if (logs++ < 20) Plugin.Log.LogInfo($"Menu pointers: {(on ? "on" : "off")}");
+                if (logs++ < 20) Plugin.Log.LogInfo($"Menu pointers: {(options ? "on in the options" : on ? $"on ({GameSession.CurrentGameState})" : "off")}");
             }
             if (!on) return;
 
-            var locked = Locked(screen);
-            var area = VrOptionsLayout.Area(screen);
+            var locked = options && Locked(screen);
+            var area = options ? VrOptionsLayout.Area(screen) : null;
             foreach (var pointer in Both)
             {
                 Place(pointer);
                 var was = pointer.Target;
+                var wasThing = pointer.Thing;
                 pointer.Target = null;
+                pointer.Thing = pointer.Hit = null;
                 pointer.Does = Kind.None;
                 pointer.OnMenu = false;
                 if (pointer.Tracked)
@@ -166,10 +200,13 @@ namespace ShipbreakerVR
                     Follow(pointer);
                     continue;
                 }
-                if (pointer.OnMenu) pointer.Target = Under(pointer.Spot, area, locked, out pointer.Does);
-                if (pointer.Target != was && pointer.Target != null && !pointer.Rests) pointer.Hand.Buzz(0.1f, 0.01f);
+                if (pointer.OnMenu && options) pointer.Target = Under(pointer.Spot, area, locked, out pointer.Does);
+                else if (pointer.OnMenu) Topmost(pointer);
+                if (pointer.Down != null) Hold(pointer);
+                if (((pointer.Target != was && pointer.Target != null) || (pointer.Thing != wasThing && pointer.Thing != null)) && !pointer.Rests)
+                    pointer.Hand.Buzz(0.1f, 0.01f);
             }
-            aimedNow = Right.Target != null || Right.Holds != Kind.None;
+            foreach (var pointer in Both) pointer.AimedNow = pointer.Aimed;
 
             // The stick moved the selection: pointers at rest leave it there.
             var stick = Mathf.Abs(VrInput.Left.Stick.y) > StickMoves;
@@ -183,29 +220,183 @@ namespace ShipbreakerVR
                 else if (pointer.Rests && VrToolSteady.Angle(pointer.RestsAt, pointer.Turn) > Wakes) pointer.Rests = false;
             }
 
-            if (active.Target == null && active.Holds == Kind.None)
+            if (!active.Aimed)
             {
                 var other = active == Right ? Left : Right;
-                if (other.Target != null && !other.Rests) active = other;
+                if (other.Aimed && !other.Rests) active = other;
             }
             foreach (var pointer in Both)
             {
-                var byTrigger = pointer.Hand.Trigger.Pressed;
-                var byA = pointer == Right && pointer.Hand.Primary.Pressed && aimedBefore;
-                if (byTrigger) ownsTriggers = true;
+                // Outside the options the press is the beam's only if it was on something already: else it was a bumper's.
+                var byTrigger = pointer.Hand.Trigger.Pressed && (options || pointer.AimedBefore);
+                var byA = pointer == Right && pointer.Hand.Primary.Pressed && pointer.AimedBefore;
+                if (byTrigger) pointer.OwnsTrigger = true;
                 if (byA) ownsA = true;
-                if ((!byTrigger && !byA) || pointer.Target == null || pointer.Holds != Kind.None) continue;
+                if (!options && pointer.OnMenu && !pointer.Aimed && pointer.Hand.Trigger.Pressed && logs++ < 60)
+                    Plugin.Log.LogInfo($"Menu pointers: the {pointer.Hand.Name} trigger beside anything to press ({GameSession.CurrentGameState}), at {pointer.Spot.x:0.00} {pointer.Spot.y:0.00}, on top '{pointer.OnTop}'");
+                if ((!byTrigger && !byA) || (pointer.Target == null && pointer.Thing == null) || pointer.Holds != Kind.None || pointer.Down != null) continue;
                 active = pointer;
                 pointer.Rests = false;
-                Press(pointer, !byTrigger);
+                if (!options && pointer.Does == Kind.Press) PressDown(pointer, !byTrigger);
+                else Press(pointer, !byTrigger);
                 // It may have closed the options or shown another tab.
-                if (screen == null || !screen.isActiveAndEnabled) return;
+                if (options && (screen == null || !screen.isActiveAndEnabled)) return;
+            }
+            if (!options)
+            {
+                if (active.Thing != null && !active.Rests && !Dragging && active.Down == null) SelectThing(active.Thing);
+                return;
             }
             if (active.Target != null && !active.Rests && !Dragging)
             {
                 var row = active.Target.GetComponentInParent<OptionEntry>();
                 if (row != null) Select(row);
             }
+        }
+
+        // ---- The menus beside the options ----
+
+        private static readonly System.Func<List<BaseRaycaster>> Raycasters = FindRaycasters();
+        private static float nextOthers;
+        private static bool others;
+
+        private static System.Func<List<BaseRaycaster>> FindRaycasters()
+        {
+            var method = AccessTools.Method(AccessTools.TypeByName("UnityEngine.EventSystems.RaycasterManager"), "GetRaycasters");
+            return method != null ? AccessTools.MethodDelegate<System.Func<List<BaseRaycaster>>>(method) : null;
+        }
+
+        // Whether a menu shows that has something to press: not while walking in the station, at the desk's keyboard, on a
+        // loading screen or in a film. Looked up five times a second.
+        private static bool Others()
+        {
+            if (Raycasters == null || VrHabWalk.TakesInput || VrDeskKeyboard.Active || VrAdjust.On) return others = false;
+            if (Time.unscaledTime < nextOthers) return others;
+            nextOthers = Time.unscaledTime + 0.2f;
+            var count = Selectable.allSelectableCount;
+            if (found.Length < count) found = new Selectable[count * 2];
+            count = Selectable.AllSelectablesNoAlloc(found);
+            others = false;
+            for (var i = 0; i < count; i++)
+            {
+                var one = found[i];
+                found[i] = null;
+                if (others || one == null || !one.isActiveAndEnabled || !one.IsInteractable()) continue;
+                var canvas = one.GetComponentInParent<Canvas>();
+                others = canvas != null && OnUi(canvas.rootCanvas) && VrUtil.GroupAlpha(one.transform) >= 0.1f;
+            }
+            return others;
+        }
+
+        // Shown on the menu's canvas: on the camera that draws its picture.
+        private static bool OnUi(Canvas root) => root != null && root.renderMode == RenderMode.ScreenSpaceCamera && root.worldCamera != null
+            && root.gameObject.layer != VrUi.PassLayer && VrUi.Instance.Draws(root.worldCamera);
+
+        // The topmost graphic under the pointer's spot and what takes its click, as the mouse would find them.
+        private static void Topmost(Pointer pointer)
+        {
+            Graphic best = null;
+            Canvas bestOn = null;
+            foreach (var caster in Raycasters())
+            {
+                var on = caster is GraphicRaycaster && caster.isActiveAndEnabled ? caster.GetComponent<Canvas>() : null;
+                if (on == null || !on.isActiveAndEnabled || !OnUi(on.rootCanvas)) continue;
+                var root = (RectTransform)on.rootCanvas.transform;
+                var all = root.rect;
+                var world = root.TransformPoint(new Vector3(all.xMin + pointer.Spot.x * all.width, all.yMin + pointer.Spot.y * all.height, 0f));
+                var camera = on.rootCanvas.worldCamera;
+                Vector2 screen = camera.WorldToScreenPoint(world);
+                var graphics = GraphicRegistry.GetGraphicsForCanvas(on);
+                for (var i = 0; i < graphics.Count; i++)
+                {
+                    var one = graphics[i];
+                    if (one == null || !one.raycastTarget || one.canvasRenderer.cull || one.depth == -1) continue;
+                    if (best != null && !Above(on, one.depth, bestOn, best.depth)) continue;
+                    if (!one.rectTransform.rect.Contains(In(one.rectTransform, root, pointer.Spot)) || !one.Raycast(screen, camera)) continue;
+                    best = one;
+                    bestOn = on;
+                }
+            }
+            if (best == null)
+            {
+                pointer.OnTop = "";
+                return;
+            }
+            // Slider and bar are drawn along by hand, as in the options.
+            Selectable drawn = best.GetComponentInParent<Slider>();
+            if (drawn == null) drawn = best.GetComponentInParent<Scrollbar>();
+            if (drawn != null)
+            {
+                if (!drawn.IsInteractable()) return;
+                pointer.Target = drawn;
+                pointer.Does = drawn is Slider ? Kind.Slide : Kind.Scroll;
+                return;
+            }
+            var takes = ExecuteEvents.GetEventHandler<IPointerClickHandler>(best.gameObject);
+            if (takes == null) takes = ExecuteEvents.GetEventHandler<IPointerDownHandler>(best.gameObject);
+            var control = takes != null ? takes.GetComponent<Selectable>() : null;
+            if (takes == null || (control != null && !control.IsInteractable()))
+            {
+                if (pointer.Hand.Trigger.Pressed) pointer.OnTop = VrUtil.Chain(best.transform, 3);
+                return;
+            }
+            pointer.Thing = takes;
+            pointer.Hit = best.gameObject;
+            pointer.Does = Kind.Press;
+        }
+
+        private static bool Above(Canvas canvas, int depth, Canvas other, int otherDepth)
+        {
+            var root = canvas.rootCanvas;
+            var otherRoot = other.rootCanvas;
+            return MenuOrder.Above(SortingLayer.GetLayerValueFromID(canvas.sortingLayerID), canvas.sortingOrder, root.planeDistance, root.renderOrder, depth,
+                SortingLayer.GetLayerValueFromID(other.sortingLayerID), other.sortingOrder, otherRoot.planeDistance, otherRoot.renderOrder, otherDepth, root == otherRoot);
+        }
+
+        // As the stick would select it, without its list scrolling to it.
+        private static void SelectThing(GameObject thing)
+        {
+            var system = EventSystem.current;
+            var control = thing.GetComponent<Selectable>();
+            // A field to write in would open for the keyboard: only by a press.
+            if (system == null || control == null || control is InputField || control is TMPro.TMP_InputField || system.currentSelectedGameObject == thing) return;
+            selectedRow = thing;
+            selectedAt = Time.unscaledTime;
+            system.SetSelectedGameObject(thing);
+        }
+
+        private static void PressDown(Pointer pointer, bool byA)
+        {
+            var system = EventSystem.current;
+            if (system == null) return;
+            pointer.Hand.Buzz(0.35f, 0.03f);
+            if (logs++ < 60) Plugin.Log.LogInfo($"Menu pointers: the {pointer.Hand.Name} hand {(byA ? "(A) " : "")}presses '{VrUtil.Chain(pointer.Thing.transform, 3)}' ({GameSession.CurrentGameState})");
+            pointer.Down = pointer.Thing;
+            pointer.HeldByA = byA;
+            pointer.Event = new PointerEventData(system)
+            {
+                button = PointerEventData.InputButton.Left, clickCount = 1, clickTime = Time.unscaledTime, eligibleForClick = true,
+                pointerPress = pointer.Thing, rawPointerPress = pointer.Hit,
+            };
+            ExecuteEvents.ExecuteHierarchy(pointer.Hit, pointer.Event, ExecuteEvents.pointerDownHandler);
+        }
+
+        // What is held down gets its release, and the click if the beam is still on it.
+        private static void Hold(Pointer pointer)
+        {
+            if (pointer.HeldByA ? pointer.Hand.Primary.Down : pointer.Hand.Trigger.Down) return;
+            var pressed = pointer.Down;
+            var data = pointer.Event;
+            LetUp(pointer);
+            if (pressed != null && pressed == pointer.Thing) ExecuteEvents.Execute(pressed, data, ExecuteEvents.pointerClickHandler);
+        }
+
+        private static void LetUp(Pointer pointer)
+        {
+            var hit = pointer.Event != null ? pointer.Event.rawPointerPress : null;
+            if (hit != null) ExecuteEvents.ExecuteHierarchy(hit, pointer.Event, ExecuteEvents.pointerUpHandler);
+            pointer.Down = null;
+            pointer.Event = null;
         }
 
         // The controller's aim, steadied.
@@ -288,7 +479,7 @@ namespace ShipbreakerVR
             var button = row != null ? RowButton(row) : null;
             var system = EventSystem.current;
             if (button == null || system == null || !row.isActiveAndEnabled || system.currentSelectedGameObject == button.gameObject) return;
-            selectedRow = row;
+            selectedRow = row.gameObject;
             selectedAt = Time.unscaledTime;
             system.SetSelectedGameObject(button.gameObject);
         }
@@ -355,6 +546,7 @@ namespace ShipbreakerVR
 
         private static void Drop(Pointer pointer)
         {
+            if (pointer.Event != null) LetUp(pointer);
             var held = pointer.Held;
             var slid = pointer.Holds == Kind.Slide;
             pointer.Holds = Kind.None;
@@ -413,7 +605,7 @@ namespace ShipbreakerVR
 
             if (meets)
             {
-                var color = pointer.Target != null || pointer.Holds != Kind.None ? SpotOn : SpotColor;
+                var color = pointer.Aimed ? SpotOn : SpotColor;
                 var right = ((Vector3)menu.GetColumn(0)).normalized;
                 var up = ((Vector3)menu.GetColumn(1)).normalized;
                 var radius = SpotRadius * scale * (pointer.Holds != Kind.None ? 0.75f : 1f);
@@ -486,17 +678,35 @@ namespace ShipbreakerVR
 
         private static void Release()
         {
-            Active = false;
+            Active = InOptions = others = false;
             foreach (var pointer in Both)
             {
                 pointer.Holds = Kind.None;
                 pointer.Held = pointer.Target = null;
+                pointer.Thing = pointer.Hit = pointer.Down = null;
+                pointer.Event = null;
                 if (pointer.Mesh != null) Object.Destroy(pointer.Mesh);
                 pointer.Mesh = null;
             }
             if (material != null) Object.Destroy(material);
             material = null;
             selectedRow = null;
+        }
+    }
+
+    // Which of two graphics lies on top (without the engine, tested).
+    internal static class MenuOrder
+    {
+        // By the canvases' layer and order; of two canvases the nearer one, then the one drawn later; on one canvas the
+        // deeper in its order.
+        internal static bool Above(int layer, int order, float distance, int drawn, int depth,
+            int otherLayer, int otherOrder, float otherDistance, int otherDrawn, int otherDepth, bool sameRoot)
+        {
+            if (layer != otherLayer) return layer > otherLayer;
+            if (order != otherOrder) return order > otherOrder;
+            if (sameRoot) return depth > otherDepth;
+            if (Mathf.Abs(distance - otherDistance) > 1e-4f) return distance < otherDistance;
+            return drawn != otherDrawn ? drawn > otherDrawn : depth > otherDepth;
         }
     }
 

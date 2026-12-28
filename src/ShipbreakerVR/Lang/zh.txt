@@ -294,3 +294,6 @@ Cancel tether	取消系绳
 Turn the line	旋转切割线
 Stinger	精准切割
 Splitsaw	线形切割
+Adjust hand position	调整手的位置
+Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Each hand by itself.	按住握把：游戏中的手停在原处，同时显示你的手柄。移动手柄，直到它在手中的位置与你真实的手一致，然后松开。两只手分别调整。
+Puts you on a platform high up in the sun in front of a mirror, where you stay until you close; the world goes on, but your oxygen and the shift's clock stand still. Hold the grip: your hand in the game stays where it is and you see your controller. Move the controller until it lies in the hand as it does in your real one, then let go. Tools move along with the hand. The panel above the mirror resets, undoes the last change or closes: you are put back where you were and come back here.	把你放到高处阳光下平台上的镜子前，直到关闭前你都留在那里；世界照常运行，但你的氧气和班次计时会停止。按住握把：游戏中的手停在原处，同时显示你的手柄。移动手柄，直到它在手中的位置与你真实的手一致，然后松开。工具会随手一起移动。镜子上方的面板可以重置、撤销上一次更改或关闭：你会回到原来的位置，并回到这里。

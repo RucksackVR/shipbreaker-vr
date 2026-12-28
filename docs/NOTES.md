@@ -3567,3 +3567,22 @@ held on the cutter (tethers) is left out. Kurz: 5 s after taking the tool and af
 placing only the first five times of a session. Fades out from 0.6 to 0.7 m from the eyes and outside about 50 degrees of the
 view. Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
 headset. Log "Button hints: ...".
+
+## Fitting tools and hands, laser pointers in every menu (2026-12-28, for 0.36.0)
+- **Adjust tool grip did nothing** (Raik): his log had the cutter taken 28 to 43 cm along it from the grip, but only 20 cm
+  round the grip counted as the fitting's; beyond that `VrToolSupport` took the hand, which steadies the tool and moves
+  nothing. The other hand now takes the cutter or the grapple anywhere within 10 cm of its shape
+  (`VrToolCollide.Distance`), and there is no second-hand hold while fitting.
+- **Adjust hand position** (`VrHandFit`, `VrAdjust.Mode.HandPlace`, `Justierung/HandpositionRechts` and `Links`): while
+  the grip is held the hand's grip pose stays still in tracking space, letting go stores it in the controller's grip pose
+  (at most 20 cm and 90 degrees). Applied in `VrInput.Hand` to grip, aim and raw pose as one rigid piece, so tools, aim
+  and climbing go along; `TryGetPointerPose` and `TryGetControllerPose` are the controller's own. The controller shown is
+  built from simple shapes, estimated from the Touch controllers, no make's own model.
+- **Laser pointers in every menu** (`VrMenuPointer`): the options keep their own way (`Under`). Every other menu on the
+  UI camera's canvas with something to press has the beams too (`Others`), and they do what the mouse does: topmost
+  graphic by the canvases' order (`Topmost`, `MenuOrder`), pointer down, up and click to its handler, so buttons to hold work.
+  Not through `EventSystem.RaycastAll`: it asks `Display.RelativeMouseAt`, which depends on the window and the monitors. A
+  trigger whose beam is on nothing still is the bumper there; the grips stay the game's triggers (cycle left and right).
+  Not the contract of a new career (a canvas in the world). Log: "Menu pointers: ... beside anything to press" names what
+  lies on top.
+- All untested in the headset.

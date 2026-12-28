@@ -331,6 +331,9 @@ The ones you are most likely to need:
 - **Walk in the station:** walk freely between shifts instead of hopping between spots (see
   [Free walking in the station](#free-walking-in-the-station)).
 - **Performance display:** shows the frame rate in the visor, to see what a setting changes.
+- **Adjust hand position:** if the hand in the game sits differently from your real one, press the row. On the same
+  platform (see the next row), hold a grip: that hand stays where it is and you see your controller. Move the
+  controller until it lies in the hand as it does in your real one and let go. Tools move along with the hand.
 - **Adjust tool grip / Place tools on the body:** if the cutter, the grapple or the detonator does not sit right in
   your hand, or the tools do not hang where you reach for them, press the row. You are put on a
   platform high up in the sun, in front of a mirror (the world goes on, your oxygen and the shift's clock stand
@@ -396,7 +399,7 @@ That has not been tested.
 
 ## What does not work yet
 
-- There is no laser pointer for the menus yet; you move through them with the sticks.
+- The contract of a new career is signed with the sticks and buttons; only its keyboard has laser pointers.
 - Leaning your real head into a wall goes through it, and so does flying in head first.
 - Holding something heavy with the game's own grab stops thrust, as in the flat game.
 - Walking in the station can make you feel sick, and there is no teleport yet. While walking, your head can lean
