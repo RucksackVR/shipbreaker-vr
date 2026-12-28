@@ -595,10 +595,43 @@ namespace ShipbreakerVR
 
         private static int blockedLogs;
 
+        private static int fitLogs;
+
+        // While the tools are fitted, one at a time (Raik, 2026-12-28: "as long as one tool is out, the others cannot be
+        // taken"): whether another tool than that zone's is in a hand or afloat. A tool afloat can always be taken again.
+        private static bool OtherOut(VrToolBelt.Zone zone, out string name)
+        {
+            name = null;
+            foreach (var each in VrHand.Both)
+            {
+                var place = each.Tool == EquipmentController.Equipment.GrappleHook ? VrToolBelt.Zone.Grapple
+                    : each.Tool == EquipmentController.Equipment.CuttingTool ? VrToolBelt.Zone.Cutter
+                    : each.Tool == EquipmentController.Equipment.DemoCharge ? (VrChargeByHand.DetonatorOut ? VrToolBelt.Zone.Detonator : VrToolBelt.Zone.DemoCharge)
+                    : VrToolBelt.Zone.None;
+                if (place == VrToolBelt.Zone.None || place == zone) continue;
+                name = place.ToString();
+                return true;
+            }
+            foreach (var place in new[] { VrToolBelt.Zone.Grapple, VrToolBelt.Zone.Cutter, VrToolBelt.Zone.Detonator })
+                if (place != zone && VrLooseTools.Afloat(place))
+                {
+                    name = place.ToString();
+                    return true;
+                }
+            if (zone == VrToolBelt.Zone.DemoCharge || !(VrChargeByHand.Holds(VrInput.Left) || VrChargeByHand.Holds(VrInput.Right))) return false;
+            name = "demo charge";
+            return true;
+        }
+
         // The tool of the zone the hand is in. While the tools are fitted one-handed, one taken out of the air stays in the
         // hand as the hand took hold of it (VrToolFit.Regrip).
         private static void Take(Hand hand)
         {
+            if (VrToolFit.On && hand.Zone != VrToolBelt.Zone.Flashlight && !VrLooseTools.Afloat(hand.Zone) && OtherOut(hand.Zone, out var name))
+            {
+                if (fitLogs++ < 20) Plugin.Log.LogInfo($"Tool control: {hand.Name} hand at the {hand.Zone}'s place while fitting, but the {name} is out: nothing taken");
+                return;
+            }
             var afloat = VrLooseTools.TryGetAfloat(hand.Zone, out var tool, out var at, out var turn) && VrToolFit.OneHanded;
             if (Draw(hand, hand.Zone) && afloat) VrToolFit.Regrip(hand.Vr, tool, at, turn);
         }

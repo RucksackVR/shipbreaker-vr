@@ -819,7 +819,7 @@ namespace ShipbreakerVR
             var spin = Vector3.zero;
             var moved = Vector3.zero;
             // While the tools are fitted it stays right where the hand left it.
-            if (!VrToolFit.OneHanded && VrClimb.LetGoMotion(holder.Input, Drift * scale, TurnDrift, out var handSpeed, out var handSpin) && holder.Input.TryGetPosition(out var handLocal))
+            if (!VrToolFit.On && VrClimb.LetGoMotion(holder.Input, Drift * scale, TurnDrift, out var handSpeed, out var handSpin) && holder.Input.TryGetPosition(out var handLocal))
             {
                 // The tool's middle goes as a point of the hand there would, no faster than an arm can throw it.
                 var lever = body.TransformPoint(tool.Middle) - rig.TransformPoint(handLocal);
@@ -1270,7 +1270,7 @@ namespace ShipbreakerVR
             foreach (var tool in Tools)
             {
                 if (!tool.Loose || tool.Handing || tool.Rigid == null || !tool.HipKnown || !tool.Body.activeInHierarchy) continue;
-                if (VrToolFit.OneHanded)
+                if (VrToolFit.On)
                 {
                     // Afloat to be taken anew: neither its line nor anything it touches moves it.
                     tool.Rigid.velocity = tool.Rigid.angularVelocity = Vector3.zero;
@@ -1405,8 +1405,8 @@ namespace ShipbreakerVR
                 {
                     if (tool.Body == null || !tool.Body.activeInHierarchy) continue;
                     grip = tool.Body.transform.TransformPoint(tool.Grip);
-                    // Fitted one-handed: taken anywhere on it and whichever way it is turned.
-                    if (VrToolFit.OneHanded && !tool.Prop)
+                    // While the tools are fitted: taken anywhere on it and whichever way it is turned.
+                    if (VrToolFit.On && !tool.Prop)
                     {
                         var by = FromShape(tool, hand);
                         if (by < Mathf.Min(FitReach * scale, nearest))
@@ -1424,7 +1424,7 @@ namespace ShipbreakerVR
                     }
                     // Only as it lies in the hand's way: turned across the hand it is no grip to take, the hand holds
                     // it by its housing instead (VrClimb) until it is turned or the other hand takes the grip.
-                    if (Across(tool, controller, rig, out var turned))
+                    if (Across(tool, controller, rig, out var turned) && !VrToolFit.On)
                     {
                         if (controller.Grip.Pressed && (hand - grip).magnitude < reach && acrossLogs++ < 60)
                             Plugin.Log.LogInfo($"Loose tools: {controller.Name} grip pressed at the grip of the {tool.Name} afloat, which is turned {turned:0}° from how that hand holds it ({ToolGripFit.Cone:0}° or more: taken as an object, not by its grip)");
@@ -1454,7 +1454,15 @@ namespace ShipbreakerVR
             return LineFirst(controller, rig, zone);
         }
 
-        // A hand this near a tool's shape takes it while the tools are fitted one-handed, in meters at world scale 1.
+        // Whether the tool of that zone is afloat.
+        public static bool Afloat(VrToolBelt.Zone zone)
+        {
+            foreach (var tool in Tools)
+                if (tool.Loose && tool.Zone == zone) return true;
+            return false;
+        }
+
+        // A hand this near a tool's shape takes it while the tools are fitted, in meters at world scale 1.
         private const float FitReach = 0.1f;
 
         private static float FromShape(Tool tool, Vector3 point)

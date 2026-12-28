@@ -3600,4 +3600,7 @@ headset. Log "Button hints: ...".
 - `VrToolFit.OneHanded` also: tools float with extended tool physics off, without drift and without their line's pull, and are
   taken within 10 cm of their shape, whichever way they are turned (`FitReach`, no `Across`). The other hand's drag is off
   then for cutter and grapple; detonator and charges are still moved by the other hand.
+- One tool at a time (Raik): while fitting, either way, nothing is drawn as long as another tool is in a hand or afloat
+  (`VrToolInput.OtherOut`). So that a tool afloat never blocks the others from out of reach, it stays put and is taken from
+  any side in both ways of fitting.
 - Untested in the headset.
