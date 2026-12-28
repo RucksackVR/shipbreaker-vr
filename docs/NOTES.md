@@ -2789,8 +2789,9 @@ with damage to the suit.
   resting on it (Blender T93509, an Unreal forum thread and other projects report the same). Holding now goes as
   SteamVR's grab mode reads it (xrizer's account): one scale, the wrap 0 to 1 and above it 1 + force; it takes hold at
   `Steuerung/IndexGriffkraft` (0.25, from 0.05 to 0.7) and lets go below 0.05 or half the setting (`VrInput.IndexHolds`).
-  Comparable values: NomaiVR force 0.3/0.1, KHARVOX 0.7/0.55, hello_xr 0.9. Only a hand whose force has once been above
-  0 counts by force (`ForceSensed`), so a dead sensor leaves the old rule. The plugin's own Index profile is switched off.
+  Comparable values: NomaiVR force 0.3/0.1, KHARVOX 0.7/0.55, hello_xr 0.9. The force counts from the start
+  (`VrInput.ForceSensor`, 2026-12-28; before, only once a hand had told a force, so until the first squeeze of a session a
+  resting hand still held); the wrap counts only for a sensor that is plainly dead: closed five times within 10 s, no force. The plugin's own Index profile is switched off.
 - **Steam Frame** (`VrSteamFrameProfile`, `XR_VALVE_frame_controller_interaction`,
   `/interaction_profiles/valve/frame_controller_valve`): Valve's own extension, not in the Khronos registry; documented
   on partner.steamgames.com (steamframe/input) and in Valve's Unity package (com.valvesoftware.openxr.utils, BSD-3, needs

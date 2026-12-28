@@ -41,6 +41,41 @@ namespace ShipbreakerVR
             var scale = force > 0f ? 1f + force : wrap;
             return scale >= (held ? 1f + Mathf.Min(ForceLetGo, holdAt * 0.5f) : 1f + holdAt);
         }
+
+        // Whether that hand's force sensor counts. From the start, so that before the first squeeze a hand lying on the
+        // handle does not hold either (Raik, 2026-12-28). Only where the sensor plainly tells nothing, the grip holds by
+        // the wrap as on other controllers: GripTries times the open fingers closed all the way within GripTryTime
+        // seconds, as one does who tries to hold and cannot, without any force ever. The first force told ends that.
+        internal sealed class ForceSensor
+        {
+            private const float Open = 0.3f, Closed = 0.9f;
+            private const int GripTries = 5;
+            private const float GripTryTime = 10f;
+            private readonly float[] tries = new float[GripTries];
+            private int count;
+            private bool opened;
+            public bool Told { get; private set; }
+            public bool Silent { get; private set; }
+
+            public bool Counts(float wrap, float force, float now)
+            {
+                if (force > 0f)
+                {
+                    Told = true;
+                    Silent = false;
+                }
+                if (Told) return true;
+                if (wrap <= Open) opened = true;
+                else if (opened && wrap >= Closed)
+                {
+                    opened = false;
+                    tries[count++ % GripTries] = now;
+                    // The oldest of the last GripTries - 1 before this one.
+                    if (count >= GripTries && now - tries[count % GripTries] <= GripTryTime) Silent = true;
+                }
+                return !Silent;
+            }
+        }
         // A stick moved this far has a thumb on it, whatever its sensor tells.
         private const float ThumbOnStick = 0.2f;
         // A trigger pulled this far has a finger on it, whatever its sensor tells; and a finger is off only after this
@@ -157,6 +192,8 @@ namespace ShipbreakerVR
             // not trusted, the grip holds by its value then as on every other controller.
             public float GripForce;
             public bool ForceSensed;
+            private readonly ForceSensor forceSensor = new ForceSensor();
+            private bool forceTold, forceSilent;
             public Vector2 Stick;
             public Button Trigger;
             public Button Grip;
@@ -456,10 +493,15 @@ namespace ShipbreakerVR
                     if (touched || TriggerValue > FingerOnTrigger) indexTouchedAt = Time.unscaledTime;
                     if (TriggerValue > FingerOnTrigger) pulledAt = Time.unscaledTime;
                     Device.TryGetFeatureValue(CommonUsages.grip, out GripValue);
-                    if (Device.TryGetFeatureValue(GripForceUsage, out GripForce) && GripForce > 0f && !ForceSensed)
+                    // Only our Index profile has the usage; every other controller holds by the grip's value.
+                    ForceSensed = Device.TryGetFeatureValue(GripForceUsage, out GripForce) && forceSensor.Counts(GripValue, GripForce, Time.unscaledTime);
+                    if (forceSensor.Told != forceTold || forceSensor.Silent != forceSilent)
                     {
-                        ForceSensed = true;
-                        Plugin.Log?.LogInfo($"Input: the {Name} controller's grip tells its force (Index): it holds by a squeeze of {VrSettings.IndexGripForce?.Value ?? 0.25f:0.00}, not by the fingers lying on it");
+                        forceTold = forceSensor.Told;
+                        forceSilent = forceSensor.Silent;
+                        Plugin.Log?.LogInfo(forceSilent
+                            ? $"Input: the {Name} controller's grip was closed several times without telling any force: its sensor does not count, it holds by the fingers' wrap until it does"
+                            : $"Input: the {Name} controller's grip tells its force (Index): it holds by a squeeze of {VrSettings.IndexGripForce?.Value ?? 0.25f:0.00}, not by the fingers lying on it");
                     }
                     Device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Stick);
                     Device.TryGetFeatureValue(CommonUsages.primaryButton, out primary);
