@@ -279,3 +279,18 @@ Point at a button and pull the trigger.	Apunta a un botón y aprieta el gatillo.
 Reset	Restablecer
 Undo last change	Deshacer el último cambio
 Close	Cerrar
+Button hints on the hand	Indicaciones de botones en la mano
+Short yellow lines from the hand to its buttons name what A and B (X and Y in the left hand) do with the grapple or the cutter right now, in one or two words. Grip and trigger are not explained. They fade out while you aim with your arm stretched out. Off: no hints. Briefly: for five seconds after you take the tool and after each change of its mode; while the grapple holds a part or you place a tether, only the first five times. Always: as long as you hold the tool.	Unas líneas amarillas cortas desde la mano hasta sus botones indican en una o dos palabras qué hacen en ese momento A y B (X e Y en la mano izquierda) con el gancho o el cortador. La empuñadura y el gatillo no se explican. Se desvanecen mientras apuntas con el brazo estirado. Desactivado: sin indicaciones. Breve: durante cinco segundos tras coger la herramienta y tras cada cambio de modo; mientras el gancho sujeta una pieza o colocas un anclaje, solo las cinco primeras veces. Siempre: mientras sostengas la herramienta.
+Briefly	Breve
+Always	Siempre
+Push	Empujar
+Tether mode	Modo anclaje
+Throw	Lanzar
+Reel in	Recoger
+Remove tether	Quitar anclaje
+hold: all	mantener: todos
+Grapple mode	Modo gancho
+Cancel tether	Cancelar anclaje
+Turn the line	Girar la línea
+Stinger	Corte preciso
+Splitsaw	Corte en línea

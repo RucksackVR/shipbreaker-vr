@@ -56,6 +56,7 @@ namespace ShipbreakerVR
         public static ConfigEntry<bool> VisorGlassOn;
         public static ConfigEntry<bool> HudMarkers;
         public static ConfigEntry<bool> HandDisplay;
+        public static ConfigEntry<VrButtonHints.Mode> ButtonHints;
         public static ConfigEntry<float> ThrowAim;
         public static ConfigEntry<bool> MagBoots;
         public static ConfigEntry<float> WalkSpeed;
@@ -492,6 +493,11 @@ namespace ShipbreakerVR
             HandDisplay = Bind("Experimente", "HandDisplay", false,
                 ("Experimental. Turn your left palm towards you and a green power symbol lights up over it; touch it with the right index finger (grip pressed near it: the finger points by itself) and a window with the suit's settings opens beside the hand: thrust, stabilization and HUD. Touch the arrows to change them. Touch the symbol again or look away for 10 seconds and it closes. Off: no symbol.",
                     "Experimentell. Drehst du die linke Handfläche zu dir, leuchtet darüber ein grünes Einschaltsymbol; tippst du es mit dem rechten Zeigefinger an (Greifen in seiner Nähe: der Finger streckt sich von selbst), öffnet sich neben der Hand ein Fenster mit den Einstellungen des Anzugs: Schub, Stabilisierung und HUD. Tippe auf die Pfeile, um sie zu ändern. Erneut aufs Symbol tippen oder 10 Sekunden wegsehen schließt es. Aus: kein Symbol."));
+            // Raik (2026-12-28): the extra buttons named on the hand, as in VTOL VR (VrButtonHints).
+            ButtonHints = Bind("Steuerung", "Tastenhinweise", VrButtonHints.Mode.Kurz,
+                ("Short yellow lines from the hand to its buttons name what A and B (X and Y in the left hand) do with the grapple or the cutter right now, in one or two words. Grip and trigger are not explained. They fade out while you aim with your arm stretched out. Off: no hints. Briefly: for five seconds after you take the tool and after each change of its mode; while the grapple holds a part or you place a tether, only the first five times. Always: as long as you hold the tool.",
+                    "Kurze gelbe Linien von der Hand zu ihren Tasten nennen in ein, zwei Worten, was A und B (in der linken Hand X und Y) mit Greifer oder Cutter gerade tun. Griff und Trigger werden nicht erklärt. Beim Zielen mit ausgestrecktem Arm blenden sie sich aus. Aus: keine Hinweise. Kurz: fünf Sekunden lang nach dem Nehmen des Werkzeugs und nach jedem Wechsel seines Modus; während ein Teil am Greifer hängt oder du ein Seil setzt, nur die ersten fünf Male. Immer: solange du das Werkzeug hältst."),
+                (new[] { "Off", "Briefly", "Always" }, new[] { "Aus", "Kurz", "Immer" }));
             // Raik (2026-12-09, 0.35.0): a throw aid towards where you look (VrClimb.AimAssist).
             ThrowAim = Bind("Steuerung", "WurfZielhilfe", 0f,
                 ("A throw that goes within 30 degrees of where you look is turned that way by this much: 0 throws exactly as your hand does, 100 straight where you look. For parts and demo charges thrown by hand.",

@@ -282,6 +282,9 @@ The ones you are most likely to need:
   looking up or down does not tip the turn.
 - **Head height** and **Head sideways:** move your view if you seem to sit too low or off to one side in the suit.
 - **Hand tilt:** tips the hands and tools forward or back against the controllers, if aiming feels bent.
+- **Button hints on the hand** (Comfort): short yellow lines from the hand name what **A** and **B** (**X** and **Y** in the
+  left hand) do with the grapple or the cutter right now. *Briefly* (the default) shows them for five seconds after you
+  take the tool or change its mode, *Always* as long as you hold it, *Off* never.
 - **Body tracking: arms** (Physics, off by default, needs **Body tracking**): the suit's elbows point as
   your real ones do; your hands stay on the controllers.
 - **Body tracking: lean to roll** (Physics, off by default, needs **Body tracking**): leaning sideways

@@ -279,3 +279,18 @@ Point at a button and pull the trigger.	指向一个按钮并扣动扳机。
 Reset	重置
 Undo last change	撤销上一次更改
 Close	关闭
+Button hints on the hand	手上的按键提示
+Short yellow lines from the hand to its buttons name what A and B (X and Y in the left hand) do with the grapple or the cutter right now, in one or two words. Grip and trigger are not explained. They fade out while you aim with your arm stretched out. Off: no hints. Briefly: for five seconds after you take the tool and after each change of its mode; while the grapple holds a part or you place a tether, only the first five times. Always: as long as you hold the tool.	从手部到按键的黄色短线用一两个词说明 A 和 B（左手为 X 和 Y）此刻在抓钩枪或切割器上的作用。握把和扳机不作说明。伸直手臂瞄准时提示会淡出。关：没有提示。短暂：拿起工具后以及每次切换模式后显示五秒；抓钩枪抓住部件时或放置系绳时，仅前五次显示。始终：只要握着工具就显示。
+Briefly	短暂
+Always	始终
+Push	推开
+Tether mode	系绳模式
+Throw	投掷
+Reel in	收回
+Remove tether	移除系绳
+hold: all	长按：全部
+Grapple mode	抓钩模式
+Cancel tether	取消系绳
+Turn the line	旋转切割线
+Stinger	精准切割
+Splitsaw	线形切割

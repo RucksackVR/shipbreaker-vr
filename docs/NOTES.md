@@ -3555,3 +3555,15 @@ Raik's logs of 2026-12-27 (Ryzen 7 9800X3D, 80 Hz) had a hitch of 24-26 ms every
 same frame. `VrSceneParts` now notes `HDAdditionalLightData` and `InputHandlerGameplay` as Unity starts them (postfixes on
 their `OnEnable` and `Awake`), so both only go through a short list. In the game the same evening: the
 two were in 71 of 153 hitch lines before, in none since.
+
+## Button hints on the hand (2026-12-28, for 0.36.0)
+Raik: an option under Comfort, as in VTOL VR: with a tool in the hand, short yellow lines name the buttons and their
+function in one or two words; grip and trigger need no explaining, only the extra functions. `VrButtonHints`
+(`Steuerung/Tastenhinweise`: Aus, Kurz, Immer; Kurz by default), run in VrFrame's PlacedSteps after the tool models. Words by
+`Use`, which follows `VrToolInput.Buttons`: grapple A push, B tether mode (only once the tethers are unlocked); a part
+hooked (trigger held, rope fixed) A throw, B reel in; tether mode A remove, held all, B grapple mode; a tether being placed
+B cancels; Splitsaw A turns the line, B Stinger; Stinger B Splitsaw. The demo charges and the detonator have no hints. B
+held on the cutter (tethers) is left out. Kurz: 5 s after taking the tool and after a change of mode; hooked and
+placing only the first five times of a session. Fades out from 0.6 to 0.7 m from the eyes and outside about 50 degrees of the
+view. Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
+headset. Log "Button hints: ...".

@@ -298,6 +298,7 @@ namespace ShipbreakerVR
                 Sub(L("Hands", "Hände")),
                 new SliderRow { Label = L("Hand tilt (°)", "Handneigung (°)"), Entry = VrSettings.HandTilt, Late = true, Format = "0", Step = 1f },
                 new SliderRow { Label = L("Hand smoothing", "Handglättung"), Entry = VrSettings.HandSmoothing, Format = "0", Step = 5f },
+                EnumRow(L("Button hints on the hand", "Tastenhinweise an der Hand"), VrSettings.ButtonHints),
                 Sub(L("Visor and HUD", "Visier und HUD")),
                 new BoolRow { Label = L("HUD and menus in world", "HUD und Menüs im Raum"), Entry = VrSettings.UiInVr },
                 EnumRow(L("Visor steadying", "Visierberuhigung"), VrSettings.HudSteadying),

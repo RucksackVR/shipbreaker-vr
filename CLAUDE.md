@@ -122,6 +122,7 @@ whoever asks.
     `VrHandDisplay` (experimental: a hologram
     over the left palm opening a window of the suit's settings), `VrGrappleLoosen` (in
     `VrGrappleReticle.cs`: how far a part the grapple holds is loosened, in the target display's middle),
+    `VrButtonHints` (what A and B do with the tool in the hand, on short yellow lines from the hand),
     `VrHudMarkers` (the game's markers on the HUD placed on the visor).
   - Demo charges: `VrChargeByHand` (charges as things of their own, put on by hand or with preview and trigger; the
     limit and its warning; which side clings), `VrChargeDisarm` (taking one off a wall), `VrChargeCount` (the count on
