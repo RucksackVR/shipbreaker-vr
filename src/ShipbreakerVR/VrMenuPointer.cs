@@ -40,14 +40,6 @@ namespace ShipbreakerVR
     {
         static VrMenuPointer() => VrSession.OnUnload("menu pointers", Release);
 
-        // Smoothing as the hands' (VrToolSteady.HandSmoothing, 0 to 100), on top of it.
-        private const float Smooth = 20f;
-        private const float SmoothHeld = 35f;
-        // While the trigger is pulled (from PullFrom of its travel, in full from PullFull on) or A is down, so that pressing
-        // does not carry the beam off what it was on (Raik, 2026-12-28).
-        private const float SmoothPressed = 60f;
-        private const float PullFrom = 0.05f;
-        private const float PullFull = 0.35f;
         // A short press counts even if the beam slid off meanwhile (seconds).
         private const float ShortPress = 0.35f;
         // After the stick moved the selection a pointer at rest leaves it alone until it has turned this far (degrees).
@@ -430,16 +422,11 @@ namespace ShipbreakerVR
                 return;
             }
             var pressing = pointer == Right && pointer.Hand.Primary.Down ? 1f : 0f;
-            VrToolSteady.HandSmoothing(Steadiness(Mathf.Max(pressing, pointer.Hand.TriggerValue), pointer.Holds != Kind.None), out var within, out var angle, out var lag);
+            VrToolSteady.HandSmoothing(OptionsMath.Steadiness(Mathf.Max(pressing, pointer.Hand.TriggerValue), pointer.Holds != Kind.None), out var within, out var angle, out var lag);
             var dt = Time.unscaledDeltaTime;
             pointer.At = Vector3.Lerp(pointer.At, at, VrToolSteady.Follow((at - pointer.At).magnitude, within, lag, dt));
             pointer.Turn = Quaternion.Slerp(pointer.Turn, turn, VrToolSteady.Follow(VrToolSteady.Angle(pointer.Turn, turn), angle, lag, dt));
         }
-
-        // How strongly the beam is smoothed by how far the trigger is pulled. What is drawn along (slider, bar) is steadied
-        // less, or it would drag behind the hand.
-        internal static float Steadiness(float pull, bool draws) =>
-            draws ? SmoothHeld : Mathf.Lerp(Smooth, SmoothPressed, Mathf.InverseLerp(PullFrom, PullFull, pull));
 
         // Where a spot of the menu (0 to 1) lies in a part's own frame; the parts' canvas fills the menu.
         private static Vector2 In(RectTransform part, RectTransform canvas, Vector2 spot)

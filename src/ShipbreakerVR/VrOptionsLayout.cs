@@ -359,6 +359,21 @@ namespace ShipbreakerVR
         internal static Vector2 GroupSize(Vector2 canvas, float side, float edge, float scale) =>
             new Vector2((canvas.x - 2f * side) / scale, (canvas.y - 2f * edge) / scale);
 
+        // The laser pointers (VrMenuPointer):
+        // Smoothing as the hands' (VrToolSteady.HandSmoothing, 0 to 100), on top of it.
+        private const float Smooth = 20f;
+        private const float SmoothHeld = 35f;
+        // While the trigger is pulled (from PullFrom of its travel, in full from PullFull on) or A is down, so that pressing
+        // does not carry the beam off what it was on (Raik, 2026-12-28).
+        private const float SmoothPressed = 60f;
+        private const float PullFrom = 0.05f;
+        private const float PullFull = 0.35f;
+
+        // How strongly the beam is smoothed by how far the trigger is pulled. What is drawn along (slider, bar) is steadied
+        // less, or it would drag behind the hand.
+        internal static float Steadiness(float pull, bool draws) =>
+            draws ? SmoothHeld : Mathf.Lerp(Smooth, SmoothPressed, Mathf.InverseLerp(PullFrom, PullFull, pull));
+
         // What two areas have in common; without a size where they have nothing.
         internal static Rect Shared(Rect a, Rect b)
         {

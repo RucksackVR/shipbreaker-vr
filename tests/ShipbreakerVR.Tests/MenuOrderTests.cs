@@ -29,10 +29,10 @@ namespace ShipbreakerVR.Tests
         [Fact]
         public void PullingTheTriggerSteadiesTheBeam()
         {
-            Assert.Equal(20f, VrMenuPointer.Steadiness(0f, false), 3);
-            Assert.InRange(VrMenuPointer.Steadiness(0.2f, false), 30f, 50f);
-            Assert.Equal(60f, VrMenuPointer.Steadiness(VrInput.PressAt, false), 3);
-            Assert.Equal(35f, VrMenuPointer.Steadiness(1f, true), 3);
+            Assert.Equal(20f, OptionsMath.Steadiness(0f, false), 3);
+            Assert.InRange(OptionsMath.Steadiness(0.2f, false), 30f, 50f);
+            Assert.Equal(60f, OptionsMath.Steadiness(VrInput.PressAt, false), 3);
+            Assert.Equal(35f, OptionsMath.Steadiness(1f, true), 3);
         }
 
         [Fact]
