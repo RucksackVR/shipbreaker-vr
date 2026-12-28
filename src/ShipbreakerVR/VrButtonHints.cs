@@ -10,8 +10,9 @@ namespace ShipbreakerVR
     // "grip and trigger need no explaining, only the extra functions"). So A and B only (X and Y in the left hand), on
     // the grapple and the cutter; the demo charges and the detonator have only the trigger. The words follow what the
     // buttons do right now, as VrToolInput.Buttons reads them.
-    // A small world-space canvas per hand, turned to the eyes and drawn a little nearer to them than the buttons, so the
-    // tool does not cover the lines' ends. One unit is a millimeter at NormalDistance.
+    // A small world-space canvas per hand, turned to the eyes. It is always in the foreground, however the tool is turned
+    // (Raik, the same day: "always, very important"): its materials ask no depth, so neither tool nor hand nor anything
+    // else covers it (InFront). One unit is a millimeter at NormalDistance.
     internal static class VrButtonHints
     {
         static VrButtonHints() => VrSession.OnUnload("button hints", Release);
@@ -63,6 +64,9 @@ namespace ShipbreakerVR
         }
 
         private static readonly Side Left = new Side(), Right = new Side();
+        // After the other see-through things, still within HDRP's range for them.
+        private const int Queue = 3050;
+        private static Material boxes;
         private static TMP_FontAsset font;
         private static int layer;
         private static int lessons;
@@ -239,6 +243,14 @@ namespace ShipbreakerVR
 
         private const float LineWide = 0.9f;
 
+        // Drawn over whatever lies nearer (as VrUtil.OverlayMaterial).
+        private static Material InFront(Material material)
+        {
+            material.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+            material.renderQueue = Queue;
+            return material;
+        }
+
         private static bool Build(Side side, VrHand hand, Camera camera)
         {
             try
@@ -252,11 +264,14 @@ namespace ShipbreakerVR
                         if (text.font != null) { font = text.font; break; }
                 side.Root = new GameObject($"ShipbreakerVR Button hints {hand.Name}") { layer = layer };
                 Object.DontDestroyOnLoad(side.Root);
-                side.Root.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var canvas = side.Root.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                canvas.sortingOrder = 100;
+                if (boxes == null) boxes = InFront(VrUtil.OverlayMaterial());
                 side.Group = side.Root.AddComponent<CanvasGroup>();
                 side.A = Made(side.Root.transform, 8f, hand.IsLeft);
                 side.B = Made(side.Root.transform, 30f, hand.IsLeft);
-                if (logs++ < 40) Plugin.Log.LogInfo($"Button hints: made for the {hand.Name} hand, layer {layer}, font '{(font != null ? font.name : "none")}'");
+                if (logs++ < 40) Plugin.Log.LogInfo($"Button hints: made for the {hand.Name} hand, layer {layer}, font '{(font != null ? font.name : "none")}', always in front (boxes '{boxes.shader.name}', words '{side.A.Words.fontMaterial.shader.name}')");
                 return true;
             }
             catch (System.Exception e)
@@ -306,6 +321,7 @@ namespace ShipbreakerVR
         private static Image Box(Transform parent, Vector2 at, Vector2 size, Color color)
         {
             var image = Place(parent, "Box", at, size).gameObject.AddComponent<Image>();
+            image.material = boxes;
             image.color = color;
             image.raycastTarget = false;
             return image;
@@ -315,6 +331,7 @@ namespace ShipbreakerVR
         {
             var text = Place(parent, "Text", at, size).gameObject.AddComponent<TextMeshProUGUI>();
             if (font != null) text.font = font;
+            InFront(text.fontMaterial);
             text.fontSize = height;
             text.alignment = align;
             text.color = Yellow;
@@ -334,6 +351,8 @@ namespace ShipbreakerVR
                 side.A = side.B = null;
                 Hide(side);
             }
+            if (boxes != null) Object.Destroy(boxes);
+            boxes = null;
         }
     }
 }

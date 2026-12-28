@@ -3565,7 +3565,8 @@ hooked (trigger held, rope fixed) A throw, B reel in; tether mode A remove, held
 B cancels; Splitsaw A turns the line, B Stinger; Stinger B Splitsaw. The demo charges and the detonator have no hints. B
 held on the cutter (tethers) is left out. Kurz: 5 s after taking the tool and after a change of mode; hooked and
 placing only the first five times of a session. Fades out from 0.6 to 0.7 m from the eyes and outside about 50 degrees of the
-view. Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
+view. Always drawn in front of tool and hand,
+however they are turned (`InFront`: no depth test, both for the boxes and the words). Where the buttons are on the controller (`AtA`, `AtB`) is estimated from the Touch controllers. Untested in the
 headset. Log "Button hints: ...".
 
 ## Fitting tools and hands, laser pointers in every menu (2026-12-28, for 0.36.0)
