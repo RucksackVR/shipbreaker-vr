@@ -298,13 +298,22 @@ namespace ShipbreakerVR
 
         // Within this of the tool hand's grip, the other hand's grip takes the tool to adjust it.
         private const float AdjustReach = 0.2f;
+        // Or anywhere on the cutter or the grapple, this near its shape (Raik, 2026-12-28: "one does take hold of the tool
+        // with the second hand, but it does not move"; his log: the cutter taken at its front, 28 to 43 cm from the grip,
+        // where the second hand supported it instead).
+        private const float ShapeReach = 0.1f;
         private static bool farGrip;
+        private static int logs;
 
         private static bool NearTool(XRNode node)
         {
             var hand = node == XRNode.LeftHand ? VrInput.Left : VrInput.Right;
             var tool = node == XRNode.LeftHand ? VrInput.Right : VrInput.Left;
-            return hand.TryGetPosition(out var at) && tool.TryGetPosition(out var toolAt) && Vector3.Distance(at, toolAt) <= AdjustReach;
+            if (!hand.TryGetPosition(out var at) || !tool.TryGetPosition(out var toolAt)) return false;
+            if (Vector3.Distance(at, toolAt) <= AdjustReach) return true;
+            var rig = VrCamera.Instance != null ? VrCamera.Instance.transform.parent : null;
+            return rig != null && VrHand.GameToolHand.Input == tool
+                && VrToolCollide.Distance(tool, VrToolModels.Equipped, rig.TransformPoint(at)) <= ShapeReach * VrCamera.WorldScale;
         }
 
         // From VrToolModels.Place, before the tool is placed, with the tool hand's wrist and aim pose in tracking space: the
@@ -319,6 +328,7 @@ namespace ShipbreakerVR
             // A grip pressed away from the tool holds on to the wall instead (Blocks), until it is let go.
             if (pressed) farGrip = dragged == null && !NearTool(other.Node);
             if (!held) farGrip = false;
+            if (pressed && farGrip && logs++ < 30) Plugin.Log.LogInfo($"Tool fit: the {other.Name} grip pressed away from the {tool}, not taken");
             if (farGrip) held = pressed = false;
             if (dragged != null && (dragged != fit || !held))
             {
