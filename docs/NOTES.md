@@ -3586,4 +3586,8 @@ headset. Log "Button hints: ...".
   trigger whose beam is on nothing still is the bumper there; the grips stay the game's triggers (cycle left and right).
   Not the contract of a new career (a canvas in the world). Log: "Menu pointers: ... beside anything to press" names what
   lies on top.
-- All untested in the headset.
+- What a press would work lies on a see-through yellow, stronger while pressed, in the options too (`Light`). While the
+  trigger is pulled or A is down the beam is smoothed more (`Steadiness`, 20 to 60), and a press under 0.35 s counts even
+  if the beam slid off (Raik, the same day).
+- Seen in Raik's log the same day: the beams in the main and the pause menu, a button of the pause menu pressed, the cutter
+  taken and stored while fitting. The rest untested in the headset.

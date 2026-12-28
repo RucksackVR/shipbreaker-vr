@@ -43,6 +43,13 @@ namespace ShipbreakerVR
         // Smoothing as the hands' (VrToolSteady.HandSmoothing, 0 to 100), on top of it.
         private const float Smooth = 20f;
         private const float SmoothHeld = 35f;
+        // While the trigger is pulled (from PullFrom of its travel, in full from PullFull on) or A is down, so that pressing
+        // does not carry the beam off what it was on (Raik, 2026-12-28).
+        private const float SmoothPressed = 60f;
+        private const float PullFrom = 0.05f;
+        private const float PullFull = 0.35f;
+        // A short press counts even if the beam slid off meanwhile (seconds).
+        private const float ShortPress = 0.35f;
         // After the stick moved the selection a pointer at rest leaves it alone until it has turned this far (degrees).
         private const float Wakes = 1.5f;
         private const float StickMoves = 0.3f;
@@ -63,6 +70,11 @@ namespace ShipbreakerVR
         private static readonly Color BeamColor = new Color(0.2f, 0.8f, 1f, 0.85f);
         private static readonly Color SpotColor = new Color(0.75f, 0.95f, 1f, 1f);
         private static readonly Color SpotOn = new Color(1f, 0.764f, 0f, 1f);
+        // What a press would work lies on a see-through yellow (Raik, 2026-12-28), a stronger one while it is pressed. Not
+        // what fills more of the menu than LitMost: a whole screen to press on.
+        private static readonly Color Lit = new Color(1f, 0.764f, 0f, 0.2f);
+        private static readonly Color LitPressed = new Color(1f, 0.764f, 0f, 0.38f);
+        private const float LitMost = 0.5f;
 
         private enum Kind { None, Press, Slide, Scroll }
 
@@ -388,7 +400,7 @@ namespace ShipbreakerVR
             var pressed = pointer.Down;
             var data = pointer.Event;
             LetUp(pointer);
-            if (pressed != null && pressed == pointer.Thing) ExecuteEvents.Execute(pressed, data, ExecuteEvents.pointerClickHandler);
+            if (pressed != null && pressed.activeInHierarchy && (pressed == pointer.Thing || Time.unscaledTime - data.clickTime < ShortPress)) ExecuteEvents.Execute(pressed, data, ExecuteEvents.pointerClickHandler);
         }
 
         private static void LetUp(Pointer pointer)
@@ -417,11 +429,17 @@ namespace ShipbreakerVR
                 pointer.Turn = turn;
                 return;
             }
-            VrToolSteady.HandSmoothing(pointer.Holds != Kind.None ? SmoothHeld : Smooth, out var within, out var angle, out var lag);
+            var pressing = pointer == Right && pointer.Hand.Primary.Down ? 1f : 0f;
+            VrToolSteady.HandSmoothing(Steadiness(Mathf.Max(pressing, pointer.Hand.TriggerValue), pointer.Holds != Kind.None), out var within, out var angle, out var lag);
             var dt = Time.unscaledDeltaTime;
             pointer.At = Vector3.Lerp(pointer.At, at, VrToolSteady.Follow((at - pointer.At).magnitude, within, lag, dt));
             pointer.Turn = Quaternion.Slerp(pointer.Turn, turn, VrToolSteady.Follow(VrToolSteady.Angle(pointer.Turn, turn), angle, lag, dt));
         }
+
+        // How strongly the beam is smoothed by how far the trigger is pulled. What is drawn along (slider, bar) is steadied
+        // less, or it would drag behind the hand.
+        internal static float Steadiness(float pull, bool draws) =>
+            draws ? SmoothHeld : Mathf.Lerp(Smooth, SmoothPressed, Mathf.InverseLerp(PullFrom, PullFull, pull));
 
         // Where a spot of the menu (0 to 1) lies in a part's own frame; the parts' canvas fills the menu.
         private static Vector2 In(RectTransform part, RectTransform canvas, Vector2 spot)
@@ -579,6 +597,55 @@ namespace ShipbreakerVR
         private static readonly float[] PenShade = { 0.35f, 0.75f, 1.25f, 0.75f, 0.35f };
         private const int SpotSides = 24;
 
+        // The part of the menu a press would work, for the light behind it: the control, or the graphic hit where that lies
+        // outside its control. Null for none and for what the other hand's beam lights already.
+        private static RectTransform LitPart(Pointer pointer)
+        {
+            if (pointer.Held is Scrollbar || (pointer.Holds == Kind.None && pointer.Target is Scrollbar)) return null;
+            var part = pointer.Held != null ? pointer.Held.transform as RectTransform
+                : pointer.Target != null ? pointer.Target.transform as RectTransform
+                : pointer.Thing != null ? pointer.Thing.transform as RectTransform : null;
+            if (part == null || pointer.Hit == null || pointer.Thing == null) return part;
+            var canvas = CanvasOf(part);
+            return canvas != null && !part.rect.Contains(In(part, canvas, pointer.Spot)) ? pointer.Hit.transform as RectTransform : part;
+        }
+
+        private static void Light(Pointer pointer, Matrix4x4 menu)
+        {
+            var part = LitPart(pointer);
+            if (part == null || (pointer == Right && Left.Tracked && LitPart(Left) == part)) return;
+            var canvas = CanvasOf(part);
+            if (canvas == null) return;
+            var area = OnCanvas(part, canvas);
+            // In a list only what shows of it.
+            var scroll = part.GetComponentInParent<ScrollRect>();
+            if (scroll != null && scroll.viewport != null && part.IsChildOf(scroll.viewport)) area = OptionsMath.Shared(area, OnCanvas(scroll.viewport, canvas));
+            area = OptionsMath.Shared(area, new Rect(0f, 0f, 1f, 1f));
+            if (area.width <= 0f || area.height <= 0f || area.width * area.height > LitMost) return;
+            var color = pointer.Down != null || pointer.Holds != Kind.None || pointer.Hand.Trigger.Down ? LitPressed : Lit;
+            var first = vertices.Count;
+            for (var i = 0; i < 4; i++)
+            {
+                var x = (i & 1) == 0 ? area.xMin : area.xMax;
+                var y = i < 2 ? area.yMin : area.yMax;
+                vertices.Add(menu.MultiplyPoint3x4(new Vector3(x - 0.5f, y - 0.5f, 0f)));
+                colors.Add(color);
+            }
+            triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 1);
+            triangles.Add(first + 1); triangles.Add(first + 2); triangles.Add(first + 3);
+        }
+
+        // Where a part lies on the menu, 0 to 1 from its lower left.
+        private static Rect OnCanvas(RectTransform part, RectTransform canvas)
+        {
+            var all = canvas.rect;
+            var own = part.rect;
+            Vector2 low = canvas.InverseTransformPoint(part.TransformPoint(own.min));
+            Vector2 high = canvas.InverseTransformPoint(part.TransformPoint(own.max));
+            return Rect.MinMaxRect((Mathf.Min(low.x, high.x) - all.xMin) / all.width, (Mathf.Min(low.y, high.y) - all.yMin) / all.height,
+                (Mathf.Max(low.x, high.x) - all.xMin) / all.width, (Mathf.Max(low.y, high.y) - all.yMin) / all.height);
+        }
+
         private static void Build(Pointer pointer, Matrix4x4 menu)
         {
             var vr = VrCamera.Instance;
@@ -591,6 +658,8 @@ namespace ShipbreakerVR
             vertices.Clear();
             colors.Clear();
             triangles.Clear();
+            // First, so that beam and spot lie over it.
+            Light(pointer, menu);
 
             // Where the beam ends: on the menu, else in the open.
             var world = menu.inverse;

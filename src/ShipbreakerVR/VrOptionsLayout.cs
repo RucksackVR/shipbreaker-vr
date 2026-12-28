@@ -359,6 +359,14 @@ namespace ShipbreakerVR
         internal static Vector2 GroupSize(Vector2 canvas, float side, float edge, float scale) =>
             new Vector2((canvas.x - 2f * side) / scale, (canvas.y - 2f * edge) / scale);
 
+        // What two areas have in common; without a size where they have nothing.
+        internal static Rect Shared(Rect a, Rect b)
+        {
+            var x = Mathf.Max(a.xMin, b.xMin);
+            var y = Mathf.Max(a.yMin, b.yMin);
+            return new Rect(x, y, Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - x), Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - y));
+        }
+
         // How wide each of that many tabs may be in a row with an arrow of 50 at either end, all 5 apart.
         internal static float TabWidth(float row, int tabs, float most) =>
             tabs <= 0 ? most : Mathf.Min(most, (row - 2f * 50f - 5f * (tabs + 1)) / tabs);
