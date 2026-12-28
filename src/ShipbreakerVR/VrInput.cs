@@ -203,11 +203,28 @@ namespace ShipbreakerVR
                 position = Vector3.zero;
                 if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
                 Steady(ref position);
+                var none = Quaternion.identity;
+                Fit(ref position, ref none);
                 return true;
             }
 
-            // The grip pose in tracking space, read now.
+            // The grip pose of the hand in tracking space, read now: the controller's, moved as fitted (VrHandFit).
             public bool TryGetGripPose(out Vector3 position, out Quaternion rotation)
+            {
+                if (!TryGetControllerPose(out position, out rotation)) return false;
+                Fit(ref position, ref rotation);
+                return true;
+            }
+
+            // The hand's place against the controller (VrHandFit) on a pose of the controller's.
+            private void Fit(ref Vector3 position, ref Quaternion rotation)
+            {
+                if (TryGetControllerPose(out var grip, out var gripTurn) && VrHandFit.Offset(this, grip, gripTurn, out var at, out var turn))
+                    VrHandFit.Carry(grip, gripTurn, at, turn, ref position, ref rotation);
+            }
+
+            // The controller's own grip pose in tracking space, wherever the hand sits against it.
+            public bool TryGetControllerPose(out Vector3 position, out Quaternion rotation)
             {
                 rotation = Quaternion.identity;
                 position = Vector3.zero;
@@ -221,11 +238,12 @@ namespace ShipbreakerVR
             public bool TryGetAimPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
                 if (!TryGetPointerPose(out position, out rotation, out pointer)) return false;
+                Fit(ref position, ref rotation);
                 rotation *= Tilt;
                 return true;
             }
 
-            // The same without the hands' own tilt (Steuerung/HandNeigung): for laser pointers on a menu, which go the way
+            // The same without the hands' own tilt (Steuerung/HandNeigung) and place (VrHandFit): for laser pointers on a menu, which go the way
             // the controller itself points, along its buttons' face, whatever tilt the hands and tools are set to.
             public bool TryGetPointerPose(out Vector3 position, out Quaternion rotation, out bool pointer)
             {
@@ -236,7 +254,7 @@ namespace ShipbreakerVR
                 if (Device.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) && !tracked) return false;
                 pointer = Device.TryGetFeatureValue(PointerPosition, out position) && Device.TryGetFeatureValue(PointerRotation, out rotation);
                 if (pointer) Steady(ref position, ref rotation);
-                else if (!TryGetGripPose(out position, out rotation)) return false;
+                else if (!TryGetControllerPose(out position, out rotation)) return false;
                 return true;
             }
 
@@ -247,7 +265,9 @@ namespace ShipbreakerVR
                 position = Vector3.zero;
                 rotation = Quaternion.identity;
                 if (!Get() || !Device.TryGetFeatureValue(CommonUsages.devicePosition, out position)) return false;
-                return Device.TryGetFeatureValue(PointerRotation, out rotation) || Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation);
+                if (!Device.TryGetFeatureValue(PointerRotation, out rotation) && !Device.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation)) return false;
+                Fit(ref position, ref rotation);
+                return true;
             }
 
             // Where the controller points: the aim pose's rotation, or the grip pose's without one.
@@ -259,7 +279,9 @@ namespace ShipbreakerVR
                     var unused = Vector3.zero;
                     Steady(ref unused, ref rotation, false);
                 }
-                else if (!TryGetGripPose(out _, out rotation)) return false;
+                else if (!TryGetControllerPose(out _, out rotation)) return false;
+                var place = Vector3.zero;
+                Fit(ref place, ref rotation);
                 rotation *= Tilt;
                 return true;
             }
