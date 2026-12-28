@@ -1,7 +1,7 @@
 # Installing ShipbreakerVR (test build)
 
 > **Built with AI.** This mod was developed with the help of AI: most of its code and documentation were written by
-> an AI assistant (Claude by Anthropic), directed, reviewed and tested in the headset by a human. See the
+> an AI assistant, directed, reviewed and tested in the headset by a human. See the
 > [disclaimer](../DISCLAIMER.md).
 
 ## Requirements

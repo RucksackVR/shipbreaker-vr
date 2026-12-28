@@ -54,6 +54,10 @@ cp "$ROOT/LICENSE" "$ROOT/DISCLAIMER.md" "$PLUGIN/licenses/"
 cp "$ROOT/docs/INSTALL.md" "$ROOT/THIRD-PARTY-NOTICES.md" "$ROOT/DISCLAIMER.md" "$STAGE/"
 mkdir -p "$STAGE/images" && cp "$ROOT"/docs/images/* "$STAGE/images/"  # INSTALL.md links its images relative to itself
 
+# The files players get do not name the AI assistant's product (Raik, 2026-12-28); the project's README does.
+NAMED="$(grep -rliE 'claude|anthropic' "$STAGE" || true)"
+[ -z "$NAMED" ] || { echo "Release names Claude/Anthropic, refusing to build the ZIP:" >&2; echo "$NAMED" >&2; exit 1; }
+
 # No game files in the release (copyright, see CLAUDE.md "No game files"): stop if any staged file is byte-identical
 # to a file of the game's Shipbreaker_Data folder. Only files of the same size are hashed, so this stays fast.
 GAME_DATA="$(cd "$MANAGED_DIR/.." && pwd)"
