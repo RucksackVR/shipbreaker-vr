@@ -114,8 +114,9 @@ flat game.
 - If the cutter, the grapple or the detonator does not sit right in your hand, press "Adjust tool grip" in the
   VR options: you are put on a platform high up in the sun in front of a mirror with a panel above it; you stay there, the world
   goes on, but your oxygen and the shift's clock stand still.
-  While one hand holds the tool, squeeze the grip of the other hand at the tool to grab it, then move and
-  turn it into place; letting go stores it, separately for each tool and hand (the detonator once, mirrored for the
+  Let the tool go in front of you, it stays there, and take hold of it again as it should lie in your hand. Or switch
+  over with the panel's first button: while one hand holds the tool, squeeze the grip of the other hand at the tool to
+  grab it, then move and turn it into place. Either way letting go stores it, separately for each tool and hand (the detonator once, mirrored for the
   other hand). A demo charge placed by hand is passed from hand to hand until it lies right; when the other hand lets
   go, that hold is stored. Point at the panel and pull the trigger to reset, to undo the last change or to close:
   you are put back where you were and come back to the VR options. "Place tools on the body" works the same way for where the grapple and the
@@ -185,6 +186,8 @@ controller. The row "Stow over the shoulder" in the VR options switches this off
 
 ### Menus with the controllers
 ![Menus and keyboard](images/menus.svg)
+
+Point a controller at any menu and pull the trigger to press what the laser points at, as with the mouse.
 
 In menus both controllers act as one Xbox gamepad, each button where its counterpart sits, so the game shows gamepad
 button prompts:
